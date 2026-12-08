@@ -37,7 +37,8 @@ _start:
     mov     ecx, 32
     mov     al, 0x5a
     rep stosb
-    mov     qword [r14 + 56], 0x1122334455667788
+    mov     rax, 0x1122334455667788
+    mov     [r14 + 56], rax
     ; Build a committed record with non-zero generation and caller identity.
     mov     rdi, r15
     lea     rsi, [rel payload_data]
