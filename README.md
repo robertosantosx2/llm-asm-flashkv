@@ -56,8 +56,8 @@ Implemented and covered by GitHub Actions:
 - Versioned 4 KiB record-format specification.
 - Safe `openat`/`fstat` regular-file gate and `close` wrapper.
 - Basename-only path confinement, forced `O_CLOEXEC | O_NOFOLLOW`, and rejection of non-regular files.
-- Positional `pread64`/`pwrite64` and `fdatasync` syscall wrappers.
-- Deterministic file create/write/sync/read/EOF tests, directory/traversal rejection, and final-component symlink rejection.
+- Positional `pread64`/`pwrite64`, `fdatasync`, and `ftruncate` syscall wrappers.
+- Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
 The positional-I/O wrappers expose raw kernel results. The future block layer must handle short transfers, `EINTR`, checked offset arithmetic, configured size limits, and the complete v1 sync/commit protocol. Not implemented yet: record encode/decode, block allocation, recovery, batching, or KV integration. This is not yet a functional KV persistence engine.
