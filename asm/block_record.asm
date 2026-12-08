@@ -67,7 +67,8 @@ flashkv_record_build:
     mov     rcx, r14
     rep movsb
 
-    mov     qword [r12], MAGIC_QWORD
+    mov     rax, MAGIC_QWORD
+    mov     [r12], rax
     mov     word [r12 + 8], FORMAT_VERSION
     mov     word [r12 + 10], HEADER_BYTES
     mov     dword [r12 + 12], FLAG_COMMITTED
@@ -119,7 +120,8 @@ flashkv_record_validate:
     push    r13
     mov     r12, rdi
 
-    cmp     qword [r12], MAGIC_QWORD
+    mov     rax, MAGIC_QWORD
+    cmp     [r12], rax
     jne     .validate_bad
     cmp     word [r12 + 8], FORMAT_VERSION
     jne     .validate_bad
