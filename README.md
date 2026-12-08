@@ -6,7 +6,7 @@
 
 Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
 
-[Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
 
 </div>
 
@@ -47,9 +47,9 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** Research / implementation bootstrap
+**Status:** Early NASM primitives; storage engine not yet implemented.
 
-The initial commit establishes project rules, architecture, safety boundaries, roadmap, and a NASM-only build/test skeleton. It is not yet a production KV-cache implementation. Milestones will be marked complete only with committed code and reproducible test evidence.
+The repository now contains checked 64-bit arithmetic, a portable software CRC-32C routine, a versioned 4 KiB record-format specification, and a no-libc test harness. GitHub Actions has verified the arithmetic harness build and execution. This is not yet a functional KV persistence engine; milestones are marked complete only with committed code and reproducible test evidence.
 
 ## Quick start
 
@@ -65,7 +65,7 @@ No model download or MSI hardware is required for the initial build smoke test.
 ## Planned components
 
 - Block geometry and checked address arithmetic.
-- Versioned metadata and checksums.
+- Versioned metadata and checksums (format v1 specified; CRC-32C primitive implemented).
 - Bounded block allocator / free map.
 - Direct Linux syscall I/O path, implemented in NASM.
 - Submission/completion batching and explicit state transitions.
