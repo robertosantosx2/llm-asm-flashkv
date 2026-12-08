@@ -1,0 +1,54 @@
+# Roadmap
+
+Effort estimates are engineering estimates, not measured durations. A phase is complete only after code, tests, and review evidence are committed.
+
+| Phase | Deliverable | Effort | Exit criteria |
+|---|---|---:|---|
+| 0 | Upstream contract audit, ABI and disk-format spec | 2–4 days | Exact NASM/syscall conventions; format and state machine reviewed |
+| 1 | NASM primitives and checked block geometry | 3–5 days | Overflow, alignment, bounds, endian and checksum tests pass |
+| 2 | Safe managed-file syscall engine | 1–2 weeks | Create/open/read/write/sync/close; bounded offsets; failure tests |
+| 3 | Block map, metadata and crash-safe commit | 1–2 weeks | Round-trip, corruption, torn-write and restart tests |
+| 4 | Bounded batch scheduler and completion state machine | 1–2 weeks | Queue saturation, backpressure, stale-generation and error tests |
+| 5 | llm.asm adapter and opt-in feature gate | 1–2 weeks | Default path unchanged; unsupported models reject/fallback safely |
+| 6 | MSI validation and performance characterization | 3–5 days | Reproducible CPU/RAM/SSD baseline and token parity |
+| 7 | Residency policy, session parking and prefetch | 2–4 weeks | Demonstrated memory benefit; no semantic drift; prefetch only if beneficial |
+| 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
+
+A functional prototype is expected after phases 0–4. A validated llm.asm adapter follows phases 5–6. Advanced sparse/model-specific scheduling is explicitly not a prerequisite for the first upstream proposal.
+
+## Priority order
+
+1. Correctness and safety.
+2. Exact compatibility with the current KV representation.
+3. Useful memory-capacity/session lifecycle behavior.
+4. Batching and overlap.
+5. Measured performance.
+6. Model-specific sparse retrieval, only if a model exposes the necessary selection contract.
+
+## MSI validation matrix
+
+The first target is the user's x86-64 MSI: Intel Core i7-12650H, 16 logical CPUs, 16 GB RAM, RTX 3050 Laptop 4 GB (SM86), AVX2 and AVX-VNNI. The initial storage backend is CPU/NASM only; GPU-direct MFlashKV is not supported on this GPU.
+
+Test separately:
+- ordinary in-memory KV baseline;
+- FlashKV enabled with warm cache;
+- FlashKV enabled with cold cache;
+- session park and restore;
+- bounded queue depths and block batch sizes;
+- error injection and restart recovery.
+
+Record exact model hash, prompt, context length, generated tokens, thread affinity, CPU governor, memory pressure, SSD model/filesystem, kernel, build flags, and raw logs. Compare exact greedy token sequences, peak RSS, resident KV bytes, read/write throughput, p50/p95 I/O latency, prefill/decode tok/s, and restore latency.
+
+No speedup target is asserted before measurements. The first success criterion is a demonstrable reduction in resident memory or reliable session parking with exact output parity and no material regression when disabled.
+
+## Upstream integration gate
+
+Do not open an llm.asm code PR until:
+- NASM-only implementation is complete and independently builds;
+- disabled path is unchanged;
+- the adapter diff is minimal and follows current llm.asm conventions;
+- all correctness and safety tests pass;
+- MSI evidence is committed;
+- README/CONTRIBUTING scope is respected.
+
+The first upstream change may be documentation/Ecosystem discovery if the maintainer prefers the subsystem to remain external. Any code integration must be separately justified and reviewed.
