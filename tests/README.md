@@ -14,7 +14,8 @@ Tests are split into deterministic correctness checks and hardware performance e
 - `O_CLOEXEC` is enforced by the open wrapper.
 - Positional write/read round trip, `fdatasync`, `ftruncate` extend/shrink, and EOF short-read behavior.
 - Exact positional I/O helpers, including all-or-error EOF semantics.
-- Durable v1 record commit and on-disk readback/validation, including configured-size, alignment, negative-offset, and negative-limit rejection.
+- Durable v1 record commit and on-disk bounded readback/validation, including configured-size, alignment, negative-offset, and negative-limit rejection.
+- Record identity matching across generation, session ID, model fingerprint, and logical block ID; mismatched identity returns stale-entry error.
 - FlashKV v1 record construction and structural validation.
 - Payload/header corruption, reserved-byte, COMMITTED-flag, generation, and payload-length rejection.
 - Static ELF / no dynamic section inspection in CI.
