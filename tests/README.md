@@ -12,7 +12,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Parent-path traversal rejection by the basename validator.
 - Final-component symlink rejection through `O_NOFOLLOW`.
 - `O_CLOEXEC` is enforced by the open wrapper.
-- Positional write/read round trip, `fdatasync`, and EOF short-read behavior.
+- Positional write/read round trip, `fdatasync`, `ftruncate` extend/shrink, and EOF short-read behavior.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
