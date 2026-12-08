@@ -47,20 +47,30 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** Early NASM primitives; storage engine not yet implemented.
+**Status:** NASM primitives and safe managed-file opening; block I/O engine not yet implemented.
 
-The repository now contains checked 64-bit arithmetic, a portable software CRC-32C routine, a versioned 4 KiB record-format specification, and a no-libc test harness. GitHub Actions has verified the arithmetic harness build and execution. This is not yet a functional KV persistence engine; milestones are marked complete only with committed code and reproducible test evidence.
+Implemented and covered by GitHub Actions:
+
+- Checked unsigned 64-bit addition, multiplication, and power-of-two alignment.
+- Portable software CRC-32C, including the standard `123456789` test vector.
+- Versioned 4 KiB record-format specification.
+- `openat`/ `fstat` regular-file gate and `close` wrapper, using Linux x86-64 syscalls directly.
+- Basename-only path confinement, `O_CLOEXEC`, `O_NOFOLLOW`, and rejection of non-regular files.
+- Static ELF test executables linked without libc or dynamic dependencies.
+
+Not implemented yet: bounded `pread64`/`pwrite64`, `fdatasync`, block allocation, record encode/decode, recovery, or KV integration. The repository is not yet a functional KV persistence engine.
 
 ## Quick start
 
 Requirements: Linux x86-64, NASM, GNU binutils, Make.
 
 ```bash
-make all
+make clean all
 make check
+make inspect
 ```
 
-No model download or MSI hardware is required for the initial build smoke test.
+No model download or MSI hardware is required for the deterministic syscall tests.
 
 ## Planned components
 
