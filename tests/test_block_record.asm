@@ -8,19 +8,35 @@ GLOBAL _start
 %define EINVAL 22
 %define EBADMSG 74
 
+%define SYS_mmap 9
+%define PROT_READ_WRITE 3
+%define MAP_PRIVATE_ANON 0x22
+
 SECTION .text
 _start:
+    ; Allocate the mutable 4 KiB record at runtime; test constants remain in .text.
+    mov     eax, SYS_mmap
+    xor     edi, edi
+    mov     esi, 4096
+    mov     edx, PROT_READ_WRITE
+    mov     r10d, MAP_PRIVATE_ANON
+    mov     r8, -1
+    xor     r9d, r9d
+    syscall
+    test    rax, rax
+    js      .fail
+    mov     r15, rax
     ; Build a committed record with non-zero generation and caller identity.
-    mov     rdi, record_buffer
-    mov     rsi, payload_data
+    mov     rdi, r15
+    lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    mov     rcx, metadata
+    lea     rcx, [rel metadata]
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
 
     ; The freshly constructed record must validate.
-    mov     rdi, record_buffer
+    mov     rdi, r15
     call    flashkv_record_validate
     test    rax, rax
     jnz     .fail
@@ -37,37 +53,37 @@ _start:
     ; Payload mutation must be rejected by the payload checksum.
     mov     rbx, record_buffer
     xor     byte [rbx + 128], 0x01
-    mov     rdi, record_buffer
+    mov     rdi, r15
     call    flashkv_record_validate
     cmp     rax, -EBADMSG
     jne     .fail
 
     ; Rebuild, then corrupt a reserved header byte; it must be rejected.
-    mov     rdi, record_buffer
-    mov     rsi, payload_data
+    mov     rdi, r15
+    lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    mov     rcx, metadata
+    lea     rcx, [rel metadata]
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
     mov     rbx, record_buffer
     mov     byte [rbx + 92], 1
-    mov     rdi, record_buffer
+    mov     rdi, r15
     call    flashkv_record_validate
     cmp     rax, -EBADMSG
     jne     .fail
 
     ; Rebuild, then clear COMMITTED: an uncommitted record is never valid.
-    mov     rdi, record_buffer
-    mov     rsi, payload_data
+    mov     rdi, r15
+    lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    mov     rcx, metadata
+    lea     rcx, [rel metadata]
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
     mov     rbx, record_buffer
     mov     dword [rbx + 12], 0
-    mov     rdi, record_buffer
+    mov     rdi, r15
     call    flashkv_record_validate
     cmp     rax, -EBADMSG
     jne     .fail
@@ -75,10 +91,10 @@ _start:
     ; Zero generation is not accepted by the builder.
     mov     rbx, metadata
     mov     qword [rbx], 0
-    mov     rdi, record_buffer
-    mov     rsi, payload_data
+    mov     rdi, r15
+    lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    mov     rcx, metadata
+    lea     rcx, [rel metadata]
     call    flashkv_record_build
     cmp     rax, -EINVAL
     jne     .fail
@@ -86,10 +102,10 @@ _start:
     ; Payload length 3969 exceeds the v1 payload area.
     mov     rbx, metadata
     mov     qword [rbx], 1
-    mov     rdi, record_buffer
-    mov     rsi, payload_data
+    mov     rdi, r15
+    lea     rsi, [rel payload_data]
     mov     edx, 3969
-    mov     rcx, metadata
+    lea     rcx, [rel metadata]
     call    flashkv_record_build
     cmp     rax, -EINVAL
     jne     .fail
@@ -103,7 +119,6 @@ _start:
     syscall
     ud2
 
-SECTION .data
 metadata:
     dq 7
     db "FLASHKV-SESSION1"
@@ -112,6 +127,3 @@ metadata:
 payload_data: db "record-payload-test"
 payload_data_end:
 
-SECTION .bss
-align 16
-record_buffer: resb 4096
