@@ -1,16 +1,28 @@
 # Test strategy
 
-Tests are split into deterministic correctness checks and hardware performance experiments.
+Tests are split into deterministic correctness checks and hardware performance experiments. All executable test logic is NASM; the harness exits through the Linux x86-64 syscall ABI and links without libc.
 
-## Current bootstrap checks
+## Current deterministic checks
 
-`make all` assembles and links the standalone NASM smoke executable. `make check` executes it and verifies a zero exit status.
+- Checked unsigned 64-bit addition and multiplication, including overflow.
+- Power-of-two alignment, invalid alignment, and alignment overflow.
+- CRC-32C known vector ("123456789" = 0xe3069283) and empty input.
+- Static ELF / no dynamic section inspection in CI.
+
+Run with:
+
+```sh
+make clean all
+make check
+make inspect
+```
+
+The block-format contract is specified in docs/BLOCK_FORMAT.md. The storage engine and its fault-injection tests are not implemented yet.
 
 ## Required future test groups
 
-- Checked arithmetic: add/multiply overflow, negative/invalid dimensions, offset wrap.
 - Layout: block boundaries, partial final blocks, per-layer/head mapping, alignment.
-- Metadata: magic/version/reserved bytes, model fingerprint, generation, checksum.
+- Metadata: magic/version/reserved bytes, model fingerprint, generation, header and payload checksum.
 - Storage: short read/write, EINTR, ENOSPC, permission errors, invalid path, bounded file size.
 - State machine: illegal transitions, duplicate completion, stale completion, queue saturation.
 - Recovery: truncated header/payload, torn commit, checksum mismatch, interrupted session.
