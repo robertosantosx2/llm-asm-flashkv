@@ -21,7 +21,7 @@ $(BUILD):
 $(MATH_OBJ): $(MATH_TEST) asm/checked_math.asm asm/crc32c.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
-$(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm asm/file_io.asm | $(BUILD)
+$(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm asm/file_io.asm asm/block_record.asm asm/crc32c.asm asm/record_store.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(MATH_BIN): $(MATH_OBJ)
