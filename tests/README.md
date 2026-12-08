@@ -10,7 +10,8 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Managed-file creation/open/close using a trusted directory descriptor.
 - Directory rejection after `fstat`.
 - Parent-path traversal rejection by the basename validator.
-- `O_CLOEXEC` and `O_NOFOLLOW` are enforced by the open wrapper.
+- Final-component symlink rejection through `O_NOFOLLOW`.
+- `O_CLOEXEC` is enforced by the open wrapper.
 - Positional write/read round trip, `fdatasync`, and EOF short-read behavior.
 - Static ELF / no dynamic section inspection in CI.
 
