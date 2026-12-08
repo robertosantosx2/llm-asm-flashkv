@@ -73,7 +73,7 @@ Queue depth is bounded and configurable. Backpressure is mandatory; unbounded re
 
 The implemented opening primitive accepts a trusted, already-open directory descriptor and a single non-empty basename. It rejects empty names, `.`, `..`, and names containing `/`; it forces `O_CLOEXEC | O_NOFOLLOW`, then uses `fstat` to accept only regular files. Non-regular objects are closed and rejected.
 
-The positional-I/O layer exposes NASM wrappers for Linux `pread64`, `pwrite64`, `fdatasync`, and `ftruncate`. They return raw kernel results, including negative errno values. The test harness verifies regular-file create/open/close, a four-byte positional write/read round trip, `fdatasync`, EOF behavior, directory rejection, and traversal rejection.
+The positional-I/O layer exposes NASM wrappers for Linux `pread64`, `pwrite64`, `fdatasync`, and `ftruncate`. They return raw kernel results, including negative errno values. The test harness verifies regular-file create/open/close, a four-byte positional write/read round trip, `fdatasync`, EOF behavior, directory rejection, traversal rejection, and final-component symlink rejection through `O_NOFOLLOW`.
 
 These wrappers are deliberately thin: the future block engine owns short-I/O loops, `EINTR` handling, checked offset/length arithmetic, file-size limits, buffer lifetime, and error policy. This is not yet a complete persistence implementation.
 
