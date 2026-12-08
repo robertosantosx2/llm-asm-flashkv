@@ -31,7 +31,7 @@ check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
 	@$(FILE_BIN); rc=$$?; test $$rc -eq 0
-	@echo "PASS: managed-file safety, positional I/O, fdatasync, and EOF handling"
+	@echo "PASS: managed-file safety, positional I/O, sync, truncate, and EOF handling"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN)
