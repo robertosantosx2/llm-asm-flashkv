@@ -84,5 +84,5 @@ _start:
     syscall
     ud2
 
-SECTION .rodata
+SECTION .text
 crc_test_data: db "123456789"
