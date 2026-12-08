@@ -3,14 +3,17 @@ LD ?= ld
 BUILD := build
 MATH_TEST := tests/test_checked_math.asm
 FILE_TEST := tests/test_file_backend.asm
+RECORD_TEST := tests/test_block_record.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
+RECORD_OBJ := $(BUILD)/test_block_record.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
+RECORD_BIN := $(BUILD)/test-block-record
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(RECORD_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -27,18 +30,28 @@ $(MATH_BIN): $(MATH_OBJ)
 $(FILE_BIN): $(FILE_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(RECORD_OBJ): $(RECORD_TEST) asm/block_record.asm asm/crc32c.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(RECORD_BIN): $(RECORD_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
 	@$(FILE_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: managed-file safety, positional I/O, sync, truncate, and EOF handling"
+	@$(RECORD_BIN); rc=$?; test $rc -eq 0
+	@echo "PASS: FlashKV v1 record build, validation, and corruption rejection"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
+	@readelf -h $(RECORD_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
+	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
