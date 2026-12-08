@@ -192,3 +192,52 @@ flashkv_record_validate:
 
 ; The CRC implementation is included by the standalone test harness and
 ; linked into this translation unit through the same NASM source include.
+
+; Compare a validated record's generation/session/model/block identity with the
+; caller's 64-byte metadata descriptor. Return 0 or -ESTALE.
+; flashkv_record_matches(rdi=record[4096], rsi=metadata[64])
+%define ESTALE 116
+GLOBAL flashkv_record_matches
+flashkv_record_matches:
+    test    rdi, rdi
+    jz      .match_invalid
+    test    rsi, rsi
+    jz      .match_invalid
+    push    rbx
+    push    r12
+    push    r13
+    mov     r12, rdi
+    mov     r13, rsi
+
+    mov     rax, [r12 + 16]
+    cmp     rax, [r13]
+    jne     .match_stale
+    mov     rax, [r12 + 72]
+    cmp     rax, [r13 + 56]
+    jne     .match_stale
+
+    lea     rbx, [r12 + 24]
+    lea     rsi, [r13 + 8]
+    mov     ecx, 16
+    repe cmpsb
+    jne     .match_stale
+
+    lea     rbx, [r12 + 40]
+    lea     rsi, [r13 + 24]
+    mov     ecx, 32
+    mov     rdi, rbx
+    repe cmpsb
+    jne     .match_stale
+
+    xor     eax, eax
+    jmp     .match_return
+.match_stale:
+    mov     rax, -ESTALE
+.match_return:
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.match_invalid:
+    mov     rax, -EINVAL
+    ret
