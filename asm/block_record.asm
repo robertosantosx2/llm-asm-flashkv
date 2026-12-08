@@ -217,8 +217,10 @@ flashkv_record_matches:
     jne     .match_stale
 
     lea     rbx, [r12 + 24]
+    mov     rdi, rbx
     lea     rsi, [r13 + 8]
     mov     ecx, 16
+    cld
     repe cmpsb
     jne     .match_stale
 
