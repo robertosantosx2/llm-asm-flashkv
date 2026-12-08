@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-<badge>Research / implementation bootstrap</badge>
+**Status:** Research / implementation bootstrap
 
 The initial commit establishes project rules, architecture, safety boundaries, roadmap, and a NASM-only build/test skeleton. It is not yet a production KV-cache implementation. Milestones will be marked complete only with committed code and reproducible test evidence.
 
