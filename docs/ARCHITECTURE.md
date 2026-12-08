@@ -50,7 +50,7 @@ A versioned block record will include:
 - validity/commit marker;
 - reserved fields that must be zero.
 
-Exact byte offsets and checksums are frozen in [BLOCK_FORMAT.md](BLOCK_FORMAT.md). The storage engine must implement and validate every field before the format is treated as production-ready. All integer fields use explicitly documented little-endian encoding.
+Exact byte offsets and checksums are frozen in [BLOCK_FORMAT.md](BLOCK_FORMAT.md). The NASM builder now constructs the v1 header and zero-padded payload, and the validator checks the magic, version, header size, committed flag, generation, payload bounds, reserved bytes, header/payload CRCs, and zero padding. Caller code must still compare session/model/logical-block identity against the requested object. All integer fields use explicitly documented little-endian encoding.
 
 ## 5. State machine
 
@@ -73,7 +73,7 @@ Queue depth is bounded and configurable. Backpressure is mandatory; unbounded re
 
 The implemented opening primitive accepts a trusted, already-open directory descriptor and a single non-empty basename. It rejects empty names, `.`, `..`, and names containing `/`; it forces `O_CLOEXEC | O_NOFOLLOW`, then uses `fstat` to accept only regular files. Non-regular objects are closed and rejected.
 
-The positional-I/O layer exposes NASM wrappers for Linux `pread64`, `pwrite64`, `fdatasync`, and `ftruncate`. They return raw kernel results, including negative errno values. The test harness verifies regular-file create/open/close, a four-byte positional write/read round trip, `fdatasync`, EOF behavior, directory rejection, traversal rejection, and final-component symlink rejection through `O_NOFOLLOW`.
+The positional-I/O layer exposes NASM wrappers for Linux `pread64`, `pwrite64`, `fdatasync`, and `ftruncate`. They return raw kernel results, including negative errno values. The test harness verifies regular-file create/open/close, a four-byte positional write/read round trip, `fdatasync`, EOF behavior, directory rejection, traversal rejection, and final-component symlink rejection through `O_NOFOLLOW`. A separate NASM harness verifies v1 record construction, structural validation, and rejection of payload corruption, non-zero reserved bytes, an unset COMMITTED flag, zero generation, and oversized payload.
 
 These wrappers are deliberately thin: the future block engine owns short-I/O loops, `EINTR` handling, checked offset/length arithmetic, file-size limits, buffer lifetime, and error policy. This is not yet a complete persistence implementation.
 
