@@ -1,0 +1,81 @@
+<div align="center">
+
+# ASM-FlashKV
+
+**Optional, pure x86-64 NASM KV-cache storage and scheduling for llm.asm.**
+
+Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
+
+[Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+
+</div>
+
+---
+
+## Project contract
+
+ASM-FlashKV is an optional subsystem designed to extend the KV-cache lifecycle of [llm.asm](https://github.com/robertosantosx2/llm.asm). It follows the upstream Phase 01–03 engineering contract:
+
+- **100% x86-64 NASM** for implementation code; assemble with `nasm`, link with `ld`.
+- No C, C++, Rust, libc, libm, CUDA, external storage libraries, or runtime frameworks.
+- Direct Linux x86-64 system calls only where OS services are required.
+- No mandatory dependency or behavior change in the existing llm.asm inference path.
+- Feature is **disabled by default** and must be explicitly enabled.
+- Preserve existing model files, `.asmbin` v1/v2 compatibility, current KV semantics, and existing FAST_Q8 / AVX2 / AVX-VNNI paths.
+- Every correctness or performance claim requires reproducible tests and measured evidence.
+
+This repository is the implementation and research home. Upstream integration will be proposed only after the standalone NASM implementation, compatibility gates, and real-hardware validation are complete.
+
+## What it is — and what it is not
+
+MFlashKV inspires the block-oriented, batched, asynchronous KV movement model. ASM-FlashKV reimplements applicable concepts within llm.asm's constraints; it is **not** a source-level port of the CUDA/DOCA/Ascend implementation and does not claim GPU-direct NVMe behavior.
+
+The initial target is a safe, file-backed NVMe tier controlled by pure NASM and Linux syscalls. It must never seize an NVMe controller, unbind a system storage driver, or write raw device sectors. The storage format is a managed cache file with strict bounds, alignment, metadata validation, and integrity checks.
+
+Dense attention must retain exact semantics. Moving cold KV blocks to storage does not make dense attention sparse and is not presumed to improve decode throughput. Model-specific sparse selection and lookahead are separate future capabilities and must be enabled only when the model explicitly supports them.
+
+## Optional capability model
+
+The intended integration contract is opt-in:
+
+- `FLASHKV=0` / feature absent: current in-memory KV-cache path, unchanged.
+- `FLASHKV=1`: request FlashKV only after runtime capability and model-layout checks succeed.
+- Unsupported model, CPU, kernel, filesystem, or storage configuration: fail closed or fall back to the ordinary KV-cache path; never silently change numerical behavior.
+- Selection policy must be explicit and inspectable. No automatic activation based only on device presence.
+
+The exact command-line/configuration surface will be finalized against the current llm.asm parser before upstream integration.
+
+## Development status
+
+<badge>Research / implementation bootstrap</badge>
+
+The initial commit establishes project rules, architecture, safety boundaries, roadmap, and a NASM-only build/test skeleton. It is not yet a production KV-cache implementation. Milestones will be marked complete only with committed code and reproducible test evidence.
+
+## Quick start
+
+Requirements: Linux x86-64, NASM, GNU binutils, Make.
+
+```bash
+make all
+make check
+```
+
+No model download or MSI hardware is required for the initial build smoke test.
+
+## Planned components
+
+- Block geometry and checked address arithmetic.
+- Versioned metadata and checksums.
+- Bounded block allocator / free map.
+- Direct Linux syscall I/O path, implemented in NASM.
+- Submission/completion batching and explicit state transitions.
+- KV block residency and eviction policy.
+- Optional prefetch scheduling, only where the attention/model contract permits it.
+- Session save/restore and crash-safe cache reconstruction.
+- Reference tests and MSI benchmarks.
+
+See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
