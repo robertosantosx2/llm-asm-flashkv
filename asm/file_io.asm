@@ -54,15 +54,14 @@ flashkv_ftruncate:
 ; flashkv_pread_full(rdi=fd, rsi=buffer, rdx=count, rcx=offset)
 ; flashkv_pwrite_full(rdi=fd, rsi=buffer, rdx=count, rcx=offset)
 flashkv_pread_full:
-    jmp     flashkv_read_write_full
+    xor     r8d, r8d
+    jmp     flashkv_io_full_worker
 flashkv_pwrite_full:
     ; Shared worker: r8d=1 selects pwrite, 0 selects pread.
     mov     r8d, 1
-    jmp     .full_worker
+    jmp     flashkv_io_full_worker
 
-flashkv_read_write_full:
-    xor     r8d, r8d
-.full_worker:
+flashkv_io_full_worker:
     test    rcx, rcx
     js      .full_invalid
     test    rdx, rdx
