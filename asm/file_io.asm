@@ -94,7 +94,10 @@ flashkv_io_full_worker:
     test    rax, rax
     js      .negative
     jz      .zero_transfer
+    cmp     rax, r14
+    ja      .overflow
     add     r13, rax
+    jc      .overflow
     sub     r14, rax
     add     rbx, rax
     js      .overflow
