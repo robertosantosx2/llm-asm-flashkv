@@ -18,7 +18,7 @@ $(BUILD):
 $(MATH_OBJ): $(MATH_TEST) asm/checked_math.asm asm/crc32c.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
-$(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm | $(BUILD)
+$(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm asm/file_io.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(MATH_BIN): $(MATH_OBJ)
@@ -31,7 +31,7 @@ check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
 	@$(FILE_BIN); rc=$$?; test $$rc -eq 0
-	@echo "PASS: managed regular-file open, close, and directory rejection"
+	@echo "PASS: managed-file safety, positional I/O, fdatasync, and EOF handling"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN)
