@@ -17,7 +17,7 @@ _start:
     ; Allocate the mutable 4 KiB record at runtime; test constants remain in .text.
     mov     eax, SYS_mmap
     xor     edi, edi
-    mov     esi, 4096
+    mov     esi, 8192
     mov     edx, PROT_READ_WRITE
     mov     r10d, MAP_PRIVATE_ANON
     mov     r8, -1
@@ -26,11 +26,23 @@ _start:
     test    rax, rax
     js      .fail
     mov     r15, rax
+    lea     r14, [r15 + 4096]       ; writable metadata area
+    mov     qword [r14], 7
+    lea     rdi, [r14 + 8]
+    lea     rsi, [rel session_data]
+    mov     ecx, 16
+    cld
+    rep movsb
+    lea     rdi, [r14 + 24]
+    mov     ecx, 32
+    mov     al, 0x5a
+    rep stosb
+    mov     qword [r14 + 56], 0x1122334455667788
     ; Build a committed record with non-zero generation and caller identity.
     mov     rdi, r15
     lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    lea     rcx, [rel metadata]
+    mov     rcx, r14
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
@@ -62,7 +74,7 @@ _start:
     mov     rdi, r15
     lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    lea     rcx, [rel metadata]
+    mov     rcx, r14
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
@@ -77,7 +89,7 @@ _start:
     mov     rdi, r15
     lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    lea     rcx, [rel metadata]
+    mov     rcx, r14
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
@@ -89,23 +101,23 @@ _start:
     jne     .fail
 
     ; Zero generation is not accepted by the builder.
-    lea     rbx, [rel metadata]
+    mov     rbx, r14
     mov     qword [rbx], 0
     mov     rdi, r15
     lea     rsi, [rel payload_data]
     mov     edx, payload_data_end - payload_data
-    lea     rcx, [rel metadata]
+    mov     rcx, r14
     call    flashkv_record_build
     cmp     rax, -EINVAL
     jne     .fail
 
     ; Payload length 3969 exceeds the v1 payload area.
-    lea     rbx, [rel metadata]
+    mov     rbx, r14
     mov     qword [rbx], 1
     mov     rdi, r15
     lea     rsi, [rel payload_data]
     mov     edx, 3969
-    lea     rcx, [rel metadata]
+    mov     rcx, r14
     call    flashkv_record_build
     cmp     rax, -EINVAL
     jne     .fail
@@ -119,11 +131,7 @@ _start:
     syscall
     ud2
 
-metadata:
-    dq 7
-    db "FLASHKV-SESSION1"
-    times 32 db 0x5a
-    dq 0x1122334455667788
+session_data: db "FLASHKV-SESSION1"
 payload_data: db "record-payload-test"
 payload_data_end:
 
