@@ -1,7 +1,7 @@
 ; Standalone no-libc test harness for checked arithmetic.
 BITS 64
 GLOBAL _start
-%include "../asm/checked_math.asm"
+%include "asm/checked_math.asm"
 
 SECTION .text
 _start:
