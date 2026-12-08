@@ -170,6 +170,20 @@ _start:
     call    flashkv_record_commit
     cmp     rax, -22
     jne     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     rdx, -4096
+    mov     ecx, 8192
+    call    flashkv_record_commit
+    cmp     rax, -22
+    jne     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     rcx, -1
+    call    flashkv_record_commit
+    cmp     rax, -22
+    jne     .fail_cleanup
 
     ; Commit uses invalidate -> payload -> committed header, syncing each phase.
     mov     rdi, r12
