@@ -4,6 +4,9 @@ DEFAULT REL
 GLOBAL _start
 %include "asm/file_backend.asm"
 %include "asm/file_io.asm"
+%include "asm/crc32c.asm"
+%include "asm/block_record.asm"
+%include "asm/record_store.asm"
 
 %define AT_FDCWD       -100
 %define O_RDONLY       0
@@ -118,6 +121,78 @@ _start:
     test    rax, rax
     jnz     .fail_cleanup
 
+    ; Build and durably commit a v1 record at an aligned file offset.
+    mov     eax, 9                   ; mmap
+    xor     edi, edi
+    mov     esi, 8192
+    mov     edx, 3                   ; PROT_READ | PROT_WRITE
+    mov     r10d, 0x22               ; MAP_PRIVATE | MAP_ANONYMOUS
+    mov     r8, -1
+    xor     r9d, r9d
+    syscall
+    test    rax, rax
+    js      .fail_cleanup
+    mov     r15, rax
+    lea     r14, [r15 + 4096]
+    mov     qword [r14], 9
+    lea     rdi, [r14 + 8]
+    lea     rsi, [rel record_session]
+    mov     ecx, 16
+    cld
+    rep movsb
+    lea     rdi, [r14 + 24]
+    mov     ecx, 32
+    mov     al, 0x6b
+    rep stosb
+    mov     rax, 0x8877665544332211
+    mov     [r14 + 56], rax
+
+    mov     rdi, r15
+    lea     rsi, [rel test_payload]
+    mov     edx, 4
+    mov     rcx, r14
+    call    flashkv_record_build
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    ; A file-limit violation and an unaligned offset must fail before writes.
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 8191
+    call    flashkv_record_commit
+    cmp     rax, -22
+    jne     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4097
+    mov     ecx, 8192
+    call    flashkv_record_commit
+    cmp     rax, -22
+    jne     .fail_cleanup
+
+    ; Commit uses invalidate -> payload -> committed header, syncing each phase.
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 8192
+    call    flashkv_record_commit
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    ; Read the record back from disk and validate all metadata and CRCs.
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 4096
+    call    flashkv_pread_full
+    cmp     rax, 4096
+    jne     .fail_cleanup
+    mov     rdi, r15
+    call    flashkv_record_validate
+    test    rax, rax
+    jnz     .fail_cleanup
+
     ; Close must succeed.
     mov     rdi, r12
     call    flashkv_close
@@ -222,3 +297,4 @@ tmp_basename:   db "tmp", 0
 traversal_name: db "../tmp/escape", 0
 symlink_basename: db "asm-flashkv-ci-link.tmp", 0
 test_payload:   db "KV!!"
+record_session: db "FLASHKV-SESSION1"
