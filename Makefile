@@ -12,7 +12,7 @@ all: $(BIN)
 $(BUILD):
 	mkdir -p $@
 
-$(TEST_OBJ): $(TEST) asm/checked_math.asm | $(BUILD)
+$(TEST_OBJ): $(TEST) asm/checked_math.asm asm/crc32c.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(BIN): $(TEST_OBJ)
@@ -20,7 +20,7 @@ $(BIN): $(TEST_OBJ)
 
 check: $(BIN)
 	@$(BIN); rc=$$?; test $$rc -eq 0
-	@echo "PASS: checked add/multiply/alignment primitives"
+	@echo "PASS: checked arithmetic and CRC-32C primitives"
 
 inspect: $(BIN)
 	@file $(BIN)
