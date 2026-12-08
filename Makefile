@@ -1,9 +1,11 @@
 NASM ?= nasm
 LD ?= ld
 BUILD := build
-ASM := asm/flashkv_smoke.asm
-OBJ := $(BUILD)/flashkv_smoke.o
-BIN := $(BUILD)/flashkv-smoke
+ASM := asm/checked_math.asm
+TEST := tests/test_checked_math.asm
+OBJ := $(BUILD)/checked_math.o
+TEST_OBJ := $(BUILD)/test_checked_math.o
+BIN := $(BUILD)/test-checked-math
 
 .PHONY: all check clean inspect
 
@@ -15,12 +17,15 @@ $(BUILD):
 $(OBJ): $(ASM) | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
-$(BIN): $(OBJ)
-	$(LD) -static -nostdlib -z noexecstack -o $@ $<
+$(TEST_OBJ): $(TEST) | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BIN): $(OBJ) $(TEST_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: $(BIN)
 	@$(BIN); rc=$$?; test $$rc -eq 0
-	@echo "PASS: NASM-only syscall smoke test"
+	@echo "PASS: checked add/multiply/alignment primitives"
 
 inspect: $(BIN)
 	@file $(BIN)
