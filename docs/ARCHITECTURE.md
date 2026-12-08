@@ -69,14 +69,17 @@ Requests are collected into bounded batches. Each request carries an operation, 
 
 Queue depth is bounded and configurable. Backpressure is mandatory; unbounded request accumulation is forbidden. Completion processing validates the request generation and result before changing block residency.
 
-## 7. Storage safety
+## 7. Storage safety and syscall layer
 
-The implemented opening primitive accepts a trusted, already-open directory descriptor and a single non-empty basename. It rejects empty names, `.`, `..`, and names containing `/`; it forces `O_CLOEXEC | O_NOFOLLOW`, then uses `fstat` to accept only regular files. Non-regular objects are closed and rejected. The primitive returns raw negative Linux errno values and has no libc dependency.
+The implemented opening primitive accepts a trusted, already-open directory descriptor and a single non-empty basename. It rejects empty names, `.`, `..`, and names containing `/`; it forces `O_CLOEXEC | O_NOFOLLOW`, then uses `fstat` to accept only regular files. Non-regular objects are closed and rejected.
 
-This is only the first security boundary, not the complete storage engine. Before persistence is enabled, the backend must also:
+The positional-I/O layer exposes NASM wrappers for Linux `pread64`, `pwrite64`, `fdatasync`, and `ftruncate`. They return raw kernel results, including negative errno values. The test harness verifies regular-file create/open/close, a four-byte positional write/read round trip, `fdatasync`, EOF behavior, directory rejection, and traversal rejection.
+
+These wrappers are deliberately thin: the future block engine owns short-I/O loops, `EINTR` handling, checked offset/length arithmetic, file-size limits, buffer lifetime, and error policy. This is not yet a complete persistence implementation.
+
+Before persistence is enabled, the backend must also:
 - enforce configured file-size and record-count limits;
 - use checked offsets and lengths for every I/O operation;
-- handle short reads/writes and retryable interruptions correctly;
 - implement the v1 invalid-header / payload / committed-header sync sequence;
 - never claim durability before the final sync succeeds;
 - verify all record metadata, checksums, reserved bytes, and payload padding;
