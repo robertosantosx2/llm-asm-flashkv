@@ -78,7 +78,7 @@ flashkv_read_write_full:
     mov     r15, rdx                ; original count
     mov     rbx, rcx                ; current offset
     ; r8d is caller-saved and cannot survive calls: save operation in stack.
-    sub     rsp, 8
+    sub     rsp, 16
     mov     [rsp], r8d
 .full_loop:
     mov     rdi, r12
@@ -118,7 +118,7 @@ flashkv_read_write_full:
 .overflow:
     mov     rax, -EOVERFLOW
 .full_return:
-    add     rsp, 8
+    add     rsp, 16
     pop     r15
     pop     r14
     pop     r13
