@@ -1,6 +1,5 @@
 ; Standalone no-libc test harness for checked arithmetic.
 BITS 64
-DEFAULT REL
 GLOBAL _start
 EXTERN flashkv_checked_add_u64
 EXTERN flashkv_checked_mul_u64
