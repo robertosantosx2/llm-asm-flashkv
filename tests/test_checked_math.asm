@@ -1,9 +1,7 @@
 ; Standalone no-libc test harness for checked arithmetic.
 BITS 64
 GLOBAL _start
-EXTERN flashkv_checked_add_u64
-EXTERN flashkv_checked_mul_u64
-EXTERN flashkv_checked_align_up_u64
+%include "../asm/checked_math.asm"
 
 SECTION .text
 _start:
