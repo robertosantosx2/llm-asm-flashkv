@@ -2,6 +2,7 @@
 BITS 64
 GLOBAL _start
 %include "asm/checked_math.asm"
+%include "asm/crc32c.asm"
 
 SECTION .text
 _start:
@@ -60,6 +61,20 @@ _start:
     test    edx, edx
     jz      .fail
 
+    ; CRC-32C("123456789") = 0xe3069283.
+    lea     rdi, [rel crc_test_data]
+    mov     esi, 9
+    call    flashkv_crc32c
+    cmp     eax, 0xe3069283
+    jne     .fail
+
+    ; CRC-32C(empty) = 0.
+    xor     edi, edi
+    xor     esi, esi
+    call    flashkv_crc32c
+    test    eax, eax
+    jnz     .fail
+
     xor     edi, edi
     jmp     .exit
 .fail:
@@ -68,3 +83,6 @@ _start:
     mov     eax, 60
     syscall
     ud2
+
+SECTION .rodata
+crc_test_data: db "123456789"
