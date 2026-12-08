@@ -13,6 +13,7 @@ GLOBAL _start
 %define O_DIRECTORY    0x10000
 %define SYS_openat     257
 %define SYS_unlinkat   263
+%define SYS_symlinkat  266
 
 SECTION .text
 _start:
@@ -109,7 +110,30 @@ _start:
     cmp     rax, -22
     jne     .fail_cleanup
 
-    ; Remove only the test file we created, then close the directory fd.
+    ; A final-component symlink must be rejected by O_NOFOLLOW.
+    mov     eax, SYS_symlinkat
+    lea     rdi, [rel test_basename]
+    mov     rsi, r13
+    lea     rdx, [rel symlink_basename]
+    syscall
+    test    rax, rax
+    js      .fail_cleanup
+    mov     rdi, r13
+    lea     rsi, [rel symlink_basename]
+    xor     edx, edx
+    xor     ecx, ecx
+    call    flashkv_open_regular_at
+    cmp     rax, -40                 ; -ELOOP from O_NOFOLLOW
+    jne     .fail_cleanup
+
+    ; Remove only the symlink and file created by this test.
+    mov     eax, SYS_unlinkat
+    mov     edi, r13d
+    lea     rsi, [rel symlink_basename]
+    xor     edx, edx
+    syscall
+    test    rax, rax
+    js      .fail_cleanup
     mov     eax, SYS_unlinkat
     mov     edi, r13d
     lea     rsi, [rel test_basename]
@@ -130,6 +154,11 @@ _start:
     ; Best-effort cleanup of the fixed CI test basename.
     mov     eax, SYS_unlinkat
     mov     edi, r13d
+    lea     rsi, [rel symlink_basename]
+    xor     edx, edx
+    syscall
+    mov     eax, SYS_unlinkat
+    mov     edi, r13d
     lea     rsi, [rel test_basename]
     xor     edx, edx
     syscall
@@ -146,4 +175,5 @@ root_directory: db "/", 0
 test_basename:  db "asm-flashkv-ci-20261209.tmp", 0
 tmp_basename:   db "tmp", 0
 traversal_name: db "../tmp/escape", 0
+symlink_basename: db "asm-flashkv-ci-link.tmp", 0
 test_payload:   db "KV!!"
