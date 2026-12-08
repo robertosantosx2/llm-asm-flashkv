@@ -1,9 +1,7 @@
 NASM ?= nasm
 LD ?= ld
 BUILD := build
-ASM := asm/checked_math.asm
 TEST := tests/test_checked_math.asm
-OBJ := $(BUILD)/checked_math.o
 TEST_OBJ := $(BUILD)/test_checked_math.o
 BIN := $(BUILD)/test-checked-math
 
@@ -14,13 +12,10 @@ all: $(BIN)
 $(BUILD):
 	mkdir -p $@
 
-$(OBJ): $(ASM) | $(BUILD)
+$(TEST_OBJ): $(TEST) asm/checked_math.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
-$(TEST_OBJ): $(TEST) | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
-
-$(BIN): $(OBJ) $(TEST_OBJ)
+$(BIN): $(TEST_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: $(BIN)
