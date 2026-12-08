@@ -41,6 +41,8 @@ flashkv_record_commit:
     mov     r13, rsi                 ; record
     mov     r14, rdx                 ; record offset
     mov     r15, rcx                 ; configured maximum file extent
+    test    r15, r15
+    js      .invalid_stack
 
     ; Validate non-negative aligned offset and checked end against both limits.
     test    r14, r14
