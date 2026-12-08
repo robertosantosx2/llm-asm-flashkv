@@ -6,7 +6,7 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 |---|---|---:|---|
 | 0 | Upstream contract audit, ABI and disk-format spec | 2–4 days | Exact NASM/syscall conventions; format and state machine reviewed |
 | 1 | NASM primitives and checked block geometry | 3–5 days | Overflow, alignment, bounds, endian and checksum tests pass |
-| 2 | Safe managed-file syscall engine | 1–2 weeks | Create/open/read/write/sync/close; bounded offsets; failure tests |
+| 2 | Safe managed-file syscall engine | 1–2 weeks | Bounded open/read/write/sync/close; failure and size-limit tests |
 | 3 | Block map, metadata and crash-safe commit | 1–2 weeks | Round-trip, corruption, torn-write and restart tests |
 | 4 | Bounded batch scheduler and completion state machine | 1–2 weeks | Queue saturation, backpressure, stale-generation and error tests |
 | 5 | llm.asm adapter and opt-in feature gate | 1–2 weeks | Default path unchanged; unsupported models reject/fallback safely |
