@@ -194,18 +194,37 @@ _start:
     test    rax, rax
     jnz     .fail_cleanup
 
-    ; Read the record back from disk and validate all metadata and CRCs.
+    ; Bounded load rejects an insufficient configured extent before reading.
     mov     rdi, r12
     mov     rsi, r15
     mov     edx, 4096
-    mov     ecx, 4096
-    call    flashkv_pread_full
-    cmp     rax, 4096
+    mov     ecx, 8191
+    call    flashkv_record_load
+    cmp     rax, -22
     jne     .fail_cleanup
-    mov     rdi, r15
-    call    flashkv_record_validate
+
+    ; Read and structurally validate the committed record from its file offset.
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 8192
+    call    flashkv_record_load
     test    rax, rax
     jnz     .fail_cleanup
+
+    ; Identity must match generation, session, model fingerprint and block ID.
+    mov     rdi, r15
+    mov     rsi, r14
+    call    flashkv_record_matches
+    test    rax, rax
+    jnz     .fail_cleanup
+    xor     byte [r14 + 24], 1
+    mov     rdi, r15
+    mov     rsi, r14
+    call    flashkv_record_matches
+    cmp     rax, -116               ; -ESTALE
+    jne     .fail_cleanup
+    xor     byte [r14 + 24], 1
 
     ; Close must succeed.
     mov     rdi, r12
