@@ -3,6 +3,7 @@ BITS 64
 DEFAULT REL
 GLOBAL _start
 %include "asm/file_backend.asm"
+%include "asm/file_io.asm"
 
 %define AT_FDCWD       -100
 %define O_RDONLY       0
@@ -35,6 +36,41 @@ _start:
     test    rax, rax
     js      .fail_cleanup
     mov     r12, rax
+
+    ; Positional write must transfer exactly four bytes.
+    mov     rdi, r12
+    lea     rsi, [rel test_payload]
+    mov     edx, 4
+    xor     ecx, ecx
+    call    flashkv_pwrite64
+    cmp     rax, 4
+    jne     .fail_cleanup
+
+    ; fdatasync must succeed before the test reads the persisted bytes.
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    ; Positional read must return the same four bytes.
+    mov     rdi, r12
+    mov     rsi, rsp
+    mov     edx, 4
+    xor     ecx, ecx
+    call    flashkv_pread64
+    cmp     rax, 4
+    jne     .fail_cleanup
+    cmp     dword [rsp], 0x2121564b ; "KV!!"
+    jne     .fail_cleanup
+
+    ; Reading at EOF returns zero rather than fabricating a full block.
+    mov     rdi, r12
+    mov     rsi, rsp
+    mov     edx, 1
+    mov     ecx, 4
+    call    flashkv_pread64
+    test    rax, rax
+    jnz     .fail_cleanup
 
     ; Close must succeed.
     mov     rdi, r12
@@ -110,3 +146,4 @@ root_directory: db "/", 0
 test_basename:  db "asm-flashkv-ci-20261209.tmp", 0
 tmp_basename:   db "tmp", 0
 traversal_name: db "../tmp/escape", 0
+test_payload:   db "KV!!"
