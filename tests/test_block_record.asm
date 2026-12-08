@@ -42,7 +42,7 @@ _start:
     jnz     .fail
 
     ; Confirm the header's payload length and logical block ID.
-    mov     rbx, record_buffer
+    mov     rbx, r15
     cmp     dword [rbx + 80], payload_data_end - payload_data
     jne     .fail
     mov     rax, [rbx + 72]
@@ -51,7 +51,7 @@ _start:
     jne     .fail
 
     ; Payload mutation must be rejected by the payload checksum.
-    mov     rbx, record_buffer
+    mov     rbx, r15
     xor     byte [rbx + 128], 0x01
     mov     rdi, r15
     call    flashkv_record_validate
@@ -66,7 +66,7 @@ _start:
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
-    mov     rbx, record_buffer
+    mov     rbx, r15
     mov     byte [rbx + 92], 1
     mov     rdi, r15
     call    flashkv_record_validate
@@ -81,7 +81,7 @@ _start:
     call    flashkv_record_build
     test    rax, rax
     jnz     .fail
-    mov     rbx, record_buffer
+    mov     rbx, r15
     mov     dword [rbx + 12], 0
     mov     rdi, r15
     call    flashkv_record_validate
@@ -89,7 +89,7 @@ _start:
     jne     .fail
 
     ; Zero generation is not accepted by the builder.
-    mov     rbx, metadata
+    lea     rbx, [rel metadata]
     mov     qword [rbx], 0
     mov     rdi, r15
     lea     rsi, [rel payload_data]
@@ -100,7 +100,7 @@ _start:
     jne     .fail
 
     ; Payload length 3969 exceeds the v1 payload area.
-    mov     rbx, metadata
+    lea     rbx, [rel metadata]
     mov     qword [rbx], 1
     mov     rdi, r15
     lea     rsi, [rel payload_data]
