@@ -43,7 +43,7 @@ _start:
     lea     rsi, [rel test_payload]
     mov     edx, 4
     xor     ecx, ecx
-    call    flashkv_pwrite64
+    call    flashkv_pwrite_full
     cmp     rax, 4
     jne     .fail_cleanup
 
@@ -58,7 +58,7 @@ _start:
     mov     rsi, rsp
     mov     edx, 4
     xor     ecx, ecx
-    call    flashkv_pread64
+    call    flashkv_pread_full
     cmp     rax, 4
     jne     .fail_cleanup
     cmp     dword [rsp], 0x2121564b ; "KV!!"
@@ -97,6 +97,24 @@ _start:
     mov     edx, 1
     mov     ecx, 4
     call    flashkv_pread64
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    ; Exact read treats premature EOF as -ENODATA, not a successful short read.
+    mov     rdi, r12
+    mov     rsi, rsp
+    mov     edx, 1
+    mov     ecx, 4
+    call    flashkv_pread_full
+    cmp     rax, -61
+    jne     .fail_cleanup
+
+    ; Zero-length exact I/O is a successful no-op.
+    mov     rdi, -1
+    xor     esi, esi
+    xor     edx, edx
+    xor     ecx, ecx
+    call    flashkv_pread_full
     test    rax, rax
     jnz     .fail_cleanup
 
