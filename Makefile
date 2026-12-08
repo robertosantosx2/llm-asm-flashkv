@@ -13,7 +13,7 @@ RECORD_BIN := $(BUILD)/test-block-record
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(RECORD_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -45,7 +45,7 @@ check: all
 	@echo "PASS: FlashKV v1 record build, validation, and corruption rejection"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
