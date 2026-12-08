@@ -50,7 +50,7 @@ A versioned block record will include:
 - validity/commit marker;
 - reserved fields that must be zero.
 
-Exact byte offsets and checksums will be frozen in a dedicated format specification before persistence code is considered stable. All integer fields use explicitly documented little-endian encoding.
+Exact byte offsets and checksums are frozen in [BLOCK_FORMAT.md](BLOCK_FORMAT.md). The storage engine must implement and validate every field before the format is treated as production-ready. All integer fields use explicitly documented little-endian encoding.
 
 ## 5. State machine
 
@@ -71,17 +71,18 @@ Queue depth is bounded and configurable. Backpressure is mandatory; unbounded re
 
 ## 7. Storage safety
 
-The initial backend is a managed regular file, never a raw block device. Required protections:
-- create/open only a caller-selected cache path;
-- validate file identity/size and configured maximum extent;
-- use checked offsets and lengths;
-- align buffers and offsets to the selected I/O mode;
-- never truncate or overwrite unrelated files;
-- never claim durability before the selected sync/commit operation succeeds;
-- checksums and format versions on all persisted blocks;
-- explicit cache reset command/path, never implicit destructive cleanup.
+The implemented opening primitive accepts a trusted, already-open directory descriptor and a single non-empty basename. It rejects empty names, `.`, `..`, and names containing `/`; it forces `O_CLOEXEC | O_NOFOLLOW`, then uses `fstat` to accept only regular files. Non-regular objects are closed and rejected. The primitive returns raw negative Linux errno values and has no libc dependency.
 
-Direct I/O support is a capability to be measured, not assumed. The implementation must detect unsupported alignment/filesystem combinations and use only a separately validated mode.
+This is only the first security boundary, not the complete storage engine. Before persistence is enabled, the backend must also:
+- enforce configured file-size and record-count limits;
+- use checked offsets and lengths for every I/O operation;
+- handle short reads/writes and retryable interruptions correctly;
+- implement the v1 invalid-header / payload / committed-header sync sequence;
+- never claim durability before the final sync succeeds;
+- verify all record metadata, checksums, reserved bytes, and payload padding;
+- keep cache cleanup explicit and confined to the selected cache directory.
+
+The backend never opens raw NVMe namespaces, unbinds kernel drivers, mounts/unmounts filesystems, or manipulates swap. Direct I/O is a capability to be measured, not assumed; the first implementation should use buffered regular-file I/O until alignment and filesystem behavior have dedicated tests.
 
 ## 8. Dense versus sparse attention
 
