@@ -7,6 +7,10 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Checked unsigned 64-bit addition and multiplication, including overflow.
 - Power-of-two alignment, invalid alignment, and alignment overflow.
 - CRC-32C known vector ("123456789" = 0xe3069283) and empty input.
+- Managed-file creation/open/close using a trusted directory descriptor.
+- Directory rejection after `fstat`.
+- Parent-path traversal rejection by the basename validator.
+- `O_CLOEXEC` and `O_NOFOLLOW` are enforced by the open wrapper.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
@@ -17,7 +21,7 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md. The storage engine and its fault-injection tests are not implemented yet.
+The block-format contract is specified in docs/BLOCK_FORMAT.md. Bounded block reads/writes, sync ordering, record validation, and crash recovery are not implemented yet.
 
 ## Required future test groups
 
