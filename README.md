@@ -47,18 +47,20 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** NASM primitives and safe managed-file opening; block I/O engine not yet implemented.
+**Status:** NASM syscall primitives; block-record engine and KV integration not yet implemented.
 
 Implemented and covered by GitHub Actions:
 
 - Checked unsigned 64-bit addition, multiplication, and power-of-two alignment.
 - Portable software CRC-32C, including the standard `123456789` test vector.
 - Versioned 4 KiB record-format specification.
-- `openat`/ `fstat` regular-file gate and `close` wrapper, using Linux x86-64 syscalls directly.
-- Basename-only path confinement, `O_CLOEXEC`, `O_NOFOLLOW`, and rejection of non-regular files.
+- Safe `openat`/`fstat` regular-file gate and `close` wrapper.
+- Basename-only path confinement, forced `O_CLOEXEC | O_NOFOLLOW`, and rejection of non-regular files.
+- Positional `pread64`/`pwrite64` and `fdatasync` syscall wrappers.
+- Deterministic file create/write/sync/read/EOF tests, directory and traversal rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-Not implemented yet: bounded `pread64`/`pwrite64`, `fdatasync`, block allocation, record encode/decode, recovery, or KV integration. The repository is not yet a functional KV persistence engine.
+The positional-I/O wrappers expose raw kernel results. The future block layer must handle short transfers, `EINTR`, checked offset arithmetic, configured size limits, and the complete v1 sync/commit protocol. Not implemented yet: record encode/decode, block allocation, recovery, batching, or KV integration. This is not yet a functional KV persistence engine.
 
 ## Quick start
 
