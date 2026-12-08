@@ -1,6 +1,7 @@
 ; Thin Linux x86-64 positional-I/O and durability syscall wrappers.
-; All functions return the raw kernel result: byte count / zero / negative errno.
-; The caller owns retry policy, short-I/O handling, bounds, and buffer lifetime.
+; Raw syscall wrappers return byte count / zero / negative errno.
+; Exact-transfer helpers retry EINTR and short positive I/O; callers still own
+; configured file bounds, buffer lifetime, and higher-level transaction policy.
 ;
 ; flashkv_pread64(rdi=fd, rsi=buffer, rdx=count, rcx=offset)
 ; flashkv_pwrite64(rdi=fd, rsi=buffer, rdx=count, rcx=offset)
