@@ -47,20 +47,22 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** NASM syscall primitives; block-record engine and KV integration not yet implemented.
+**Status:** NASM v1 record builder/validator and syscall primitives; durable commit/recovery and KV integration not yet implemented.
 
 Implemented and covered by GitHub Actions:
 
 - Checked unsigned 64-bit addition, multiplication, and power-of-two alignment.
 - Portable software CRC-32C, including the standard `123456789` test vector.
-- Versioned 4 KiB record-format specification.
+- Versioned 4 KiB record-format specification and NASM record construction/validation.
+- Header and padded-payload CRC-32C checks, committed/version/length validation, zero-reserved and zero-padding enforcement.
+- Corruption tests for payload, reserved metadata, uncommitted records, zero generation, and oversized payload.
 - Safe `openat`/`fstat` regular-file gate and `close` wrapper.
 - Basename-only path confinement, forced `O_CLOEXEC | O_NOFOLLOW`, and rejection of non-regular files.
 - Positional `pread64`/`pwrite64`, `fdatasync`, and `ftruncate` syscall wrappers.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-The positional-I/O wrappers expose raw kernel results. The future block layer must handle short transfers, `EINTR`, checked offset arithmetic, configured size limits, and the complete v1 sync/commit protocol. Not implemented yet: record encode/decode, block allocation, recovery, batching, or KV integration. This is not yet a functional KV persistence engine.
+The positional-I/O wrappers expose raw kernel results. The future block layer must handle short transfers, `EINTR`, checked offset arithmetic, configured size limits, and the complete v1 sync/commit protocol. Not implemented yet: ordered durable record writes, full short-I/O/EINTR loops, block allocation, recovery scanning, batching, or KV integration. This is not yet a functional KV persistence engine.
 
 ## Quick start
 
