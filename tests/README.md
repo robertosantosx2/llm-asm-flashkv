@@ -11,6 +11,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Directory rejection after `fstat`.
 - Parent-path traversal rejection by the basename validator.
 - `O_CLOEXEC` and `O_NOFOLLOW` are enforced by the open wrapper.
+- Positional write/read round trip, `fdatasync`, and EOF short-read behavior.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
@@ -21,7 +22,7 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md. Bounded block reads/writes, sync ordering, record validation, and crash recovery are not implemented yet.
+The block-format contract is specified in docs/BLOCK_FORMAT.md. Bounded block allocation, record encode/decode, full short-I/O/EINTR loops, size limits, ordered record commits, and crash recovery are not implemented yet.
 
 ## Required future test groups
 
