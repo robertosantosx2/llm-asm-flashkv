@@ -64,6 +64,33 @@ _start:
     cmp     dword [rsp], 0x2121564b ; "KV!!"
     jne     .fail_cleanup
 
+    ; ftruncate extends the file; the extended range must read as zeroes.
+    mov     rdi, r12
+    mov     esi, 8
+    call    flashkv_ftruncate
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, rsp
+    mov     edx, 4
+    mov     ecx, 4
+    call    flashkv_pread64
+    cmp     rax, 4
+    jne     .fail_cleanup
+    cmp     dword [rsp], 0
+    jne     .fail_cleanup
+
+    ; Restore the original length and sync the metadata update.
+    mov     rdi, r12
+    mov     esi, 4
+    call    flashkv_ftruncate
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+
     ; Reading at EOF returns zero rather than fabricating a full block.
     mov     rdi, r12
     mov     rsi, rsp
