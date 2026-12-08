@@ -104,7 +104,7 @@ _start:
     syscall
     ud2
 
-SECTION .rodata
+SECTION .text
 tmp_directory:  db "/tmp", 0
 root_directory: db "/", 0
 test_basename:  db "asm-flashkv-ci-20261209.tmp", 0
