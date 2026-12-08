@@ -1,0 +1,23 @@
+name: NASM verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  nasm-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NASM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm binutils make
+      - name: Build
+        run: make clean all
+      - name: Run smoke test
+        run: make check
+      - name: Verify static ELF
+        run: make inspect
