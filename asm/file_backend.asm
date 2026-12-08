@@ -1,16 +1,17 @@
 ; Safe managed-file entry points for Linux x86-64.
 ; No libc, no external symbols, no raw block-device access.
 ;
-; flashkv_open_regular_at(rdi=dirfd, rsi=path, rdx=flags, rcx=mode)
+; flashkv_open_regular_at(rdi=dirfd, rsi=basename, rdx=flags, rcx=mode)
+;   basename must be a non-empty single path component (no slash, "." or "..").
 ;   Opens relative to dirfd, forcibly adding O_CLOEXEC | O_NOFOLLOW.
 ;   Returns fd >= 0 only for a regular file; otherwise returns negative errno.
 ;   If the opened object is not regular, it is closed and -EINVAL is returned.
 ;
 ; flashkv_close(rdi=fd) -> raw Linux close result (0 or negative errno).
 ;
-; The caller is responsible for selecting a trusted directory fd and basename.
-; O_NOFOLLOW rejects a final-component symlink; parent-directory resolution is
-; intentionally delegated to the caller's already-open directory descriptor.
+; The caller supplies a trusted, already-open directory descriptor. Restricting
+; the name to one component prevents parent-path traversal and parent symlinks;
+; O_NOFOLLOW rejects a symlink at the final component.
 
 BITS 64
 DEFAULT REL
@@ -29,12 +30,40 @@ GLOBAL flashkv_close
 SECTION .text
 flashkv_open_regular_at:
     push    rbx
-    sub     rsp, 144                 ; x86-64 struct stat; preserve call alignment
-    mov     r8, rdx
-    mov     r9, rcx
+    sub     rsp, 160                 ; 144-byte stat + 16 bytes saved arguments
+    mov     qword [rsp + 144], rdx   ; preserve flags across path validation
+    mov     qword [rsp + 152], rcx   ; preserve mode
+
+    ; Validate a single, non-empty basename before passing it to the kernel.
+    test    rsi, rsi
+    jz      .invalid_argument
+    cmp     byte [rsi], 0
+    je      .invalid_argument
+    cmp     byte [rsi], '.'
+    jne     .scan_name
+    cmp     byte [rsi + 1], 0
+    je      .invalid_argument
+    cmp     byte [rsi + 1], '.'
+    jne     .scan_name
+    cmp     byte [rsi + 2], 0
+    je      .invalid_argument
+.scan_name:
+    mov     rdx, rsi
+.scan_loop:
+    mov     al, byte [rdx]
+    test    al, al
+    jz      .name_valid
+    cmp     al, '/'
+    je      .invalid_argument
+    inc     rdx
+    jmp     .scan_loop
+
+.name_valid:
+    mov     r8, qword [rsp + 144]
+    mov     r9, qword [rsp + 152]
     or      r8, O_CLOEXEC | O_NOFOLLOW
 
-    ; openat(dirfd, path, flags, mode)
+    ; openat(dirfd, basename, flags, mode)
     mov     eax, SYS_openat
     mov     rdx, r8
     mov     r10, r9
@@ -58,7 +87,7 @@ flashkv_open_regular_at:
     jne     .close_and_invalid
 
     mov     eax, ebx
-    add     rsp, 144
+    add     rsp, 160
     pop     rbx
     ret
 
@@ -75,9 +104,12 @@ flashkv_open_regular_at:
     mov     edi, ebx
     syscall
     mov     rax, qword [rsp + 136]
+    jmp     .return
 
+.invalid_argument:
+    mov     rax, -EINVAL
 .return:
-    add     rsp, 144
+    add     rsp, 160
     pop     rbx
     ret
 
