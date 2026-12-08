@@ -13,6 +13,8 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Final-component symlink rejection through `O_NOFOLLOW`.
 - `O_CLOEXEC` is enforced by the open wrapper.
 - Positional write/read round trip, `fdatasync`, `ftruncate` extend/shrink, and EOF short-read behavior.
+- FlashKV v1 record construction and structural validation.
+- Payload/header corruption, reserved-byte, COMMITTED-flag, generation, and payload-length rejection.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
@@ -23,7 +25,7 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md. Bounded block allocation, record encode/decode, full short-I/O/EINTR loops, size limits, ordered record commits, and crash recovery are not implemented yet.
+The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construction and validation are implemented. Bounded block allocation, exact-I/O/EINTR loops, size limits, ordered durable record commits, and crash recovery are not implemented yet.
 
 ## Required future test groups
 
