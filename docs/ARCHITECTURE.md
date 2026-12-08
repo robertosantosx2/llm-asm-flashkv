@@ -1,0 +1,106 @@
+# ASM-FlashKV architecture
+
+## 1. Design objective
+
+Provide an optional storage tier for KV-cache blocks while preserving the semantics and default execution path of llm.asm. The implementation is constrained to pure x86-64 NASM and direct Linux syscalls, consistent with llm.asm Phases 01–03.
+
+The project adopts MFlashKV's useful systems ideas — fixed-size blocks, batched requests, asynchronous overlap, explicit completion handling, and residency management — but does not port its GPU/transport stack.
+
+## 2. Runtime topology
+
+```text
+llm.asm inference
+  ├─ ordinary in-memory KV cache (default; unchanged)
+  └─ optional FlashKV adapter
+       ├─ model/layout capability gate
+       ├─ KV residency manager
+       │    ├─ HOT: resident memory
+       │    ├─ COLD: persisted cache-file blocks
+       │    └─ IN_FLIGHT: submitted / completing
+       ├─ block map + versioned metadata
+       ├─ bounded batch scheduler
+       └─ NASM syscall I/O engine
+            └─ managed cache file on a supported filesystem
+```
+
+No external daemon, library, GPU runtime, kernel module, raw NVMe access, or controller ownership transfer is part of this design.
+
+## 3. Feature gating
+
+FlashKV is opt-in. The adapter must validate:
+- model architecture and exact KV tensor geometry;
+- supported KV element representation and scale metadata;
+- block-size and alignment compatibility;
+- available memory budget and configured cache-file bounds;
+- Linux syscall and filesystem behavior required by the selected I/O mode.
+
+If any mandatory capability is missing, initialization returns a specific error and the caller retains the normal in-memory KV path. No automatic fallback may conceal a correctness failure after a request has partially mutated cache state.
+
+## 4. Block model
+
+The initial storage unit is a fixed 4 KiB logical block, inspired by MFlashKV. This is a design target, not a universal model packing rule. A model adapter defines the mapping from layer/head/token ranges to block payloads. A block must never mix incompatible tensor types or scale domains.
+
+A versioned block record will include:
+- magic and format version;
+- model/layout fingerprint;
+- session identifier and generation;
+- logical block identifier;
+- payload length and representation;
+- checksum;
+- validity/commit marker;
+- reserved fields that must be zero.
+
+Exact byte offsets and checksums will be frozen in a dedicated format specification before persistence code is considered stable. All integer fields use explicitly documented little-endian encoding.
+
+## 5. State machine
+
+```text
+FREE -> RESERVED -> WRITING -> VALID -> READING -> RESIDENT
+                    |             |
+                    v             v
+                  ERROR         EVICTABLE
+```
+
+A block is visible as VALID only after payload and metadata have been written and verified according to the selected commit protocol. Interrupted writes must be treated as invalid. Generation counters prevent stale references from aliasing newly allocated blocks.
+
+## 6. Batching
+
+Requests are collected into bounded batches. Each request carries an operation, logical block ID, checked file offset, payload length, buffer address, and generation. Submission and completion are separate phases so independent compute may overlap I/O when the kernel/filesystem path supports it.
+
+Queue depth is bounded and configurable. Backpressure is mandatory; unbounded request accumulation is forbidden. Completion processing validates the request generation and result before changing block residency.
+
+## 7. Storage safety
+
+The initial backend is a managed regular file, never a raw block device. Required protections:
+- create/open only a caller-selected cache path;
+- validate file identity/size and configured maximum extent;
+- use checked offsets and lengths;
+- align buffers and offsets to the selected I/O mode;
+- never truncate or overwrite unrelated files;
+- never claim durability before the selected sync/commit operation succeeds;
+- checksums and format versions on all persisted blocks;
+- explicit cache reset command/path, never implicit destructive cleanup.
+
+Direct I/O support is a capability to be measured, not assumed. The implementation must detect unsupported alignment/filesystem combinations and use only a separately validated mode.
+
+## 8. Dense versus sparse attention
+
+For dense GQA, every previous token's KV may be required at each decode step. Offloading cold blocks can therefore cause read amplification and latency. It is a capacity/session-lifecycle feature first, not an assumed tok/s optimization.
+
+Sparse KV retrieval requires a model-provided selection contract. Any lookahead/prefetch policy must be backed by model-specific evidence and must not silently skip KV entries for a dense model. A sparse profile is a later milestone, not part of the baseline.
+
+## 9. Hardware selection
+
+The feature remains CPU-first and independent of CUDA. Hardware/model selection is explicit and conservative. A CPU with AVX2 or AVX-VNNI does not automatically imply that FlashKV is beneficial; ISA detection remains the responsibility of the inference engine, while storage capability is checked separately.
+
+The RTX 3050 SM86 is not a Hopper-class GPU and cannot run MFlashKV's original Hopper/DOCA GPU-direct path. This project does not attempt to emulate that path.
+
+## 10. Required invariants
+
+1. Disabled mode has no FlashKV I/O and preserves the existing code path.
+2. Enabled mode cannot change token results versus the ordinary cache.
+3. No out-of-range file access is possible from malformed metadata.
+4. No invalid or incomplete block can become visible as valid.
+5. All queues and allocations are bounded.
+6. Unsupported configurations fail safely.
+7. A failed FlashKV operation never corrupts the ordinary KV state.
