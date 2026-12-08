@@ -41,7 +41,7 @@ check: all
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
 	@$(FILE_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: managed-file safety, positional I/O, sync, truncate, and EOF handling"
-	@$(RECORD_BIN); rc=$?; test $rc -eq 0
+	@$(RECORD_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: FlashKV v1 record build, validation, and corruption rejection"
 
 inspect: all
