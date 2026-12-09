@@ -61,6 +61,7 @@ flashkv_index_insert:
     jnz     .index_insert_invalid
     test    rsi, rsi
     jz      .index_insert_invalid
+    mov     r10, rcx                 ; preserve slot argument across geometry checks
     mov     rax, rsi
     lea     rcx, [rax - 1]
     test    rax, rcx
@@ -78,7 +79,7 @@ flashkv_index_insert:
     mov     r12, rdi                 ; table
     mov     r13, rsi                 ; capacity
     mov     r14, rdx                 ; logical ID
-    mov     r15, rcx                 ; slot
+    mov     r15, r10                 ; slot
     mov     rbx, r8                  ; generation
 
     ; SplitMix-style 64-bit finalizer, then mask to a power-of-two capacity.
