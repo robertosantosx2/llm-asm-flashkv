@@ -185,7 +185,20 @@ flashkv_adapter_coverage_validate:
     mov     eax, [rsi]              ; manifest entry index
     cmp     rax, [rsp + 56]
     jae     .bad
-    ; Unique manifest index via caller-owned bitset.
+    ; Explicit bounded duplicate scan (also independent of bitmap contents).
+    xor     ecx, ecx
+.duplicate_scan:
+    cmp     rcx, rbx
+    jae     .unique_index
+    mov     rdx, rcx
+    imul    rdx, 40
+    mov     rdi, [rsp + 48]
+    cmp     eax, [rdi + rdx]
+    je      .bad
+    inc     rcx
+    jmp     .duplicate_scan
+.unique_index:
+    ; Record the unique manifest index in the caller-owned coverage bitmap.
     mov     rdx, rax
     mov     rcx, rdx
     shr     rcx, 3
@@ -194,8 +207,6 @@ flashkv_adapter_coverage_validate:
     mov     ecx, edx
     mov     edx, 1
     shl     edx, cl
-    test    byte [rdi], dl
-    jnz     .bad
     or      byte [rdi], dl
 
     ; Range identity and representation must match its manifest entry.
