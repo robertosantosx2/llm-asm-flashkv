@@ -144,7 +144,7 @@ check: all
 	@$(MANIFEST_IO_BIN) || { echo "FAIL: session manifest publication test"; exit 1; }
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
 	@$(RECOVERY_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: restart recovery parser test (stage=$rc)"; exit $rc; fi
-	@echo "PASS: canonical restart names and bounded linux_dirent64 parsing"
+	@echo "PASS: bounded restart directory scan, candidate loading, record verification and dirent parsing"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN)
