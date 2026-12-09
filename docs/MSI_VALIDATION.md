@@ -21,7 +21,7 @@ This report records the first successful local validation on the MSI at commit `
 
 ## Checks passed
 
-- Clean build of all seven NASM test executables.
+- Clean build of all seven NASM test executables present at the validated commit.
 - Checked arithmetic and CRC-32C primitives.
 - Managed-file safety, positional I/O, synchronization, truncation, and EOF handling.
 - FlashKV v1 record construction, validation, and corruption rejection.
