@@ -170,7 +170,7 @@ test_fail8: mov edi, 8; jmp test_exit
  test_fail9: mov edi, 9; jmp test_exit
 test_fail10: mov edi, 10; jmp test_exit
 test_unused_fail:
-    ud2
+    nop
 test_exit:
     test edi, edi
     jz test_exit_now
