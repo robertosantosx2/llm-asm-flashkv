@@ -19,6 +19,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Bounded recovery scan skips an invalid slot, locates a matching record, and returns no-entry for stale model identity.
 - FlashKV v1 record construction and structural validation.
 - Payload/header corruption, reserved-byte, COMMITTED-flag, generation, and payload-length rejection.
+- Atomic slotmap allocation/release, double-release detection, recovery reservation, exhaustion, and 64-bit bitmap-word boundary.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
