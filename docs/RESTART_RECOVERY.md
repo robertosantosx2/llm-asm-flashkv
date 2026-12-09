@@ -1,6 +1,6 @@
 # Restart enumeration and recovery design
 
-Status: design contract for the next implementation milestone. The manifest codec, durable no-replace publisher, and bounded single-file loader exist; this document specifies the missing directory-wide discovery and record-set verification layer. No session is considered recoverable merely because a filename or manifest header exists.
+Status: design contract plus parser foundation. The manifest codec, durable no-replace publisher, bounded single-file loader, bounded Linux dirent64 parser, and canonical manifest filename decoder exist. The syscall-driven directory scanner and record-set verifier remain unimplemented. No session is considered recoverable merely because a filename or manifest header exists.
 
 ## Goals and non-goals
 
@@ -24,7 +24,7 @@ The publisher API continues to accept basenames from its caller. The session man
 
 ## Enumeration contract
 
-The implementation should expose a bounded NASM API over an already-open directory descriptor. It must:
+The parser foundation is implemented in `asm/restart_enumeration.asm` and tested in `tests/test_restart_enumeration.asm`. `flashkv_getdents64_next` validates one caller-buffered Linux dirent64 record (minimum size, `d_reclen`, buffer extent, non-empty NUL-terminated name) and returns the next byte cursor. `flashkv_manifest_name_parse` accepts only the exact 57-byte lowercase canonical filename and decodes the 16-byte session ID plus non-zero generation into caller-owned storage. It performs no I/O and allocates no memory. CI run [#309](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48290213828) passes the full 12-executable build, correctness suite, and static ELF inspection.\n\nThe next scanner implementation should expose a bounded NASM API over an already-open directory descriptor. It must:
 
 1. Enumerate entries with Linux `getdents64` using a caller-owned bounded buffer.
 2. Validate every directory record before advancing: minimum record size, record length within returned bytes, NUL-terminated name within the record, and no arithmetic overflow.
