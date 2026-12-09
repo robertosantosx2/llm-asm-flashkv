@@ -155,6 +155,7 @@ _start:
 
     ; Exercise record-set verification against a real managed test file.
     mov r15d, 8
+    mov r15d, 80
     mov eax, SYS_openat
     mov edi, AT_FDCWD
     lea rsi, [abs tmp_directory]
@@ -164,6 +165,7 @@ _start:
     test rax, rax
     js .fail
     mov r12, rax
+    mov r15d, 81
 
     ; getdents64 must retry EINTR and surface a subsequent hard error.
     mov dword [abs recovery_hook_mode], 1
@@ -172,15 +174,19 @@ _start:
     lea rsi, [abs getdents_buffer]
     mov edx, 4096
     call flashkv_recovery_getdents
+    mov r15d, 82
     test rax, rax
     jle .fail_close_dir
+    mov r15d, 83
     cmp dword [abs recovery_hook_attempts], 1
     jne .fail_close_dir
+    mov r15d, 84
     mov dword [abs recovery_hook_mode], 2
     mov rdi, r12
     lea rsi, [abs getdents_buffer]
     mov edx, 4096
     call flashkv_recovery_getdents
+    mov r15d, 85
     cmp rax, -5
     jne .fail_close_dir
     mov dword [abs recovery_hook_mode], 0
