@@ -153,6 +153,20 @@ _start:
     call    flashkv_request_publish
     cmp     rax, -EOVERFLOW
     jne     .fail_22
+    ; A failed publication must release its RESERVED descriptor explicitly.
+    lea     rdi, [rsp]
+    call    flashkv_request_cancel_reserved
+    test    rax, rax
+    jnz     .fail_24
+    lea     rdi, [rsp]
+    call    flashkv_request_cancel_reserved
+    cmp     rax, -EAGAIN
+    jne     .fail_25
+    lea     rdi, [rsp]
+    mov     esi, 2
+    call    flashkv_request_reserve
+    test    rax, rax
+    jnz     .fail_26
     lea     rdi, [rsp]
     mov     esi, 2
     mov     edx, 64
@@ -208,6 +222,12 @@ _start:
 .fail_22: mov edi, 22
     jmp .exit
 .fail_23: mov edi, 23
+    jmp .exit
+.fail_24: mov edi, 24
+    jmp .exit
+.fail_25: mov edi, 25
+    jmp .exit
+.fail_26: mov edi, 26
     jmp .exit
 .exit:
     mov     eax, 60
