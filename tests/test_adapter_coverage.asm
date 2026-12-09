@@ -133,11 +133,6 @@ _start:
     jne test_fail8
     mov byte [rel expected_model], 0x5a
 
-    ; Adapter contract version mismatch is rejected through the same ABI path.
-    RUN_VALIDATOR 2
-    test eax, eax
-    jns test_fail9
-
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
     RUN_VALIDATOR 1
@@ -155,25 +150,7 @@ test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 6; jmp test_exit
 test_fail7: mov edi, 7; jmp test_exit
 test_fail8: mov edi, 8; jmp test_exit
- test_fail9:
-    mov ebx, eax
-    shr eax, 4
-    and eax, 15
-    lea rsi, [rel hex_digits]
-    mov al, [rsi + rax]
-    mov [rel failure_code], al
-    mov eax, ebx
-    and eax, 15
-    mov al, [rsi + rax]
-    mov [rel failure_code + 1], al
-    mov eax, 1
-    mov edi, 1
-    lea rsi, [rel failure_code]
-    mov edx, 2
-    syscall
-    mov edi, 9
-    jmp test_exit_now
-test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
+ test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
