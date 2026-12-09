@@ -6,6 +6,7 @@ GLOBAL _start
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
 %include "asm/block_record.asm"
+%include "asm/slotmap.asm"
 %include "asm/record_store.asm"
 
 %define AT_FDCWD       -100
@@ -247,6 +248,50 @@ _start:
     mov     r9d, 2
     call    flashkv_record_scan_next
     cmp     rax, -2                 ; -ENOENT: no matching record
+    jne     .fail_cleanup
+    xor     byte [r14 + 24], 1
+
+    ; Rebuild the in-memory slot bitmap from valid records in the session.
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     rdx, rsp
+    mov     ecx, 2
+    mov     r8d, 8192
+    mov     r9, r14
+    call    flashkv_slotmap_rebuild
+    cmp     rax, 1
+    jne     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    call    flashkv_slot_alloc
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    call    flashkv_slot_alloc
+    cmp     rax, -28                ; slot 1 reconstructed as occupied
+    jne     .fail_cleanup
+
+    ; A different model fingerprint rebuilds an empty map, not a stale hit.
+    xor     byte [r14 + 24], 1
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     rdx, rsp
+    mov     ecx, 2
+    mov     r8d, 8192
+    mov     r9, r14
+    call    flashkv_slotmap_rebuild
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    call    flashkv_slot_alloc
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    call    flashkv_slot_alloc
+    cmp     rax, 1
     jne     .fail_cleanup
     xor     byte [r14 + 24], 1
 
