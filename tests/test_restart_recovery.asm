@@ -220,7 +220,7 @@ _start:
     mov rdi, r12
     lea rsi, [abs recovery_file_name]
     mov edx, O_RDWR | O_CREAT | O_EXCL
-    mov ecx, 0600
+    mov ecx, 0o600
     call flashkv_open_regular_at
     test rax, rax
     js .fail_close_dir
@@ -776,7 +776,7 @@ _start:
     mov eax, SYS_mkdirat
     mov edi, r12d
     lea rsi, [abs manifest_directory_name]
-    mov edx, 0700
+    mov edx, 0o700
     syscall
     test rax, rax
     js .fail_cleanup_file
@@ -824,7 +824,7 @@ _start:
     mov eax, SYS_mkdirat
     mov edi, AT_FDCWD
     lea rsi, [abs empty_dir_path]
-    mov edx, 0700
+    mov edx, 0o700
     syscall
     test rax, rax
     js .fail_cleanup_file
