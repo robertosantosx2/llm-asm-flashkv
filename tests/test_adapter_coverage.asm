@@ -1,0 +1,182 @@
+; No-libc positive/negative tests for strict adapter tensor coverage.
+BITS 64
+DEFAULT REL
+GLOBAL _start
+
+%include "asm/crc32c.asm"
+%include "asm/session_manifest.asm"
+%include "asm/adapter_coverage.asm"
+
+%define EBADMSG 74
+%define ESTALE 116
+
+%macro RUN_VALIDATOR 0
+    lea rdi, [rel manifest]
+    mov esi, 176
+    lea rdx, [rel expected_model]
+    mov ecx, 1
+    mov r8d, 1
+    mov r9d, 9
+    push qword 176
+    push qword 1
+    lea rax, [rel entry_bitmap]
+    push rax
+    push qword 2
+    lea rax, [rel ranges]
+    push rax
+    push qword 1
+    lea rax, [rel tensors]
+    push rax
+    call flashkv_adapter_coverage_validate
+    add rsp, 56
+%endmacro
+
+SECTION .text
+_start:
+    ; Build a canonical manifest with two blocks totaling nine bytes.
+    mov qword [rel manifest_meta], 7
+    lea rdi, [rel manifest_meta + 8]
+    lea rsi, [rel session_id]
+    mov ecx, 16
+    rep movsb
+    lea rdi, [rel manifest_meta + 24]
+    lea rsi, [rel expected_model]
+    mov ecx, 32
+    rep movsb
+    mov dword [rel manifest_meta + 56], 1
+    mov dword [rel manifest_meta + 60], 1
+    mov qword [rel manifest_meta + 64], 9
+
+    mov qword [rel manifest_entries], 10
+    mov qword [rel manifest_entries + 8], 1
+    mov dword [rel manifest_entries + 16], 4
+    mov qword [rel manifest_entries + 24], 20
+    mov qword [rel manifest_entries + 32], 2
+    mov dword [rel manifest_entries + 40], 5
+
+    lea rdi, [rel manifest]
+    mov esi, 176
+    lea rdx, [rel manifest_meta]
+    lea rcx, [rel manifest_entries]
+    mov r8d, 2
+    call flashkv_manifest_build
+    cmp rax, 176
+    jne .fail
+
+    ; Tensor 7 consists of [block 10: 4 bytes][block 20: 5 bytes].
+    mov dword [rel tensors], 7
+    mov dword [rel tensors + 4], 1
+    mov qword [rel tensors + 8], 9
+
+    mov dword [rel ranges], 0
+    mov dword [rel ranges + 4], 7
+    mov qword [rel ranges + 8], 10
+    mov qword [rel ranges + 16], 0
+    mov dword [rel ranges + 24], 4
+    mov dword [rel ranges + 28], 1
+    mov qword [rel ranges + 32], 0
+
+    mov dword [rel ranges + 40], 1
+    mov dword [rel ranges + 44], 7
+    mov qword [rel ranges + 48], 20
+    mov qword [rel ranges + 56], 4
+    mov dword [rel ranges + 64], 5
+    mov dword [rel ranges + 68], 1
+    mov qword [rel ranges + 72], 0
+
+    RUN_VALIDATOR
+    test rax, rax
+    jnz .fail
+
+    ; A gap between adjacent ranges is rejected.
+    mov qword [rel ranges + 56], 5
+    RUN_VALIDATOR
+    cmp rax, -EBADMSG
+    jne .fail
+    mov qword [rel ranges + 56], 4
+
+    ; An overlap is rejected.
+    mov qword [rel ranges + 56], 3
+    RUN_VALIDATOR
+    cmp rax, -EBADMSG
+    jne .fail
+    mov qword [rel ranges + 56], 4
+
+    ; Duplicate manifest entry index is rejected by the bitmap.
+    mov dword [rel ranges + 40], 0
+    RUN_VALIDATOR
+    cmp rax, -EBADMSG
+    jne .fail
+    mov dword [rel ranges + 40], 1
+
+    ; Wrong logical block identity is stale adapter metadata.
+    mov qword [rel ranges + 48], 21
+    RUN_VALIDATOR
+    cmp rax, -ESTALE
+    jne .fail
+    mov qword [rel ranges + 48], 20
+
+    ; Wrong element type is rejected.
+    mov dword [rel ranges + 68], 2
+    RUN_VALIDATOR
+    cmp rax, -ESTALE
+    jne .fail
+    mov dword [rel ranges + 68], 1
+
+    ; A model fingerprint mismatch is rejected before range validation.
+    mov byte [rel expected_model], 0
+    RUN_VALIDATOR
+    cmp rax, -ESTALE
+    jne .fail
+    mov byte [rel expected_model], 0x5a
+
+    ; Adapter contract version mismatch is rejected.
+    lea rdi, [rel manifest]
+    mov esi, 176
+    lea rdx, [rel expected_model]
+    mov ecx, 2
+    mov r8d, 1
+    mov r9d, 9
+    push qword 176
+    push qword 1
+    lea rax, [rel entry_bitmap]
+    push rax
+    push qword 2
+    lea rax, [rel ranges]
+    push rax
+    push qword 1
+    lea rax, [rel tensors]
+    push rax
+    call flashkv_adapter_coverage_validate
+    add rsp, 56
+    cmp rax, -ESTALE
+    jne .fail
+
+    ; Tensor extent that disagrees with total bytes is rejected.
+    mov qword [rel tensors + 8], 8
+    RUN_VALIDATOR
+    cmp rax, -ESTALE
+    jne .fail
+    mov qword [rel tensors + 8], 9
+
+    xor edi, edi
+    jmp .exit
+.fail:
+    mov edi, 1
+.exit:
+    mov eax, 60
+    syscall
+    ud2
+
+SECTION .rodata
+session_id: db "FLASHKV-SESSION1"
+expected_model: times 32 db 0x5a
+
+SECTION .bss
+align 8
+manifest: resb 176
+manifest_meta: resb 72
+manifest_entries: resb 48
+tensors: resb 16
+ranges: resb 80
+entry_bitmap: resb 1
