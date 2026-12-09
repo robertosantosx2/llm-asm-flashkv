@@ -12,6 +12,7 @@ SLOT_CONCURRENCY_TEST := tests/test_slotmap_concurrency.asm
 INDEX_TEST := tests/test_block_index.asm
 REQUEST_TEST := tests/test_request_pool.asm
 IO_FAULT_TEST := tests/test_io_faults.asm
+COMMIT_FAULT_TEST := tests/test_commit_faults.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -20,6 +21,7 @@ SLOT_CONCURRENCY_OBJ := $(BUILD)/test_slotmap_concurrency.o
 INDEX_OBJ := $(BUILD)/test_block_index.o
 REQUEST_OBJ := $(BUILD)/test_request_pool.o
 IO_FAULT_OBJ := $(BUILD)/test_io_faults.o
+COMMIT_FAULT_OBJ := $(BUILD)/test_commit_faults.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -28,10 +30,11 @@ SLOT_CONCURRENCY_BIN := $(BUILD)/test-slotmap-concurrency
 INDEX_BIN := $(BUILD)/test-block-index
 REQUEST_BIN := $(BUILD)/test-request-pool
 IO_FAULT_BIN := $(BUILD)/test-io-faults
+COMMIT_FAULT_BIN := $(BUILD)/test-commit-faults
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -84,6 +87,12 @@ $(IO_FAULT_OBJ): $(IO_FAULT_TEST) asm/file_io.asm | $(BUILD)
 $(IO_FAULT_BIN): $(IO_FAULT_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(COMMIT_FAULT_OBJ): $(COMMIT_FAULT_TEST) asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/record_store.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(COMMIT_FAULT_BIN): $(COMMIT_FAULT_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -101,9 +110,11 @@ check: all
 	@echo "PASS: generation-safe bounded request descriptor lifecycle"
 	@$(IO_FAULT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: I/O fault injection test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: injected EINTR, short I/O, and fdatasync error handling"
+	@$(COMMIT_FAULT_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: commit fault test exit=$rc"; exit $rc; fi
+	@echo "PASS: commit failure at each durability barrier; no torn record accepted"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -112,6 +123,7 @@ inspect: all
 	@readelf -h $(INDEX_BIN)
 	@readelf -h $(REQUEST_BIN)
 	@readelf -h $(IO_FAULT_BIN)
+	@readelf -h $(COMMIT_FAULT_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -120,6 +132,7 @@ inspect: all
 	@readelf -d $(INDEX_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: index test has no dynamic section"
 	@readelf -d $(REQUEST_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: request pool test has no dynamic section"
 	@readelf -d $(IO_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: I/O fault test has no dynamic section"
+	@readelf -d $(COMMIT_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: commit fault test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
