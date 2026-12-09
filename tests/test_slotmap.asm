@@ -136,6 +136,46 @@ _start:
     cmp     rax, 2
     jne     .fail
 
+    ; Cross the 64-bit bitmap-word boundary without allocating slot 64 early.
+    lea     rdi, [rsp]
+    mov     esi, 65
+    mov     edx, 16
+    call    flashkv_slotmap_init
+    test    rax, rax
+    jnz     .fail
+    lea     rdi, [rsp]
+    mov     esi, 65
+    mov     edx, 64
+    call    flashkv_slot_mark_used
+    test    rax, rax
+    jnz     .fail
+    xor     r12d, r12d
+.slot64_loop:
+    lea     rdi, [rsp]
+    mov     esi, 65
+    call    flashkv_slot_alloc
+    cmp     rax, r12
+    jne     .fail
+    inc     r12
+    cmp     r12, 64
+    jb      .slot64_loop
+    lea     rdi, [rsp]
+    mov     esi, 65
+    call    flashkv_slot_alloc
+    cmp     rax, -ENOSPC
+    jne     .fail
+    lea     rdi, [rsp]
+    mov     esi, 65
+    mov     edx, 64
+    call    flashkv_slot_release
+    test    rax, rax
+    jnz     .fail
+    lea     rdi, [rsp]
+    mov     esi, 65
+    call    flashkv_slot_alloc
+    cmp     rax, 64
+    jne     .fail
+
     xor     edi, edi
     jmp     .exit
 .fail:
