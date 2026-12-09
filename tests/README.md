@@ -41,7 +41,7 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md; the session manifest layout and durable-publication contract are specified in docs/SESSION_MANIFEST_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, synchronous dispatch, and deterministic syscall/commit fault injection are implemented. Remaining work includes permission-error injection, async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI performance validation.
+The block-format contract is specified in docs/BLOCK_FORMAT.md; the session manifest layout and durable-publication contract are specified in docs/SESSION_MANIFEST_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, synchronous dispatch, and deterministic syscall/commit fault injection are implemented. Remaining work includes manifest restart/recovery enumeration, permission-error injection, async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI validation of the newer manifest code.
 
 ## Remaining test groups
 
