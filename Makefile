@@ -114,7 +114,7 @@ $(MANIFEST_IO_OBJ): $(MANIFEST_IO_TEST) asm/file_backend.asm asm/file_io.asm asm
 $(MANIFEST_IO_BIN): $(MANIFEST_IO_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(RECOVERY_OBJ): $(RECOVERY_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/session_manifest.asm asm/block_record.asm asm/slotmap.asm asm/block_index.asm asm/record_store.asm asm/restart_recovery.asm | $(BUILD)
+$(RECOVERY_OBJ): $(RECOVERY_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/session_manifest.asm asm/block_record.asm asm/slotmap.asm asm/block_index.asm asm/record_store.asm asm/session_manifest_io.asm asm/restart_recovery.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(RECOVERY_BIN): $(RECOVERY_OBJ)
