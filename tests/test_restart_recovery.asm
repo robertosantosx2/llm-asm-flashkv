@@ -186,9 +186,18 @@ _start:
     lea rsi, [abs getdents_buffer]
     mov edx, 4096
     call flashkv_recovery_getdents
-    mov r15d, 85
     cmp rax, -5
-    jne .fail_close_dir
+    je .getdents_eio_ok
+    test rax, rax
+    js .getdents_unexpected_errno
+    mov r15d, 86
+    jmp .fail_close_dir
+.getdents_unexpected_errno:
+    neg eax
+    mov r15d, eax
+    jmp .fail_close_dir
+.getdents_eio_ok:
+    mov r15d, 9
     mov dword [abs recovery_hook_mode], 0
 
     mov rdi, r12
