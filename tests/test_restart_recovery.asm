@@ -559,18 +559,21 @@ _start:
     mov r15d, eax                 ; expose unexpected generation in exit status
     jmp .fail_cleanup_file
 .second_generation_ok:
+    mov r15d, 30
     lea rsi, [abs expected_session]
     lea rdi, [abs candidate_buffer + 72]
     mov ecx, 16
     cld
     repe cmpsb
     jne .fail_cleanup_file
+    mov r15d, 31
     lea rsi, [abs manifest_mismatch_name]
     lea rdi, [abs candidate_buffer]
     mov ecx, 58
     cld
     repe cmpsb
     jne .fail_cleanup_file
+    mov r15d, 32
 
     ; A canonical-name symlink must be rejected by O_NOFOLLOW.
     mov eax, SYS_symlinkat
