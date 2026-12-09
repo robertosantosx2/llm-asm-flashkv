@@ -146,7 +146,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov rdi, r13
-    mov rsi, record_buffer
+    lea rsi, [abs record_buffer]
     mov edx, 4096
     mov ecx, 8192
     call flashkv_record_commit
@@ -176,7 +176,7 @@ _start:
     add rsp, 16
     cmp rax, 1
     jne .fail_cleanup_file
-    test byte [bitmap_buffer], 2
+    test byte [abs bitmap_buffer], 2
     jz .fail_cleanup_file
 
     ; Two logical IDs mapped to the same physical slot must be rejected.
