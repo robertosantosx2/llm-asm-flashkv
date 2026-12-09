@@ -51,7 +51,7 @@ flashkv_adapter_coverage_validate:
     push    r15
     sub     rsp, 88
     mov     r12, rdi                ; manifest
-    mov     r13, rdx                ; expected model fingerprint
+    mov     [rsp + 40], rdx         ; expected model fingerprint
     mov     ebx, ecx                 ; expected adapter version (callee-saved)
     mov     [rsp + 76], r8d         ; expected element type
     mov     [rsp + 24], r9          ; expected total bytes
@@ -96,16 +96,16 @@ flashkv_adapter_coverage_validate:
     ; Adapter identity must exactly match the validated manifest.
     ; Compare the 32-byte model fingerprint as four fixed qwords.
     mov     rax, [r12 + 40]
-    cmp     rax, [r13]
+    cmp     rax, [rsp + 40]
     jne     .stale
     mov     rax, [r12 + 48]
-    cmp     rax, [r13 + 8]
+    cmp     rax, [rsp + 48]
     jne     .stale
     mov     rax, [r12 + 56]
-    cmp     rax, [r13 + 16]
+    cmp     rax, [rsp + 56]
     jne     .stale
     mov     rax, [r12 + 64]
-    cmp     rax, [r13 + 24]
+    cmp     rax, [rsp + 64]
     jne     .stale
     ; This implementation accepts contract v1 only; both manifest and
     ; adapter expectation must name v1. Future versions need a new validator.
