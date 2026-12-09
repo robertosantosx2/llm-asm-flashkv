@@ -66,6 +66,7 @@ Implemented and covered by GitHub Actions:
 - Fixed-capacity open-addressed logical-block index with idempotent insert, conflict detection, bounded lookup, and explicit ENOSPC.
 - Session-scoped index rebuild from valid records, keyed by logical block ID and retaining physical slot plus generation; stale model/session entries are excluded.
 - Bounded request-descriptor pool with atomic reservation/claim/completion/recycle transitions and generation-safe stale completion rejection.
+- Synchronous bounded batch dispatcher for queued positional reads/writes; each request receives its own byte-count or negative-errno result.
 - Crash-state tests for interruption after header invalidation, after payload persistence, and a torn 64-byte commit header; all remain unreadable.
 - Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation; a four-process shared-map stress test verifies 32 unique allocations.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
