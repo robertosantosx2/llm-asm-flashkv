@@ -99,7 +99,7 @@ check: all
 	@echo "PASS: bounded logical-block index insert and lookup"
 	@$(REQUEST_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: request-pool test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: generation-safe bounded request descriptor lifecycle"
-	@$(IO_FAULT_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: I/O fault injection test exit=$rc"; exit $rc; fi
+	@$(IO_FAULT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: I/O fault injection test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: injected EINTR, short I/O, and fdatasync error handling"
 
 inspect: all
