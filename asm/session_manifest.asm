@@ -19,7 +19,8 @@
 ; flashkv_manifest_build(rdi=buffer, rsi=capacity, rdx=metadata,
 ;                        rcx=entries, r8=count) -> rax=serialized bytes or -errno.
 ; flashkv_manifest_validate(rdi=buffer, rsi=serialized_bytes) -> 0 or -EBADMSG.
-; flashkv_manifest_matches(rdi=buffer, rsi=metadata) -> 0 or -ESTALE.
+; flashkv_manifest_matches(rdi=validated_buffer, rsi=metadata) -> 0 or -ESTALE.
+; The caller must run flashkv_manifest_validate before identity matching.
 ;
 ; The caller owns buffer lifetime, physical-slot uniqueness, adapter tensor-range
 ; coverage, record readback, and atomic publication to a generation-specific
@@ -59,6 +60,10 @@ flashkv_manifest_build:
     cmp     qword [rdx], 0
     je      .build_invalid
     cmp     qword [rdx + 64], 0
+    je      .build_invalid
+    cmp     dword [rdx + 56], 0
+    je      .build_invalid
+    cmp     dword [rdx + 60], 0
     je      .build_invalid
 
     push    rbx
@@ -202,6 +207,10 @@ flashkv_manifest_validate:
     cmp     qword [r12 + 16], 0
     je      .validate_corrupt
     cmp     qword [r12 + 80], 0
+    je      .validate_corrupt
+    cmp     dword [r12 + 72], 0
+    je      .validate_corrupt
+    cmp     dword [r12 + 76], 0
     je      .validate_corrupt
     cmp     dword [r12 + 88], MANIFEST_PAYLOAD
     jne     .validate_corrupt
