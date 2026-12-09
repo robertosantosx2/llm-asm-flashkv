@@ -262,6 +262,7 @@ _start:
 
     ; Publish a generation-specific manifest, then load it through the
     ; safe candidate path which binds filename identity to the header.
+    mov dword [abs flashkv_manifest_test_phase], 0
     mov rdi, r12
     lea rsi, [abs manifest_temp_name]
     lea rdx, [abs manifest_final_name]
@@ -1086,7 +1087,7 @@ flashkv_test_stage: resd 1
 flashkv_test_vr_bitmap_ptr: resq 1
 flashkv_test_vr_last_slot: resq 1
 flashkv_test_vr_last_bitmap: resd 1
-resb (4096 - (($ - $) % 4096)) % 4096
+resb (4096 - (($ - $$) % 4096)) % 4096
 record_buffer: resb 4096
 record_scratch: resb 4096
 manifest_buffer: resb 4096
