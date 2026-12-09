@@ -1,4 +1,6 @@
 ; Test-only syscall fault injection for positional I/O retry/error paths.
+; This static test intentionally uses fixed-address references; the linker places
+; the executable below the signed 32-bit address boundary.
 ; The hook is compiled only into this test; production builds issue syscalls directly.
 BITS 64
 DEFAULT REL
