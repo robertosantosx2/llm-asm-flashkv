@@ -324,6 +324,22 @@ _start:
     add rsp, 16
     cmp rax, 1
     jne .fail_cleanup_file
+    lea rax, [abs bitmap_buffer]
+    cmp [abs flashkv_test_vr_bitmap_ptr], rax
+    je .vr_bitmap_pointer_ok
+    mov dword [abs flashkv_test_stage], 101
+    jmp .fail_cleanup_file
+.vr_bitmap_pointer_ok:
+    cmp qword [abs flashkv_test_vr_last_slot], 1
+    je .vr_slot_ok
+    mov dword [abs flashkv_test_stage], 102
+    jmp .fail_cleanup_file
+.vr_slot_ok:
+    cmp dword [abs flashkv_test_vr_last_bitmap], 2
+    je .vr_bitmap_value_ok
+    mov dword [abs flashkv_test_stage], 103
+    jmp .fail_cleanup_file
+.vr_bitmap_value_ok:
     mov r15d, 17
     mov [abs flashkv_test_stage], r15d
     test byte [abs bitmap_buffer], 2
@@ -1067,6 +1083,9 @@ SECTION .bss
 align 4
 flashkv_manifest_test_phase: resd 1
 flashkv_test_stage: resd 1
+flashkv_test_vr_bitmap_ptr: resq 1
+flashkv_test_vr_last_slot: resq 1
+flashkv_test_vr_last_bitmap: resd 1
 resb (4096 - (($ - $) % 4096)) % 4096
 record_buffer: resb 4096
 record_scratch: resb 4096
