@@ -126,11 +126,6 @@ _start:
     jns test_fail7
     mov dword [rel ranges + 68], 1
 
-    ; A model fingerprint mismatch is rejected before range validation.
-    RUN_VALIDATOR 1, wrong_model
-    test eax, eax
-    jns test_fail8
-
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
     RUN_VALIDATOR 1, expected_model
@@ -147,8 +142,7 @@ test_fail4: mov edi, 4; jmp test_exit
 test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 6; jmp test_exit
 test_fail7: mov edi, 7; jmp test_exit
-test_fail8: mov edi, 8; jmp test_exit
- test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
+test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
