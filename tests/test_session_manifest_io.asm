@@ -13,6 +13,7 @@ GLOBAL _start
 
 %define SYS_openat 257
 %define SYS_unlinkat 263
+%define SYS_linkat 265
 %define AT_FDCWD -100
 %define O_RDONLY 0
 %define O_RDWR 2
@@ -105,7 +106,17 @@ _start:
     cmp rax, 152
     jne .fail_cleanup
 
-    ; Same valid bytes under a different generation filename must be stale.
+    ; A second directory entry to the same valid inode, under a different
+    ; generation name, must be rejected as stale rather than loaded.
+    mov eax, SYS_linkat
+    mov edi, r12d
+    lea rsi, [abs final_name]
+    mov edx, r12d
+    lea r10, [abs wrong_generation_name]
+    xor r8d, r8d
+    syscall
+    test rax, rax
+    js .fail_cleanup
     mov rdi, r12
     lea rsi, [abs wrong_generation_name]
     mov rdx, r13
@@ -114,6 +125,13 @@ _start:
     call flashkv_manifest_load_named_at
     cmp rax, -116
     jne .fail_cleanup
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs wrong_generation_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup
 
     ; A caller buffer smaller than the fixed header must be rejected.
     mov rdi, r12
@@ -210,6 +228,11 @@ _start:
     mov rdi, r14
     call flashkv_close
 .fail_cleanup:
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs wrong_generation_name]
+    xor edx, edx
+    syscall
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs temp_name]
