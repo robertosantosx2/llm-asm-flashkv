@@ -211,15 +211,15 @@ flashkv_manifest_verify_records:
     push    r13
     push    r14
     push    r15
-    sub     rsp, 80                 ; metadata[64] + saved stack args
+    sub     rsp, 88                 ; metadata[64], bitmap args and entry count
     mov     r12, rdi                ; data fd
     mov     r13, rsi                ; manifest
     mov     r14, rdx                ; manifest bytes
     mov     r15, rcx                ; slot count
     mov     rbp, r8                 ; configured file extent
     mov     rbx, r9                 ; scratch record
-    mov     r10, [rsp + 80 + 8]     ; bitmap pointer
-    mov     r11, [rsp + 80 + 16]    ; bitmap bytes
+    mov     r10, [rsp + 136]        ; bitmap pointer
+    mov     r11, [rsp + 144]        ; bitmap bytes
     mov     [rsp + 64], r10
     mov     [rsp + 72], r11
 
@@ -259,10 +259,10 @@ flashkv_manifest_verify_records:
 
     mov     rdi, r13
     mov     eax, [r13 + 96]
-    mov     [rsp + 56], eax         ; count scratch
+    mov     [rsp + 80], eax         ; immutable entry count
     xor     r14d, r14d              ; entry index
 .vr_entry:
-    cmp     r14d, [rsp + 56]
+    cmp     r14d, [rsp + 80]
     jae     .vr_done
     mov     eax, r14d
     imul    rax, MANIFEST_ENTRY
@@ -312,7 +312,7 @@ flashkv_manifest_verify_records:
     inc     r14d
     jmp     .vr_entry
 .vr_done:
-    mov     eax, [rsp + 56]
+    mov     eax, [rsp + 80]
     jmp     .vr_return
 .vr_duplicate_slot:
     mov     rax, -EEXIST
@@ -326,7 +326,7 @@ flashkv_manifest_verify_records:
 .vr_invalid_stack:
     mov     rax, -EINVAL
 .vr_return:
-    add     rsp, 80
+    add     rsp, 88
     pop     r15
     pop     r14
     pop     r13
