@@ -27,6 +27,7 @@ GLOBAL flashkv_recovery_next_dirent
 GLOBAL flashkv_recovery_parse_name
 GLOBAL flashkv_recovery_classify_name
 GLOBAL flashkv_recovery_scan
+GLOBAL flashkv_recovery_sort_candidates
 GLOBAL flashkv_recovery_load_candidate
 GLOBAL flashkv_manifest_verify_records
 
@@ -492,6 +493,111 @@ flashkv_recovery_scan:
     pop     rbx
     ret
 .sc_invalid:
+    mov     rax, -EINVAL
+    ret
+
+; Sort candidate descriptors in place by session ID ascending, then by
+; unsigned numeric generation descending. Duplicate session/generation pairs
+; are rejected. flashkv_recovery_sort_candidates(rdi=array,rsi=count,rdx=capacity)
+; -> count or negative errno. Descriptor layout is the 96-byte scan result.
+flashkv_recovery_sort_candidates:
+    test    rdi, rdi
+    jz      .so_invalid
+    cmp     rsi, rdx
+    ja      .so_invalid
+    test    rsi, rsi
+    jz      .so_empty
+    mov     rax, rsi
+    shr     rax, 58                ; count*96 must fit size_t
+    jnz     .so_overflow
+    push    rbx
+    push    rbp
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 120               ; temporary descriptor + A/B pointers
+    mov     r12, rdi
+    mov     r13, rsi
+    mov     r14, rsi
+    dec     r14                    ; outer pass count
+.so_outer:
+    test    r14, r14
+    jz      .so_done
+    xor     r15d, r15d
+.so_inner:
+    cmp     r15, r14
+    jae     .so_next_pass
+    mov     rax, r15
+    imul    rax, 96
+    jo      .so_overflow_stack
+    lea     rbx, [r12 + rax]       ; A
+    lea     rbp, [rbx + 96]        ; B
+    ; Lexicographic unsigned session ID order.
+    lea     rdi, [rbx + 72]
+    lea     rsi, [rbp + 72]
+    mov     ecx, 16
+    cld
+    repe cmpsb
+    ja      .so_swap
+    jb      .so_no_swap
+    ; Same session: compare generation numerically, newest first.
+    mov     rax, [rbx + 64]
+    mov     rdx, [rbp + 64]
+    test    rax, rax
+    jz      .so_invalid_stack
+    test    rdx, rdx
+    jz      .so_invalid_stack
+    cmp     rax, rdx
+    jb      .so_swap
+    ja      .so_no_swap
+    mov     rax, -EEXIST
+    jmp     .so_return
+.so_swap:
+    mov     [rsp + 96], rbx
+    mov     [rsp + 104], rbp
+    lea     rdi, [rsp]
+    mov     rsi, rbx
+    mov     ecx, 96
+    rep movsb
+    mov     rdi, [rsp + 96]
+    mov     rsi, [rsp + 104]
+    mov     ecx, 96
+    rep movsb
+    mov     rdi, [rsp + 104]
+    lea     rsi, [rsp]
+    mov     ecx, 96
+    rep movsb
+.so_no_swap:
+    inc     r15
+    jmp     .so_inner
+.so_next_pass:
+    dec     r14
+    jmp     .so_outer
+.so_done:
+    mov     rax, r13
+    jmp     .so_return
+.so_invalid_stack:
+    mov     rax, -EINVAL
+    jmp     .so_return
+.so_overflow_stack:
+    mov     rax, -EOVERFLOW
+.so_return:
+    add     rsp, 120
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbp
+    pop     rbx
+    ret
+.so_empty:
+    xor     eax, eax
+    ret
+.so_overflow:
+    mov     rax, -EOVERFLOW
+    ret
+.so_invalid:
     mov     rax, -EINVAL
     ret
 
