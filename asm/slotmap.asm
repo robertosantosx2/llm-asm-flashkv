@@ -108,3 +108,31 @@ flashkv_slot_release:
 .release_invalid:
     mov     rax, -EINVAL
     ret
+
+; Mark a persisted record slot as occupied during recovery-map reconstruction.
+; flashkv_slot_mark_used(rdi=map, rsi=slot_count, rdx=slot) -> 0 / -EALREADY / -EINVAL
+GLOBAL flashkv_slot_mark_used
+flashkv_slot_mark_used:
+    test    rdi, rdi
+    jz      .mark_invalid
+    test    rdi, 7
+    jnz     .mark_invalid
+    test    rsi, rsi
+    jz      .mark_invalid
+    cmp     rdx, rsi
+    jae     .mark_invalid
+    mov     rax, rdx
+    shr     rax, 6
+    lea     r8, [rdi + rax*8]
+    mov     rcx, rdx
+    and     ecx, 63
+    lock bts qword [r8], rcx
+    jc      .mark_already_used
+    xor     eax, eax
+    ret
+.mark_already_used:
+    mov     rax, -EALREADY
+    ret
+.mark_invalid:
+    mov     rax, -EINVAL
+    ret
