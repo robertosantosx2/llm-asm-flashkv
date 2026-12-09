@@ -553,8 +553,12 @@ _start:
     cmp qword [abs candidate_buffer + 64], 43
     jne .fail_cleanup_file
     mov r15d, 29
-    cmp qword [abs candidate_buffer + 160], 42
-    jne .fail_cleanup_file
+    mov rax, [abs candidate_buffer + 160]
+    cmp rax, 42
+    je .second_generation_ok
+    mov r15d, eax                 ; expose unexpected generation in exit status
+    jmp .fail_cleanup_file
+.second_generation_ok:
     lea rsi, [abs expected_session]
     lea rdi, [abs candidate_buffer + 72]
     mov ecx, 16
