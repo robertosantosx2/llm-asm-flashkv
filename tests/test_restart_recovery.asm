@@ -22,6 +22,9 @@ GLOBAL _start
 %define EBADMSG 74
 %define SYS_openat 257
 %define SYS_unlinkat 263
+%define SYS_symlinkat 266
+%define SYS_mkdirat 258
+%define AT_REMOVEDIR 0x200
 %define AT_FDCWD -100
 %define O_RDONLY 0
 %define O_RDWR 2
@@ -507,6 +510,104 @@ _start:
     repe cmpsb
     jne .fail_cleanup_file
 
+    ; A canonical-name symlink must be rejected by O_NOFOLLOW.
+    mov eax, SYS_symlinkat
+    lea rdi, [abs manifest_final_name]
+    mov esi, r12d
+    lea rdx, [abs manifest_symlink_name]
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -40                    ; ELOOP
+    jne .fail_cleanup_file
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_symlink_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+
+    ; A directory occupying a canonical manifest name is non-regular.
+    mov eax, SYS_mkdirat
+    mov edi, r12d
+    lea rsi, [abs manifest_directory_name]
+    mov edx, 0700
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -22                    ; non-regular candidate
+    jne .fail_cleanup_file
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_directory_name]
+    mov edx, AT_REMOVEDIR
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+
+    ; An empty directory is a successful scan with zero candidates.
+    mov eax, SYS_mkdirat
+    mov edi, AT_FDCWD
+    lea rsi, [abs empty_dir_path]
+    mov edx, 0700
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    mov eax, SYS_openat
+    mov edi, AT_FDCWD
+    lea rsi, [abs empty_dir_path]
+    mov edx, O_RDONLY | O_DIRECTORY
+    xor r10d, r10d
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    mov rbx, rax
+    mov rdi, rbx
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    test rax, rax
+    jnz .fail_empty_dir
+    cmp qword [abs candidate_count], 0
+    jne .fail_empty_dir
+    mov rdi, rbx
+    call flashkv_close
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov eax, SYS_unlinkat
+    mov edi, AT_FDCWD
+    lea rsi, [abs empty_dir_path]
+    mov edx, AT_REMOVEDIR
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+
+    ; The data extent is unchanged after read-only scans.
+    mov eax, 5                       ; fstat(data_fd)
+    mov edi, r13d
+    lea rsi, [abs stat_buffer]
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    cmp qword [abs stat_buffer + 48], 8192
+    jne .fail_cleanup_file
+
     ; Candidate sorting is numeric, not lexical: 10, 2, 1 for one session.
     lea rdi, [abs candidate_sort_buffer]
     xor eax, eax
@@ -581,7 +682,25 @@ _start:
     xor edi, edi
     jmp .exit
 
+.fail_empty_dir:
+    mov rdi, rbx
+    call flashkv_close
 .fail_cleanup_file:
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_symlink_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_directory_name]
+    mov edx, AT_REMOVEDIR
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, AT_FDCWD
+    lea rsi, [abs empty_dir_path]
+    mov edx, AT_REMOVEDIR
+    syscall
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_final_name]
@@ -680,6 +799,9 @@ manifest_temp_name: db "flashkv-recovery-manifest-a.tmp", 0
 manifest_temp_name2: db "flashkv-recovery-manifest-b.tmp", 0
 manifest_final_name: db "s-00112233445566778899aabbccddeeff-g-000000000000002a.mf1", 0
 manifest_mismatch_name: db "s-00112233445566778899aabbccddeeff-g-000000000000002b.mf1", 0
+manifest_symlink_name: db "s-ffeeddccbbaa99887766554433221100-g-0000000000000001.mf1", 0
+manifest_directory_name: db "s-ffeeddccbbaa99887766554433221100-g-0000000000000002.mf1", 0
+empty_dir_path: db "/tmp/flashkv-recovery-empty-test-dir", 0
 recovery_payload: db "KV!!"
 canonical_name:
     db "s-00112233445566778899aabbccddeeff-g-000000000000002a.mf1"
@@ -706,6 +828,7 @@ candidate_buffer: resb 4 * 96
 candidate_sort_buffer: resb 3 * 96
 scan_config: resq 14
 candidate_count: resq 1
+stat_buffer: resb 144
 
 SECTION .data
 align 8
