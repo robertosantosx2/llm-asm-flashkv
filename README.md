@@ -68,7 +68,9 @@ Implemented and covered by GitHub Actions:
 - Bounded request-descriptor pool with atomic reservation/claim/completion/recycle transitions and generation-safe stale completion rejection.
 - Synchronous bounded batch dispatcher for queued positional reads/writes; each request receives its own byte-count or negative-errno result.
 - Crash-state tests for interruption after header invalidation, after payload persistence, and a torn 64-byte commit header; all remain unreadable.
-- Deterministic syscall fault injection for `EINTR`, short positional I/O, `ENOSPC`, and `fdatasync` errors, plus commit-barrier fault injection proving recovery returns only a complete valid record or a cache miss.\n- Bounded canonical session-manifest v1 codec binding session generation, model/layout identity, adapter contract, KV element type, total KV bytes and sorted logical-block inventory.\n- Durable session-manifest publication through exclusive temp files, file `fdatasync`, `renameat2(RENAME_NOREPLACE)`, and directory `fsync`; post-rename sync errors are reported as indeterminate.
+- Deterministic syscall fault injection for `EINTR`, short positional I/O, `ENOSPC`, and `fdatasync` errors, plus commit-barrier fault injection proving recovery returns only a complete valid record or a cache miss.
+- Bounded canonical session-manifest v1 codec binding session generation, model/layout identity, adapter contract, KV element type, total KV bytes and sorted logical-block inventory.
+- Durable session-manifest publication through exclusive temp files, file `fdatasync`, `renameat2(RENAME_NOREPLACE)`, and directory `fsync`; post-rename sync errors are reported as indeterminate.
 - Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation; a four-process shared-map stress test verifies 32 unique allocations.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
