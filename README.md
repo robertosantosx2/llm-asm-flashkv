@@ -73,7 +73,7 @@ Implemented and covered by GitHub Actions:
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. Not implemented yet: session-level manifest/commit, model-aware KV packing and residency, transactional park/restore, asynchronous kernel I/O/compute overlap, and the llm.asm adapter. The repository is a tested storage core, not yet an end-to-end KV-cache integration. The MSI build, deterministic tests, and static ELF inspection have passed; see [MSI validation report](docs/MSI_VALIDATION.md).
+Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. Not implemented yet: session-level manifest/commit, model-aware KV packing and residency, transactional park/restore, asynchronous kernel I/O/compute overlap, and the llm.asm adapter. The repository is a tested storage core, not yet an end-to-end KV-cache integration. The initial MSI build, seven-test correctness suite, and static ELF inspection passed at commit `f50e98f`. Two additional fault-injection suites are now passing in GitHub Actions but have not yet been rerun on the MSI; see [MSI validation report](docs/MSI_VALIDATION.md).
 
 ## Quick start
 
