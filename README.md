@@ -64,6 +64,7 @@ Implemented and covered by GitHub Actions:
 - Bounded recovery scan over configured file extents and record budgets; skips invalid/truncated/stale slots without exposing them to inference.
 - Session slotmap reconstruction from persisted records, filtering by generation/session/model/block identity.
 - Fixed-capacity open-addressed logical-block index with idempotent insert, conflict detection, bounded lookup, and explicit ENOSPC.
+- Session-scoped index rebuild from valid records, keyed by logical block ID and retaining physical slot plus generation; stale model/session entries are excluded.
 - Crash-state tests for interruption after header invalidation, after payload persistence, and a torn 64-byte commit header; all remain unreadable.
 - Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation; a four-process shared-map stress test verifies 32 unique allocations.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
