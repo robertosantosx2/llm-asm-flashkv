@@ -143,7 +143,7 @@ check: all
 	@echo "PASS: session manifest canonical encoding, identity, checksums and inventory bounds"
 	@$(MANIFEST_IO_BIN) || { echo "FAIL: session manifest publication test"; exit 1; }
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
-	@$(RECOVERY_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: restart recovery parser test (stage=$rc)"; exit $rc; fi
+	@$(RECOVERY_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: restart recovery parser test (stage=$$rc)"; exit $$rc; fi
 	@echo "PASS: bounded restart directory scan, candidate loading, record verification and dirent parsing"
 
 inspect: all
