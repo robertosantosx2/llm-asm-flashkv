@@ -134,6 +134,25 @@ _start:
     test rax, rax
     jnz .fail
 
+    ; Filename identity must match the validated manifest's generation/session ID.
+    mov rax, 0x0123456789abcdef
+    mov [abs manifest_identity_fixture + 16], rax
+    mov rax, 0xefcdab8967452301
+    mov [abs manifest_identity_fixture + 24], rax
+    mov rax, 0x1032547698badcfe
+    mov [abs manifest_identity_fixture + 32], rax
+    lea rdi, [abs manifest_identity_fixture]
+    lea rsi, [abs enum_output + 58]
+    call flashkv_manifest_name_matches
+    test rax, rax
+    jnz .fail
+    inc qword [abs manifest_identity_fixture + 16]
+    lea rdi, [abs manifest_identity_fixture]
+    lea rsi, [abs enum_output + 58]
+    call flashkv_manifest_name_matches
+    cmp rax, -116
+    jne .fail
+
     ; Reserved namespace with a non-canonical name fails closed.
     lea rax, [abs malformed_dirent]
     mov [abs enum_state + 8], rax
@@ -220,3 +239,4 @@ entry_out: resb 32
 identity: resb 24
 enum_state: resb 48
 enum_output: resb 82
+manifest_identity_fixture: resb 128
