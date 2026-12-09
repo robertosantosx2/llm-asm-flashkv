@@ -27,6 +27,7 @@ The standalone repository now has the following CI-backed milestones:
 | Exact file I/O | `pread64`/`pwrite64` loops, EINTR and short-I/O handling | Complete |
 | Record v1 | Builder, validator, header/payload checksums, identity matcher | Complete |
 | Durable write | Three-phase invalid-header/payload/committed-header protocol with `fdatasync` barriers | Complete |
+| Durability fault injection | Deterministic failure at each commit barrier; recovery accepts only a complete valid record or a cache miss | Complete — GitHub CI run [#179](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48198560734) |
 | Read/recovery | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
