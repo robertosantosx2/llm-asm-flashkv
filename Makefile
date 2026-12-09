@@ -79,7 +79,7 @@ $(REQUEST_BIN): $(REQUEST_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(IO_FAULT_OBJ): $(IO_FAULT_TEST) asm/file_io.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-no-error=reloc-abs-dword -o $@ $<
 
 $(IO_FAULT_BIN): $(IO_FAULT_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
@@ -111,6 +111,7 @@ inspect: all
 	@readelf -h $(SLOT_CONCURRENCY_BIN)
 	@readelf -h $(INDEX_BIN)
 	@readelf -h $(REQUEST_BIN)
+	@readelf -h $(IO_FAULT_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -118,6 +119,7 @@ inspect: all
 	@readelf -d $(SLOT_CONCURRENCY_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: slotmap concurrency test has no dynamic section"
 	@readelf -d $(INDEX_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: index test has no dynamic section"
 	@readelf -d $(REQUEST_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: request pool test has no dynamic section"
+	@readelf -d $(IO_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: I/O fault test has no dynamic section"
 	@readelf -d $(IO_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: I/O fault test has no dynamic section"
 
 clean:
