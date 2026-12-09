@@ -52,8 +52,8 @@ flashkv_adapter_coverage_validate:
     sub     rsp, 80
     mov     r12, rdi                ; manifest
     mov     r13, rdx                ; expected model fingerprint
-    mov     [rsp + 64], rcx         ; expected adapter version
-    mov     [rsp + 68], r8d         ; expected element type
+    mov     [rsp + 40], ecx         ; expected adapter version
+    mov     [rsp + 44], r8d         ; expected element type
     mov     [rsp + 24], r9          ; expected total bytes
     mov     [rsp + 32], rsi         ; manifest serialized bytes
     mov     r14, [rsp + 136]        ; tensor table
@@ -98,10 +98,10 @@ flashkv_adapter_coverage_validate:
     repe cmpsb
     jne     .stale
     mov     eax, [r12 + 72]
-    cmp     eax, dword [rsp + 64]
+    cmp     eax, [rsp + 40]
     jne     .stale
     mov     eax, [r12 + 76]
-    cmp     eax, [rsp + 68]
+    cmp     eax, [rsp + 44]
     jne     .stale
     mov     rax, [r12 + 80]
     cmp     rax, [rsp + 24]
@@ -143,7 +143,7 @@ flashkv_adapter_coverage_validate:
 .tensor_first:
     mov     r10d, eax
     mov     eax, [rsi + 4]
-    cmp     eax, [rsp + 68]
+    cmp     eax, [rsp + 44]
     jne     .stale
     mov     rax, [rsi + 8]
     test    rax, rax
