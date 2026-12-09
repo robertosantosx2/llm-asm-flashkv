@@ -21,85 +21,85 @@ _start:
     mov r8d, 2
     call flashkv_manifest_build
     cmp rax, 176
-    jne .fail
+    jne .fail1
 
     ; Positive: one tensor, exactly covered by two contiguous ranges.
     call .validate
     test rax, rax
-    jnz .fail
+    jnz .fail2
     cmp byte [abs bitmap], 3
-    jne .fail
+    jne .fail3
 
     ; Fingerprint mismatch must be a compatibility rejection.
     xor byte [abs expected], 1
     call .validate
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail4
     xor byte [abs expected], 1
 
     ; Adapter contract version mismatch.
     inc dword [abs expected + 32]
     call .validate
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail5
     dec dword [abs expected + 32]
 
     ; Expected KV type mismatch.
     inc dword [abs expected + 36]
     call .validate
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail6
     dec dword [abs expected + 36]
 
     ; Gap and overlap in the second range.
     mov qword [abs ranges + 40 + 16], 3969
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail7
     mov qword [abs ranges + 40 + 16], 3967
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail8
     mov qword [abs ranges + 40 + 16], 3968
 
     ; Duplicate manifest entry index.
     mov dword [abs ranges + 40], 0
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail9
     mov dword [abs ranges + 40], 1
 
     ; Logical block ID mismatch.
     mov qword [abs ranges + 40 + 8], 21
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail10
     mov qword [abs ranges + 40 + 8], 20
 
     ; Tensor extent mismatch and tensor element-type mismatch.
     mov qword [abs tensors + 8], 4001
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail11
     mov qword [abs tensors + 8], 4000
     mov dword [abs tensors + 4], 2
     call .validate
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail12
     mov dword [abs tensors + 4], 1
 
     ; Reserved range bytes must remain zero.
     mov qword [abs ranges + 40 + 32], 1
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail13
     mov qword [abs ranges + 40 + 32], 0
 
     ; Range byte length must exactly equal manifest valid_bytes.
     mov dword [abs ranges + 40 + 24], 31
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail14
     mov dword [abs ranges + 40 + 24], 32
 
     ; A second tensor with no complete range coverage must be rejected.
@@ -113,7 +113,7 @@ _start:
     mov qword [abs ranges + 40 + 16], 3968
     call .validate
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail15
 
     xor edi, edi
     jmp .exit
@@ -123,6 +123,66 @@ _start:
     mov eax, SYS_exit
     syscall
     ud2
+
+.fail1:
+    mov edi, 1
+    jmp .exit
+
+.fail2:
+    mov edi, 2
+    jmp .exit
+
+.fail3:
+    mov edi, 3
+    jmp .exit
+
+.fail4:
+    mov edi, 4
+    jmp .exit
+
+.fail5:
+    mov edi, 5
+    jmp .exit
+
+.fail6:
+    mov edi, 6
+    jmp .exit
+
+.fail7:
+    mov edi, 7
+    jmp .exit
+
+.fail8:
+    mov edi, 8
+    jmp .exit
+
+.fail9:
+    mov edi, 9
+    jmp .exit
+
+.fail10:
+    mov edi, 10
+    jmp .exit
+
+.fail11:
+    mov edi, 11
+    jmp .exit
+
+.fail12:
+    mov edi, 12
+    jmp .exit
+
+.fail13:
+    mov edi, 13
+    jmp .exit
+
+.fail14:
+    mov edi, 14
+    jmp .exit
+
+.fail15:
+    mov edi, 15
+    jmp .exit
 
 .validate:
     ; Three stack arguments: range_count, bitmap pointer, bitmap byte capacity.
