@@ -1,6 +1,6 @@
 # Restart enumeration and recovery design
 
-Status: design contract for the next implementation milestone. The manifest codec, durable no-replace publisher, and bounded single-file loader exist; this document specifies the missing directory-wide discovery and record-set verification layer. No session is considered recoverable merely because a filename or manifest header exists.
+Status: implementation in progress. The manifest codec, durable no-replace publisher, bounded single-file loader, canonical filename decoder, bounded `linux_dirent64` parser, `getdents64` wrapper, and low-level read-only record-set verifier now exist. A complete directory scanner that composes enumeration, safe candidate open/load, filename/header cross-check, and fault-injected end-to-end recovery is still pending. No session is considered recoverable merely because a filename or manifest header exists.
 
 ## Goals and non-goals
 
@@ -24,7 +24,7 @@ The publisher API continues to accept basenames from its caller. The session man
 
 ## Enumeration contract
 
-The implementation should expose a bounded NASM API over an already-open directory descriptor. It must:
+The implementation is being built from bounded NASM primitives over an already-open directory descriptor. `asm/restart_recovery.asm` currently exposes `flashkv_recovery_getdents`, `flashkv_recovery_next_dirent`, `flashkv_recovery_parse_name`, and `flashkv_manifest_verify_records`. The parser validates each individual record and the verifier checks the manifest inventory against fixed 4 KiB records. The remaining scanner must compose these with `flashkv_open_regular_at` and `flashkv_manifest_load_at`. It must:
 
 1. Enumerate entries with Linux `getdents64` using a caller-owned bounded buffer.
 2. Validate every directory record before advancing: minimum record size, record length within returned bytes, NUL-terminated name within the record, and no arithmetic overflow.
@@ -79,4 +79,4 @@ Slot uniqueness, slot bounds, and record-set checks belong to the recovery/sessi
 9. Injected `getdents64`, open, fstat, read, and record-read errors remain visible as errors.
 10. Enumeration and verification never mutate files or publish a session as ACTIVE.
 
-The implementation is complete only when these tests pass in GitHub CI and on the MSI. Until then, restart recovery and park/restore remain unavailable.
+The primitive tests currently cover canonical filename decoding (including lowercase hex and non-zero generation), malformed names, and malformed directory records. The full acceptance matrix above is not yet implemented. The implementation is complete only when every acceptance test passes in GitHub CI and on the MSI. Until then, restart recovery and park/restore remain unavailable.
