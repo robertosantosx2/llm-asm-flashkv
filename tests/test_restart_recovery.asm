@@ -597,15 +597,23 @@ _start:
     mov edx, 4
     call flashkv_recovery_sort_candidates
     cmp rax, 2
-    jne .fail_cleanup_file
+    jne .sort_count_failed
     cmp qword [abs candidate_buffer + 64], 43
-    jne .fail_cleanup_file
+    jne .sort_order_failed
     mov r15d, 29
     mov [abs flashkv_test_stage], r15d
     mov rax, [abs candidate_buffer + 160]
     cmp rax, 42
     je .second_generation_ok
     mov r15d, eax                 ; expose unexpected generation in exit status
+    mov [abs flashkv_test_stage], r15d
+    jmp .fail_cleanup_file
+.sort_count_failed:
+    mov r15d, 80
+    mov [abs flashkv_test_stage], r15d
+    jmp .fail_cleanup_file
+.sort_order_failed:
+    mov r15d, 81
     mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .second_generation_ok:
