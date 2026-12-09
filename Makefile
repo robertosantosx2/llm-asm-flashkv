@@ -1,5 +1,8 @@
 NASM ?= nasm
 LD ?= ld
+
+# Keep tool output stable across developer and CI locales.
+export LC_ALL := C
 BUILD := build
 MATH_TEST := tests/test_checked_math.asm
 FILE_TEST := tests/test_file_backend.asm
