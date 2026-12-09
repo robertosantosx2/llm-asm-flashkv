@@ -21,6 +21,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - FlashKV v1 record construction and structural validation.
 - Payload/header corruption, reserved-byte, COMMITTED-flag, generation, and payload-length rejection.
 - Atomic slotmap allocation/release, double-release detection, recovery reservation, exhaustion, and 64-bit bitmap-word boundary.
+- Four forked workers concurrently reserve 32 slots from a shared bitmap; the parent verifies exactly 32 unique bits after all children exit.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
