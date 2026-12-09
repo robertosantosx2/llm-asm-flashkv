@@ -20,75 +20,75 @@ GLOBAL _start
 SECTION .text
 _start:
     ; Canonical filename: generation 42, session bytes 00..ff pattern.
-    lea rdi, [rel canonical_name]
+    lea rdi, [abs canonical_name]
     mov esi, 57
-    lea rdx, [rel identity]
+    lea rdx, [abs identity]
     call flashkv_recovery_parse_name
     test rax, rax
     jnz .fail
-    cmp qword [rel identity], 42
+    cmp qword [abs identity], 42
     jne .fail
-    lea rsi, [rel expected_session]
-    lea rdi, [rel identity + 8]
+    lea rsi, [abs expected_session]
+    lea rdi, [abs identity + 8]
     mov ecx, 16
     cld
     repe cmpsb
     jne .fail
 
     ; Uppercase hex is not canonical.
-    lea rdi, [rel uppercase_name]
+    lea rdi, [abs uppercase_name]
     mov esi, 57
-    lea rdx, [rel identity]
+    lea rdx, [abs identity]
     call flashkv_recovery_parse_name
     cmp rax, -EINVAL
     jne .fail
 
     ; Zero generation is forbidden.
-    lea rdi, [rel zero_generation_name]
+    lea rdi, [abs zero_generation_name]
     mov esi, 57
-    lea rdx, [rel identity]
+    lea rdx, [abs identity]
     call flashkv_recovery_parse_name
     cmp rax, -EINVAL
     jne .fail
 
     ; Wrong length and wrong suffix are rejected.
-    lea rdi, [rel canonical_name]
+    lea rdi, [abs canonical_name]
     mov esi, 56
-    lea rdx, [rel identity]
+    lea rdx, [abs identity]
     call flashkv_recovery_parse_name
     cmp rax, -EINVAL
     jne .fail
-    lea rdi, [rel bad_suffix_name]
+    lea rdi, [abs bad_suffix_name]
     mov esi, 57
-    lea rdx, [rel identity]
+    lea rdx, [abs identity]
     call flashkv_recovery_parse_name
     cmp rax, -EINVAL
     jne .fail
 
     ; A valid linux_dirent64 record has reclen=24 and a bounded NUL name.
-    lea rdi, [rel valid_dirent]
+    lea rdi, [abs valid_dirent]
     mov esi, 24
     call flashkv_recovery_next_dirent
     cmp rax, 24
     jne .fail
-    lea rsi, [rel expected_dirent_name]
+    lea rsi, [abs expected_dirent_name]
     cmp rdx, rsi
     jne .fail
     cmp rcx, 3
     jne .fail
 
     ; Reject too-short record, reclen beyond returned bytes and missing NUL.
-    lea rdi, [rel valid_dirent]
+    lea rdi, [abs valid_dirent]
     mov esi, 19
     call flashkv_recovery_next_dirent
     cmp rax, -EBADMSG
     jne .fail
-    lea rdi, [rel oversized_dirent]
+    lea rdi, [abs oversized_dirent]
     mov esi, 24
     call flashkv_recovery_next_dirent
     cmp rax, -EBADMSG
     jne .fail
-    lea rdi, [rel unterminated_dirent]
+    lea rdi, [abs unterminated_dirent]
     mov esi, 24
     call flashkv_recovery_next_dirent
     cmp rax, -EBADMSG
@@ -96,7 +96,7 @@ _start:
 
     ; Invalid getdents arguments fail before entering the kernel.
     mov rdi, -1
-    lea rsi, [rel valid_dirent]
+    lea rsi, [abs valid_dirent]
     mov edx, 24
     call flashkv_recovery_getdents
     cmp rax, -EINVAL
