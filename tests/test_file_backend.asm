@@ -24,6 +24,7 @@ GLOBAL _start
 
 SECTION .text
 _start:
+    sub     rsp, 512                ; private scratch for I/O buffers, maps, and descriptors
     ; Open /tmp once, then use only single-component names relative to its fd.
     mov     eax, SYS_openat
     mov     edi, AT_FDCWD
