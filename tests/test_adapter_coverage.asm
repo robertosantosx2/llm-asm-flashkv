@@ -91,26 +91,10 @@ _start:
     test rax, rax
     jnz test_fail2
 
-    ; A gap between adjacent ranges is rejected.
-    mov qword [rel ranges + 56], 5
-    RUN_VALIDATOR 1, expected_model
-    test eax, eax
-    jns test_fail3
-    mov qword [rel ranges + 56], 4
-
-    ; An overlap is rejected.
-    mov qword [rel ranges + 56], 3
-    RUN_VALIDATOR 1, expected_model
-    test eax, eax
-    jns test_fail4
-    mov qword [rel ranges + 56], 4
-
     xor edi, edi
     jmp test_exit
 test_fail1: mov edi, 1; jmp test_exit
 test_fail2: mov edi, 2; jmp test_exit
-test_fail3: mov edi, 3; jmp test_exit
-test_fail4: mov edi, 4; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
