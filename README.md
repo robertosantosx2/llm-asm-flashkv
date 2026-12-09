@@ -75,7 +75,7 @@ Implemented and covered by GitHub Actions:
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-The canonical session-manifest v1 codec, durable no-replace publication, and bounded single-file loader are implemented and passed GitHub CI plus the 11-test MSI validation suite at commit `602cc1d`. The restart parser foundation (bounded `getdents64` record validation and strict canonical filename decoding) is covered by the 12th NASM test in PR #4. The recovery design is specified in [RESTART_RECOVERY.md](docs/RESTART_RECOVERY.md); the directory scanner and complete record-set verifier are not implemented yet. This repository is a tested storage core, not an end-to-end KV-cache integration. See the [MSI validation report](docs/MSI_VALIDATION.md).
+The canonical session-manifest v1 codec, durable no-replace publication, and bounded single-file loader are implemented and passed GitHub CI plus the 11-test MSI validation suite at commit `602cc1d`. The restart parser foundation (bounded `getdents64` record validation and strict canonical filename decoding) plus a live bounded syscall reader are covered by the 12th and 13th NASM tests in PR #4. The recovery design is specified in [RESTART_RECOVERY.md](docs/RESTART_RECOVERY.md); the directory scanner and complete record-set verifier are not implemented yet. This repository is a tested storage core, not an end-to-end KV-cache integration. See the [MSI validation report](docs/MSI_VALIDATION.md).
 
 ## Quick start
 
