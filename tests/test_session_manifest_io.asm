@@ -14,6 +14,8 @@ GLOBAL _start
 %define SYS_unlinkat 263
 %define AT_FDCWD -100
 %define O_RDONLY 0
+%define O_RDWR 2
+%define EBADMSG 74
 %define O_DIRECTORY 0x10000
 %define ENOENT 2
 %define EEXIST 17
@@ -83,32 +85,53 @@ _start:
     cmp rax, -ENOENT
     jne .fail_cleanup
 
-    ; Read back the published file and validate the complete manifest.
+    ; Load by exact generation filename: fstat bounds, exact read and CRC validation.
     mov rdi, r12
     lea rsi, [abs final_name]
-    xor edx, edx
+    mov rdx, r13
+    mov ecx, 4096
+    call flashkv_manifest_load_at
+    cmp rax, 152
+    jne .fail_cleanup
+
+    ; A caller buffer smaller than the fixed header must be rejected.
+    mov rdi, r12
+    lea rsi, [abs final_name]
+    mov rdx, r13
+    mov ecx, 127
+    call flashkv_manifest_load_at
+    cmp rax, -EINVAL
+    jne .fail_cleanup
+
+    ; Appended bytes are not silently ignored: exact on-disk length must match.
+    mov rdi, r12
+    lea rsi, [abs final_name]
+    mov edx, O_RDWR
     xor ecx, ecx
     call flashkv_open_regular_at
     test rax, rax
     js .fail_cleanup
     mov r14, rax
     mov rdi, r14
-    mov rsi, r13
-    mov edx, 152
-    xor ecx, ecx
-    call flashkv_pread_full
-    cmp rax, 152
-    jne .fail_close_file
-    mov rdi, r13
-    mov esi, 152
-    call flashkv_manifest_validate
+    mov esi, 153
+    call flashkv_ftruncate
     test rax, rax
     jnz .fail_close_file
-
+    mov rdi, r14
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_close_file
     mov rdi, r14
     call flashkv_close
     test rax, rax
     jnz .fail_cleanup
+    mov rdi, r12
+    lea rsi, [abs final_name]
+    mov rdx, r13
+    mov ecx, 4096
+    call flashkv_manifest_load_at
+    cmp rax, -EBADMSG
+    jne .fail_cleanup
 
     ; Invalid traversal name must fail before creating any file.
     mov rdi, r12
@@ -133,28 +156,11 @@ _start:
     jne .fail_cleanup
     mov rdi, r12
     lea rsi, [abs final_name2]
-    xor edx, edx
-    xor ecx, ecx
-    call flashkv_open_regular_at
-    test rax, rax
-    js .fail_cleanup
-    mov r14, rax
-    mov rdi, r14
-    mov rsi, r13
-    mov edx, 152
-    xor ecx, ecx
-    call flashkv_pread_full
+    mov rdx, r13
+    mov ecx, 4096
+    call flashkv_manifest_load_at
     cmp rax, 152
-    jne .fail_close_file
-    mov rdi, r13
-    mov esi, 152
-    call flashkv_manifest_validate
-    test rax, rax
-    jnz .fail_close_file
-    mov rdi, r14
-    call flashkv_close
-    test rax, rax
-    jnz .fail_cleanup
+    jne .fail_cleanup
 
     ; Remove only the test-owned published manifest.
     mov eax, SYS_unlinkat
