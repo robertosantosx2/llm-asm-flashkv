@@ -16,17 +16,43 @@
 
 BITS 64
 DEFAULT REL
+GLOBAL flashkv_getdents64_read
 GLOBAL flashkv_getdents64_next
 GLOBAL flashkv_manifest_name_parse
 
 %define EINVAL 22
 %define ENOENT 2
 %define EBADMSG 74
+%define EINTR 4
+%define SYS_getdents64 217
+%define GETDENTS64_MAX_BYTES 0x00100000
 %define DIRENT64_NAME_OFF 19
 %define DIRENT64_MIN 20
 %define MANIFEST_NAME_LEN 57
 
 SECTION .text
+
+; flashkv_getdents64_read(rdi=directory_fd, rsi=buffer, rdx=capacity)
+; -> bytes returned (0 at EOF) or negative errno. Retries EINTR.
+; Caller owns the buffer; capacity is bounded to 1 MiB.
+flashkv_getdents64_read:
+    test    edi, edi
+    js      .read_invalid
+    test    rsi, rsi
+    jz      .read_invalid
+    cmp     rdx, DIRENT64_MIN
+    jb      .read_invalid
+    cmp     rdx, GETDENTS64_MAX_BYTES
+    ja      .read_invalid
+.read_retry:
+    mov     eax, SYS_getdents64
+    syscall
+    cmp     rax, -EINTR
+    je      .read_retry
+    ret
+.read_invalid:
+    mov     rax, -EINVAL
+    ret
 
 flashkv_getdents64_next:
     test    rdi, rdi
