@@ -609,7 +609,9 @@ _start:
     mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .sort_count_failed:
-    mov r15d, 80
+    mov r15d, eax
+    neg r15d
+    or r15d, 0x100
     mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .sort_order_failed:
