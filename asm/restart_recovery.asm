@@ -508,7 +508,9 @@ flashkv_recovery_sort_candidates:
     test    rsi, rsi
     jz      .so_empty
     mov     rax, rsi
-    shr     rax, 58                ; count*96 must fit size_t
+    mov     ecx, 96
+    mul     rcx                    ; unsigned count*descriptor_size
+    test    rdx, rdx
     jnz     .so_overflow
     push    rbx
     push    rbp
