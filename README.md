@@ -62,6 +62,7 @@ Implemented and covered by GitHub Actions:
 - Ordered record commit: invalidate header + sync, full padded payload + sync, committed header + final sync; configured file-extent and offset checks.
 - Bounded record loading with exact read and structural validation; generation/session/model/block identity matching to reject stale cache entries.
 - Bounded recovery scan over configured file extents and record budgets; skips invalid/truncated/stale slots without exposing them to inference.
+- Session slotmap reconstruction from persisted records, filtering by generation/session/model/block identity.
 - Crash-state tests for interruption after header invalidation, after payload persistence, and a torn 64-byte commit header; all remain unreadable.
 - Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation; a four-process shared-map stress test verifies 32 unique allocations.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
