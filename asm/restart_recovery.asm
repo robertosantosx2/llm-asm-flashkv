@@ -2,7 +2,7 @@
 ; Pure x86-64 NASM; caller owns all buffers and the trusted directory fd.
 ;
 ; flashkv_recovery_getdents(rdi=dirfd,rsi=buffer,rdx=capacity)
-;   -> bytes returned by Linux getdents64 or negative errno.
+;   -> bytes returned by Linux getdents64 or negative errno; retries EINTR.
 ; flashkv_recovery_next_dirent(rdi=buffer,rsi=remaining)
 ;   -> rax=record bytes, rdx=name pointer, rcx=name length; negative -EBADMSG.
 ;   Validates linux_dirent64 reclen and an in-record NUL terminator.
@@ -49,9 +49,16 @@ flashkv_recovery_getdents:
     jz      .gd_invalid
     cmp     rdx, 0x7ffff000
     ja      .gd_invalid
+.gd_retry:
     mov     eax, SYS_getdents64
     mov     r10, rdx
+    %ifdef FLASHKV_TEST_RECOVERY_HOOKS
+    call    flashkv_recovery_test_syscall
+    %else
     syscall
+    %endif
+    cmp     rax, -4                  ; EINTR: retry without losing buffer/capacity
+    je      .gd_retry
     ret
 .gd_invalid:
     mov     rax, -EINVAL
