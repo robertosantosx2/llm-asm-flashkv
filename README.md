@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** NASM v1 record build/validate/load, identity matching, bounded recovery scanning, exact positional I/O, and ordered durable commit; block allocation and KV integration not yet implemented.
+**Status:** NASM v1 record build/validate/load, identity matching, bounded recovery scanning, atomic bounded slot allocation, exact positional I/O, and ordered durable commit; KV integration not yet implemented.
 
 Implemented and covered by GitHub Actions:
 
@@ -62,6 +62,7 @@ Implemented and covered by GitHub Actions:
 - Ordered record commit: invalidate header + sync, full padded payload + sync, committed header + final sync; configured file-extent and offset checks.
 - Bounded record loading with exact read and structural validation; generation/session/model/block identity matching to reject stale cache entries.
 - Bounded recovery scan over configured file extents and record budgets; skips invalid/truncated/stale slots without exposing them to inference.
+- Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
