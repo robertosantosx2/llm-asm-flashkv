@@ -598,6 +598,49 @@ _start:
     test rax, rax
     js .fail_cleanup_file
 
+    ; Re-read both records and both manifests after all scans: no bytes were
+    ; rewritten, truncated, or replaced by recovery discovery.
+    mov rdi, r13
+    lea rsi, [abs record_scratch]
+    xor edx, edx
+    mov ecx, 8192
+    call flashkv_record_load
+    test rax, rax
+    jnz .fail_cleanup_file
+    lea rdi, [abs record_scratch]
+    lea rsi, [abs record_metadata]
+    call flashkv_record_matches
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov qword [abs record_metadata], 42
+    mov qword [abs record_metadata + 64], 7
+    mov rdi, r13
+    lea rsi, [abs record_scratch]
+    mov edx, 4096
+    mov ecx, 8192
+    call flashkv_record_load
+    test rax, rax
+    jnz .fail_cleanup_file
+    lea rdi, [abs record_scratch]
+    lea rsi, [abs record_metadata]
+    call flashkv_record_matches
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov rdi, r12
+    lea rsi, [abs manifest_final_name]
+    lea rdx, [abs manifest_buffer]
+    mov ecx, 4096
+    call flashkv_manifest_load_at
+    cmp rax, 152
+    jne .fail_cleanup_file
+    mov rdi, r12
+    lea rsi, [abs manifest_mismatch_name]
+    lea rdx, [abs manifest_buffer]
+    mov ecx, 4096
+    call flashkv_manifest_load_at
+    cmp rax, 152
+    jne .fail_cleanup_file
+
     ; The data extent is unchanged after read-only scans.
     mov eax, 5                       ; fstat(data_fd)
     mov edi, r13d
