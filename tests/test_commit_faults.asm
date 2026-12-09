@@ -8,6 +8,8 @@ GLOBAL _start
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
 %include "asm/block_record.asm"
+%include "asm/slotmap.asm"
+%include "asm/block_index.asm"
 %include "asm/record_store.asm"
 
 %define SYS_memfd_create 319
@@ -22,7 +24,7 @@ _start:
     xor esi, esi
     syscall
     test rax, rax
-    js .fail
+    js test_fail
     mov r12, rax
 
     ; Build one valid committed record in memory.
@@ -32,7 +34,7 @@ _start:
     lea rcx, [abs metadata]
     call flashkv_record_build
     test rax, rax
-    jnz .fail_close
+    jnz test_fail_close
 
     ; Barrier 1: failure to persist the invalidated header.
     mov qword [abs fault_skip], 0
@@ -42,10 +44,10 @@ _start:
     mov ecx, 4096
     call flashkv_record_commit
     cmp rax, -EIO
-    jne .fail_close
+    jne test_fail_close
     call check_record_is_miss
     test rax, rax
-    jnz .fail_close
+    jnz test_fail_close
 
     ; Barrier 2: invalid header is durable, payload sync fails.
     mov qword [abs fault_skip], 1
@@ -55,10 +57,10 @@ _start:
     mov ecx, 4096
     call flashkv_record_commit
     cmp rax, -EIO
-    jne .fail_close
+    jne test_fail_close
     call check_record_is_miss
     test rax, rax
-    jnz .fail_close
+    jnz test_fail_close
 
     ; Barrier 3: payload is durable, final committed-header sync fails.
     ; The result is deliberately treated as indeterminate: recovery may see
@@ -70,7 +72,7 @@ _start:
     mov ecx, 4096
     call flashkv_record_commit
     cmp rax, -EIO
-    jne .fail_close
+    jne test_fail_close
     mov rdi, r12
     lea rsi, [abs scratch_buffer]
     xor edx, edx
@@ -79,29 +81,29 @@ _start:
     test rax, rax
     jz .phase3_valid
     cmp rax, -EBADMSG
-    jne .fail_close
+    jne test_fail_close
     jmp .success
 .phase3_valid:
     lea rdi, [abs scratch_buffer]
     lea rsi, [abs metadata]
     call flashkv_record_matches
     test rax, rax
-    jnz .fail_close
+    jnz test_fail_close
     lea rdi, [abs scratch_buffer + 128]
     lea rsi, [abs payload]
     mov ecx, payload_length
     cld
     repe cmpsb
-    jne .fail_close
+    jne test_fail_close
 
 .success:
     mov eax, SYS_close
     mov edi, r12d
     syscall
     test rax, rax
-    js .fail
+    js test_fail
     xor edi, edi
-    jmp .exit
+    jmp test_exit
 
 ; Returns zero only when the record is rejected after phase 1 or phase 2.
 check_record_is_miss:
@@ -134,13 +136,13 @@ flashkv_test_syscall:
     mov rax, -EIO
     ret
 
-.fail_close:
+test_fail_close:
     mov eax, SYS_close
     mov edi, r12d
     syscall
-.fail:
+test_fail:
     mov edi, 1
-.exit:
+test_exit:
     mov eax, 60
     syscall
     ud2
