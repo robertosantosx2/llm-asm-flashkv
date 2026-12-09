@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** NASM v1 record build/validate/load, identity matching, bounded recovery scanning, atomic bounded slot allocation, exact positional I/O, and ordered durable commit; KV integration not yet implemented.
+**Status:** standalone NASM storage core with v1 record build/validate/load, durable commit, bounded recovery, session slotmap/index rebuild, generation-safe request pool, and synchronous batch dispatch. Model-aware KV integration and async I/O remain pending.
 
 Implemented and covered by GitHub Actions:
 
@@ -72,7 +72,7 @@ Implemented and covered by GitHub Actions:
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-The positional-I/O wrappers expose raw kernel results. The future block layer must handle short transfers, `EINTR`, checked offset arithmetic, configured size limits, and the complete v1 sync/commit protocol. Not implemented yet: block allocation, recovery scanning, batching, asynchronous queue scheduling, or KV integration. This is not yet a functional KV persistence engine.
+Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. Not implemented yet: asynchronous kernel I/O/compute overlap, model-aware KV residency and eviction, the llm.asm adapter, and MSI qualification. The repository is a tested storage core, not yet an end-to-end KV-cache integration.
 
 ## Quick start
 
@@ -88,15 +88,11 @@ No model download or MSI hardware is required for the deterministic syscall test
 
 ## Planned components
 
-- Block geometry and checked address arithmetic.
-- Versioned metadata and checksums (format v1 specified; CRC-32C primitive implemented).
-- Bounded block allocator / free map.
-- Direct Linux syscall I/O path, implemented in NASM.
-- Submission/completion batching and explicit state transitions.
-- KV block residency and eviction policy.
-- Optional prefetch scheduling, only where the attention/model contract permits it.
-- Session save/restore and crash-safe cache reconstruction.
-- Reference tests and MSI benchmarks.
+- Model-specific KV packing/unpacking adapters and exact tensor-layout fingerprints.
+- Session parking/restoration and KV residency/eviction policy.
+- Optional asynchronous I/O and compute overlap, only if kernel support and measurements justify it.
+- Sparse retrieval/prefetch only for models with a validated selection contract.
+- End-to-end token parity, memory and latency benchmarks on the MSI.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
