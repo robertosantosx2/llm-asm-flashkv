@@ -131,7 +131,7 @@ _start:
     syscall
     ud2
 
-SECTION .rodata
+SECTION .data
 candidate_a1:
     db "s-00000000000000000000000000000001-g-0000000000000001.mf1", 0
     times 58-($-candidate_a1) db 0
