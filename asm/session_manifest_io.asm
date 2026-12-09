@@ -194,7 +194,7 @@ flashkv_manifest_load_named_at:
     push    r13
     push    r14
     push    r15
-    sub     rsp, 8
+    sub     rsp, 16
     mov     r12, rdi
     mov     r13, rsi
     mov     r14, rdx
@@ -223,7 +223,7 @@ flashkv_manifest_load_named_at:
     js      .named_return
     mov     rax, [rsp]
 .named_return:
-    add     rsp, 8
+    add     rsp, 16
     pop     r15
     pop     r14
     pop     r13
