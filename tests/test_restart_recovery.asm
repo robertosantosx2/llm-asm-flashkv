@@ -970,7 +970,7 @@ unrelated_name: db "notes.txt",0
 SECTION .bss
 align 4
 flashkv_manifest_test_phase: resd 1
-align 4096
+alignb 4096
 record_buffer: resb 4096
 record_scratch: resb 4096
 manifest_buffer: resb 4096
