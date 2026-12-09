@@ -110,7 +110,6 @@ _start:
     mov qword [rel tensors + 24], 1
     mov qword [rel range_count], 2
     mov qword [rel tensor_count], 2
-    mov qword [rel ranges + 40 + 4], 5
     mov qword [rel ranges + 40 + 16], 3968
     call .validate
     cmp rax, -EBADMSG
