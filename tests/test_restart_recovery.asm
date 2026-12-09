@@ -111,10 +111,13 @@ _start:
     call flashkv_recovery_next_dirent
     cmp rax, 24
     jne .fail
-    lea rsi, [abs expected_dirent_name]
-    cmp rdx, rsi
-    jne .fail
     cmp rcx, 3
+    jne .fail
+    mov rdi, rdx
+    lea rsi, [abs expected_dirent_name]
+    mov ecx, 4
+    cld
+    repe cmpsb
     jne .fail
 
     mov r15d, 6
