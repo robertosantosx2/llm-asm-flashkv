@@ -32,6 +32,7 @@ flashkv_index_init:
     jnz     .index_init_invalid
     test    rsi, rsi
     jz      .index_init_invalid
+    mov     r8, rdx                  ; preserve caller-supplied table_bytes
     mov     rax, rsi
     lea     rcx, [rax - 1]
     test    rax, rcx
@@ -40,7 +41,7 @@ flashkv_index_init:
     cmp     rax, rdx
     ja      .index_init_invalid
     shl     rax, 5
-    cmp     rdx, rax
+    cmp     r8, rax
     jb      .index_init_invalid
     mov     rcx, rax
     shr     rcx, 3
