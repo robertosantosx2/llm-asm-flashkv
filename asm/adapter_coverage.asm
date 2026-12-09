@@ -219,7 +219,7 @@ flashkv_adapter_coverage_validate:
     cmp     eax, [rdi]
     jne     .bad                     ; rejects skipped/unknown tensor IDs
 .same_tensor:
-    mov     rdx, [rsi + 16]         ; logical_block_id
+    mov     rdx, [rsi + 8]          ; logical_block_id
     mov     ecx, [rsi]              ; manifest entry index
     imul    rcx, MANIFEST_ENTRY_BYTES
     lea     rax, [r12 + MANIFEST_HEADER_BYTES + rcx]
@@ -237,7 +237,7 @@ flashkv_adapter_coverage_validate:
     jne     .bad
 
     ; Range offset must equal the previous end; checked end <= tensor extent.
-    mov     rax, [rsi + 8]
+    mov     rax, [rsi + 16]         ; tensor byte offset
     cmp     rax, r11
     jne     .bad
     mov     edx, [rsi + 24]
