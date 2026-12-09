@@ -16,9 +16,12 @@
 ;   record CRC/padding/identity/generation/logical ID and exact payload length.
 ;   Bitmap is caller-owned and cleared. No files are modified.
 ;
-; Directory enumeration policy (candidate naming, safe open, bounded load) is
-; intentionally composed by the caller from these primitives and existing
-; flashkv_open_regular_at / flashkv_manifest_load_at APIs.
+; flashkv_recovery_scan(rdi=trusted_dirfd,rsi=workspace_config)
+;   -> verified candidate count or negative errno. Workspace config is 14
+;      qwords; see docs/RESTART_RECOVERY.md for the exact layout.
+; flashkv_recovery_sort_candidates(rdi=descriptor_array,rsi=count,rdx=capacity)
+;   -> sorted count or negative errno. Groups by session ID and sorts unsigned
+;      generations descending; duplicate session/generation is -EEXIST.
 
 BITS 64
 DEFAULT REL
