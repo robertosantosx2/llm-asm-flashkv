@@ -7,6 +7,7 @@ GLOBAL _start
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
 %include "asm/session_manifest.asm"
+%define FLASHKV_TEST_MANIFEST_HOOKS 1
 %include "asm/session_manifest_io.asm"
 
 %define SYS_openat 257
@@ -119,10 +120,53 @@ _start:
     cmp rax, -EINVAL
     jne .fail_cleanup
 
+    ; Inject directory-fsync failure after rename. The API must report
+    ; indeterminate publication, and the final file must remain fully valid.
+    mov qword [abs inject_dir_fsync], 1
+    mov rdi, r12
+    lea rsi, [abs temp_name3]
+    lea rdx, [abs final_name2]
+    mov rcx, r13
+    mov r8d, 152
+    call flashkv_manifest_publish_at
+    cmp rax, -117                 ; -EUCLEAN: renamed, directory sync uncertain
+    jne .fail_cleanup
+    mov rdi, r12
+    lea rsi, [abs final_name2]
+    xor edx, edx
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_cleanup
+    mov r14, rax
+    mov rdi, r14
+    mov rsi, r13
+    mov edx, 152
+    xor ecx, ecx
+    call flashkv_pread_full
+    cmp rax, 152
+    jne .fail_close_file
+    mov rdi, r13
+    mov esi, 152
+    call flashkv_manifest_validate
+    test rax, rax
+    jnz .fail_close_file
+    mov rdi, r14
+    call flashkv_close
+    test rax, rax
+    jnz .fail_cleanup
+
     ; Remove only the test-owned published manifest.
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs final_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs final_name2]
     xor edx, edx
     syscall
     test rax, rax
@@ -134,6 +178,19 @@ _start:
     jnz .fail
     xor edi, edi
     jmp .exit
+
+; Test-only hook: fail exactly one directory fsync after atomic rename.
+flashkv_manifest_test_syscall:
+    cmp eax, 74
+    jne .manifest_real_syscall
+    cmp qword [abs inject_dir_fsync], 1
+    jne .manifest_real_syscall
+    mov qword [abs inject_dir_fsync], 0
+    mov rax, -5
+    ret
+.manifest_real_syscall:
+    syscall
+    ret
 
 .fail_close_file:
     mov rdi, r14
@@ -154,6 +211,11 @@ _start:
     lea rsi, [abs final_name]
     xor edx, edx
     syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs final_name2]
+    xor edx, edx
+    syscall
     mov rdi, r12
     call flashkv_close
     jmp .fail
@@ -172,6 +234,8 @@ tmp_directory: db "/tmp", 0
 temp_name: db "flashkv-session-manifest-tmp-v1.tmp", 0
 temp_name2: db "flashkv-session-manifest-tmp-v1b.tmp", 0
 final_name: db "flashkv-session-manifest-final-v1.bin", 0
+final_name2: db "flashkv-session-manifest-final-v1b.bin", 0
+temp_name3: db "flashkv-session-manifest-tmp-v1c.tmp", 0
 traversal_name: db "../flashkv-invalid.tmp", 0
 
 SECTION .data
@@ -182,6 +246,8 @@ metadata:
     dd 1
     dd 1
     dq 17
+align 8
+inject_dir_fsync: dq 0
 entries:
     dq 0
     dq 3
