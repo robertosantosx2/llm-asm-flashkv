@@ -120,7 +120,6 @@ inspect: all
 	@readelf -d $(INDEX_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: index test has no dynamic section"
 	@readelf -d $(REQUEST_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: request pool test has no dynamic section"
 	@readelf -d $(IO_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: I/O fault test has no dynamic section"
-	@readelf -d $(IO_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: I/O fault test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
