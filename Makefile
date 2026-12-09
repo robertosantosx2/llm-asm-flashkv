@@ -111,7 +111,7 @@ $(MANIFEST_OBJ): $(MANIFEST_TEST) asm/crc32c.asm asm/session_manifest.asm | $(BU
 $(MANIFEST_BIN): $(MANIFEST_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(MANIFEST_IO_OBJ): $(MANIFEST_IO_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/session_manifest.asm asm/session_manifest_io.asm | $(BUILD)
+$(MANIFEST_IO_OBJ): $(MANIFEST_IO_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/session_manifest.asm asm/restart_enumeration.asm asm/session_manifest_io.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(MANIFEST_IO_BIN): $(MANIFEST_IO_OBJ)
