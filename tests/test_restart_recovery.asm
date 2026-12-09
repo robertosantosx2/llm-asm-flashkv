@@ -500,7 +500,7 @@ _start:
     cld
     repe cmpsb
     jne .fail_cleanup_file
-    lea rsi, [abs manifest_final_name]
+    lea rsi, [abs manifest_mismatch_name]
     lea rdi, [abs candidate_buffer]
     mov ecx, 58
     cld
@@ -552,6 +552,13 @@ _start:
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_final_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_mismatch_name]
     xor edx, edx
     syscall
     test rax, rax
