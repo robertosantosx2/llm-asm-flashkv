@@ -39,7 +39,7 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, and synchronous dispatch are implemented. Remaining work includes syscall fault injection (not only simulated torn states), async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI performance validation.
+The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, synchronous dispatch, and deterministic syscall/commit fault injection are implemented. Remaining work includes ENOSPC and permission-error injection, async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI performance validation.
 
 ## Remaining test groups
 
