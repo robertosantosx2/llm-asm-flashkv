@@ -153,7 +153,11 @@ flashkv_manifest_publish_at:
     mov     edx, r12d
     mov     r10, r14
     mov     r8d, RENAME_NOREPLACE
+    %ifdef FLASHKV_TEST_MANIFEST_HOOKS
+    call    flashkv_manifest_test_syscall
+    %else
     syscall
+    %endif
     test    rax, rax
     js      .rename_failed
     mov     qword [rsp + 8], 1
@@ -161,7 +165,11 @@ flashkv_manifest_publish_at:
     ; Persist the directory entry. Failure after rename is indeterminate.
     mov     eax, SYS_fsync
     mov     edi, r12d
+    %ifdef FLASHKV_TEST_MANIFEST_HOOKS
+    call    flashkv_manifest_test_syscall
+    %else
     syscall
+    %endif
     test    rax, rax
     js      .directory_sync_indeterminate
     xor     eax, eax
