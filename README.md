@@ -6,7 +6,7 @@
 
 Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
 
-[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
 
 </div>
 
@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** standalone NASM storage core with v1 record build/validate/load, durable commit, bounded recovery, session slotmap/index rebuild, generation-safe request pool, and synchronous batch dispatch. Model-aware KV integration and async I/O remain pending.
+**Status:** standalone NASM storage core with v1 block records, durable commit/recovery, deterministic fault injection, and a bounded session-manifest v1 codec. Restart recovery, model-aware KV integration, transactional park/restore, and async I/O remain pending.
 
 Implemented and covered by GitHub Actions:
 
@@ -69,11 +69,13 @@ Implemented and covered by GitHub Actions:
 - Synchronous bounded batch dispatcher for queued positional reads/writes; each request receives its own byte-count or negative-errno result.
 - Crash-state tests for interruption after header invalidation, after payload persistence, and a torn 64-byte commit header; all remain unreadable.
 - Deterministic syscall fault injection for `EINTR`, short positional I/O, `ENOSPC`, and `fdatasync` errors, plus commit-barrier fault injection proving recovery returns only a complete valid record or a cache miss.
+- Bounded canonical session-manifest v1 codec binding session generation, model/layout identity, adapter contract, KV element type, total KV bytes and sorted logical-block inventory.
+- Durable session-manifest publication through exclusive temp files, file `fdatasync`, `renameat2(RENAME_NOREPLACE)`, and directory `fsync`; post-rename sync errors are reported as indeterminate.
 - Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation; a four-process shared-map stress test verifies 32 unique allocations.
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. Not implemented yet: session-level manifest/commit, model-aware KV packing and residency, transactional park/restore, asynchronous kernel I/O/compute overlap, and the llm.asm adapter. The repository is a tested storage core, not yet an end-to-end KV-cache integration. The initial MSI build, seven-test correctness suite, and static ELF inspection passed at commit `f50e98f`. Two additional fault-injection suites are now passing in GitHub Actions but have not yet been rerun on the MSI; see [MSI validation report](docs/MSI_VALIDATION.md).
+Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. The canonical session-manifest v1 codec and durable no-replace file publication are implemented and CI-tested; restart recovery, model-aware KV packing/residency, transactional park/restore, asynchronous kernel I/O/compute overlap, and the llm.asm adapter remain pending. The repository is a tested storage core, not yet an end-to-end KV-cache integration. Nine test executables passed on the MSI at commit `d65f704`; see [MSI validation report](docs/MSI_VALIDATION.md).
 
 ## Quick start
 

@@ -29,6 +29,8 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Batch dispatch integration: queued write, successful readback, EOF read error, and per-request completion results.
 - Test-only syscall hook: one-shot `EINTR`, short positive `pread64`/`pwrite64`, `ENOSPC` propagation, and `fdatasync` error handling; production builds retain direct syscalls.
 - Record-commit fault injection at each of the three `fdatasync` barriers: phase-1/phase-2 failures recover as cache misses; phase-3 failure is treated as indeterminate and recovery may return only a complete CRC-valid record or a miss, never a torn hit.
+- Session manifest v1 codec: canonical ordered inventory, exact serialized length, metadata identity, adapter/KV type binding, total byte accounting, CRC-32C, stale generation and corruption rejection.
+- Session manifest publication and load: exclusive temporary file, exact write, file fdatasync, no-replace atomic rename, directory fsync, readback through bounded regular-file loading, exact-size enforcement (trailing bytes rejected), existing-generation protection, temporary-file cleanup on conflict, and injected post-rename directory-sync failure.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
@@ -39,7 +41,7 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, synchronous dispatch, and deterministic syscall/commit fault injection are implemented. Remaining work includes permission-error injection, async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI performance validation.
+The block-format contract is specified in docs/BLOCK_FORMAT.md; the session manifest layout and durable-publication contract are specified in docs/SESSION_MANIFEST_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, synchronous dispatch, and deterministic syscall/commit fault injection are implemented. Remaining work includes manifest restart/recovery enumeration, permission-error injection, async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI validation of the newer manifest code.
 
 ## Remaining test groups
 
