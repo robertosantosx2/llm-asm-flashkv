@@ -109,17 +109,35 @@ flashkv_recovery_catalog_add:
     ; A different generation means this session is conflicted.
     mov     r11d, 1
     test    dword [r10 + 88], CATALOG_FLAG_CONFLICT
-    jz      .mark_old_conflict
+    jz      .scan_next
     mov     r9d, 1
-.mark_old_conflict:
-    mov     dword [r10 + 88], CATALOG_FLAG_CONFLICT
 .scan_next:
     inc     rbx
     jmp     .scan
 
-.append:
+ .append:
     cmp     rbp, r15
     jae     .add_full
+    ; Only mutate prior entries after capacity and duplicate checks pass.
+    test    r11d, r11d
+    jz      .append_new
+    xor     ebx, ebx
+.mark_prior:
+    cmp     rbx, rbp
+    jae     .append_new
+    mov     rax, rbx
+    imul    rax, CATALOG_ENTRY_BYTES
+    lea     r10, [r14 + rax]
+    lea     rdi, [r10 + 64]
+    lea     rsi, [rsp]
+    mov     ecx, 16
+    repe cmpsb
+    jne     .mark_next
+    mov     dword [r10 + 88], CATALOG_FLAG_CONFLICT
+.mark_next:
+    inc     rbx
+    jmp     .mark_prior
+.append_new:
     mov     rax, rbp
     imul    rax, CATALOG_ENTRY_BYTES
     lea     r10, [r14 + rax]
