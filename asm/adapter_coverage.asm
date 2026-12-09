@@ -100,8 +100,11 @@ flashkv_adapter_coverage_validate:
     cld
     repe cmpsb
     jne     .stale
-    mov     eax, [r12 + 72]
-    cmp     eax, ebx
+    ; This implementation accepts contract v1 only; both manifest and
+    ; adapter expectation must name v1. Future versions need a new validator.
+    cmp     dword [r12 + 72], 1
+    jne     .stale
+    cmp     ebx, 1
     jne     .stale
     mov     eax, [r12 + 76]
     cmp     eax, [rsp + 76]
