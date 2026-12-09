@@ -16,6 +16,27 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 
 A functional prototype is expected after phases 0–4. A validated llm.asm adapter follows phases 5–6. Advanced sparse/model-specific scheduling is explicitly not a prerequisite for the first upstream proposal.
 
+## Current implementation checkpoint
+
+The standalone repository now has the following CI-backed milestones:
+
+| Area | Evidence | Status |
+|---|---|---|
+| NASM primitives | Checked u64 math, CRC-32C, syscall wrappers | Complete |
+| Managed file safety | basename confinement, no-follow, regular-file gate | Complete |
+| Exact file I/O | `pread64`/`pwrite64` loops, EINTR and short-I/O handling | Complete |
+| Record v1 | Builder, validator, header/payload checksums, identity matcher | Complete |
+| Durable write | Three-phase invalid-header/payload/committed-header protocol with `fdatasync` barriers | Complete |
+| Read/recovery | Bounded exact record load and bounded identity-filtered scan | Complete |
+| Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
+| Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
+| Block map reconstruction | Persisted records to full session map, duplicate/conflict policy | Pending |
+| Batch scheduler | Bounded queue, backpressure, generation-safe completion | Pending |
+| llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
+| MSI validation | Real filesystem/SSD and end-to-end inference measurements | Pending |
+
+“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. No MSI result is claimed.
+
 ## Priority order
 
 1. Correctness and safety.
