@@ -133,7 +133,7 @@ $(GETDENTS_BIN): $(GETDENTS_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(MANIFEST_VERIFY_OBJ): $(MANIFEST_VERIFY_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/session_manifest.asm asm/manifest_record_verify.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-abs-qword -w-reloc-rel-dword -o $@ $<
 
 $(MANIFEST_VERIFY_BIN): $(MANIFEST_VERIFY_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
