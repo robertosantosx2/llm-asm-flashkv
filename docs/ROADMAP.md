@@ -47,11 +47,11 @@ The standalone repository now has the following CI-backed milestones:
 | Request descriptor pool | Bounded atomic lifecycle and generation-safe completion | Complete |
 | Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
 | Async overlap | Kernel async I/O and measured compute/I/O overlap | Pending |
-| Directory-wide restart recovery | Enumerate committed manifest generations and reconstruct only complete valid sessions | Pending — parser foundation complete; syscall scanner and record-set verification remain |
+| Directory-wide restart recovery | Enumerate and verify all committed manifest generations, report conflicts, then apply an explicit selection policy | Partial — bounded verified-candidate pipeline and generation catalog are implemented; live directory-wide orchestration and selection policy remain |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `602cc1d`; eleven executables, eleven correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. The dirent parser and live bounded syscall reader are implemented; the stateful candidate enumerator, record-set verifier, session transaction, filesystem/SSD performance, and end-to-end inference remain pending.
+“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. The dirent parser, live bounded syscall reader, stateful candidate iterator, record-set verifier and bounded generation catalog are implemented and GitHub-CI tested. The model-adapter tensor-range coverage validator is specified in ADAPTER_CONTRACT.md but not yet implemented. Live directory-wide orchestration, selection policy, transactional restore, filesystem/SSD performance, and end-to-end inference remain pending.
 
 ## Priority order
 
