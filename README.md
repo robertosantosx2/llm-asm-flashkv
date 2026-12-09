@@ -86,6 +86,14 @@ make inspect
 
 No model download or MSI hardware is required for the deterministic syscall tests.
 
+For the user's MSI, run the low-impact local validation runner after cloning the repository:
+
+```bash
+bash scripts/msi_validate.sh
+```
+
+It records the commit, kernel, NASM/binutils versions, complete build/test/ELF-inspection log, and a PASS/FAIL result under `~/logs/flashkv-msi/`. It does not download models, use CUDA, benchmark inference, or access raw NVMe devices.
+
 ## Planned components
 
 - Model-specific KV packing/unpacking adapters and exact tensor-layout fingerprints.
