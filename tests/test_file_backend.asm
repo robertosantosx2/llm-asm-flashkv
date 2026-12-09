@@ -250,6 +250,131 @@ _start:
     jne     .fail_cleanup
     xor     byte [r14 + 24], 1
 
+    ; Crash after phase 1: a durable invalid header must be a cache miss.
+    mov     rdi, r15
+    lea     rsi, [rel test_payload]
+    mov     edx, 4
+    mov     rcx, r14
+    call    flashkv_record_build
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r15
+    xor     eax, eax
+    mov     ecx, 16
+    cld
+    rep stosq
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 128
+    mov     ecx, 4096
+    call    flashkv_pwrite_full
+    cmp     rax, 128
+    jne     .fail_cleanup
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 8192
+    call    flashkv_record_load
+    cmp     rax, -74
+    jne     .fail_cleanup
+
+    ; Crash after phase 2: payload durability without committed header is invalid.
+    mov     rdi, r15
+    lea     rsi, [rel test_payload]
+    mov     edx, 4
+    mov     rcx, r14
+    call    flashkv_record_build
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r15
+    xor     eax, eax
+    mov     ecx, 16
+    cld
+    rep stosq
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 128
+    mov     ecx, 4096
+    call    flashkv_pwrite_full
+    cmp     rax, 128
+    jne     .fail_cleanup
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    lea     rsi, [r15 + 128]
+    mov     edx, 3968
+    mov     ecx, 4224
+    call    flashkv_pwrite_full
+    cmp     rax, 3968
+    jne     .fail_cleanup
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 8192
+    call    flashkv_record_load
+    cmp     rax, -74
+    jne     .fail_cleanup
+
+    ; A torn 64-byte final header must also fail the header CRC.
+    mov     rdi, r15
+    lea     rsi, [rel test_payload]
+    mov     edx, 4
+    mov     rcx, r14
+    call    flashkv_record_build
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r15
+    xor     eax, eax
+    mov     ecx, 16
+    cld
+    rep stosq
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 128
+    mov     ecx, 4096
+    call    flashkv_pwrite_full
+    cmp     rax, 128
+    jne     .fail_cleanup
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r15
+    lea     rsi, [rel test_payload]
+    mov     edx, 4
+    mov     rcx, r14
+    call    flashkv_record_build
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 64
+    mov     ecx, 4096
+    call    flashkv_pwrite_full
+    cmp     rax, 64
+    jne     .fail_cleanup
+    mov     rdi, r12
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     edx, 4096
+    mov     ecx, 8192
+    call    flashkv_record_load
+    cmp     rax, -74
+    jne     .fail_cleanup
+
     ; Close must succeed.
     mov     rdi, r12
     call    flashkv_close
