@@ -170,6 +170,8 @@ _start:
 
 SECTION .rodata
 session_id: db "FLASHKV-SESSION1"
+
+SECTION .data
 expected_model: times 32 db 0x5a
 
 SECTION .bss
