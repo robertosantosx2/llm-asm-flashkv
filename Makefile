@@ -74,7 +74,7 @@ check: all
 	@echo "PASS: bounded atomic slotmap allocation and release"
 	@$(SLOT_CONCURRENCY_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: concurrent slot allocation across forked workers"
-	@$(INDEX_BIN); rc=$$?; test $$rc -eq 0
+	@$(INDEX_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: index test exit=$rc"; exit $rc; fi
 	@echo "PASS: bounded logical-block index insert and lookup"
 
 inspect: all
