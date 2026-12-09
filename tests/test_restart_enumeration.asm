@@ -1,0 +1,151 @@
+; No-libc tests for bounded getdents64 parsing and manifest-name identity codec.
+BITS 64
+DEFAULT REL
+GLOBAL _start
+
+%include "asm/restart_enumeration.asm"
+
+%define SYS_exit 60
+%define EBADMSG 74
+%define ENOENT 2
+%define EINVAL 22
+
+SECTION .text
+_start:
+    ; Parse one valid Linux dirent64 record (24 bytes, name "abc").
+    lea rdi, [abs dirents]
+    mov esi, 48
+    xor edx, edx
+    lea rcx, [abs entry_out]
+    call flashkv_getdents64_next
+    cmp rax, 24
+    jne .fail
+    lea rax, [abs dirents + 19]
+    cmp [abs entry_out], rax
+    jne .fail
+    cmp qword [abs entry_out + 8], 3
+    jne .fail
+    cmp qword [abs entry_out + 16], 0x1122334455667788
+    jne .fail
+    cmp byte [abs entry_out + 24], 8
+    jne .fail
+    cmp word [abs entry_out + 26], 24
+    jne .fail
+
+    ; Parse second record; then exact end-of-buffer is -ENOENT.
+    lea rdi, [abs dirents]
+    mov esi, 48
+    mov edx, 24
+    lea rcx, [abs entry_out]
+    call flashkv_getdents64_next
+    cmp rax, 48
+    jne .fail
+    lea rdi, [abs dirents]
+    mov esi, 48
+    mov edx, 48
+    lea rcx, [abs entry_out]
+    call flashkv_getdents64_next
+    cmp rax, -ENOENT
+    jne .fail
+
+    ; A reclen below the Linux dirent64 minimum is malformed.
+    mov word [abs bad_reclen + 16], 19
+    lea rdi, [abs bad_reclen]
+    mov esi, 24
+    xor edx, edx
+    lea rcx, [abs entry_out]
+    call flashkv_getdents64_next
+    cmp rax, -EBADMSG
+    jne .fail
+
+    ; Missing NUL terminator inside d_reclen must be rejected.
+    mov byte [abs bad_nul + 19], 'x'
+    mov byte [abs bad_nul + 20], 'y'
+    mov byte [abs bad_nul + 21], 'z'
+    mov byte [abs bad_nul + 22], 'w'
+    mov byte [abs bad_nul + 23], 'q'
+    lea rdi, [abs bad_nul]
+    mov esi, 24
+    xor edx, edx
+    lea rcx, [abs entry_out]
+    call flashkv_getdents64_next
+    cmp rax, -EBADMSG
+    jne .fail
+
+    ; Parse exact canonical name; verify raw session ID and generation.
+    lea rdi, [abs canonical_name]
+    lea rsi, [abs identity]
+    call flashkv_manifest_name_parse
+    test rax, rax
+    jnz .fail
+    cmp qword [abs identity + 16], 0x0123456789abcdef
+    jne .fail
+    cmp qword [abs identity], 0x0123456789abcdef
+    jne .fail
+    cmp qword [abs identity + 8], 0xfedcba9876543210
+    jne .fail
+
+    ; Uppercase hex, wrong suffix, and zero generation are all rejected.
+    mov byte [abs bad_upper_name + 2], 'A'
+    lea rdi, [abs bad_upper_name]
+    lea rsi, [abs identity]
+    call flashkv_manifest_name_parse
+    cmp rax, -EINVAL
+    jne .fail
+    lea rdi, [abs bad_suffix_name]
+    lea rsi, [abs identity]
+    call flashkv_manifest_name_parse
+    cmp rax, -EINVAL
+    jne .fail
+    lea rdi, [abs zero_generation_name]
+    lea rsi, [abs identity]
+    call flashkv_manifest_name_parse
+    cmp rax, -EINVAL
+    jne .fail
+
+    xor edi, edi
+    jmp .exit
+.fail:
+    mov edi, 1
+.exit:
+    mov eax, SYS_exit
+    syscall
+    ud2
+
+SECTION .rodata
+align 8
+dirents:
+    dq 0x1122334455667788
+    dq 1
+    dw 24
+    db 8
+    db "abc", 0
+    db 0
+    dq 0x8877665544332211
+    dq 2
+    dw 24
+    db 4
+    db "xyz", 0
+    db 0
+bad_reclen:
+    dq 1
+    dq 1
+    dw 19
+    db 8
+    db "x", 0
+    times 3 db 0
+bad_nul:
+    dq 1
+    dq 1
+    dw 24
+    db 8
+    db "12345"
+canonical_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
+bad_upper_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
+bad_suffix_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mfx", 0
+zero_generation_name: db "s-0123456789abcdeffedcba9876543210-g-0000000000000000.mf1", 0
+
+SECTION .bss
+align 8
+entry_out: resb 32
+identity: resb 24
