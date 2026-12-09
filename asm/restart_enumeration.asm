@@ -384,3 +384,30 @@ flashkv_manifest_enum_next:
 .enum_invalid:
     mov     rax, -EINVAL
     ret
+
+; Compare a validated manifest header with identity decoded from its filename.
+; flashkv_manifest_name_matches(rdi=validated_manifest, rsi=filename_identity[24])
+; -> 0 when generation and session_id match, -ESTALE otherwise.
+GLOBAL flashkv_manifest_name_matches
+%define ENUM_ESTALE 116
+flashkv_manifest_name_matches:
+    test    rdi, rdi
+    jz      .identity_invalid
+    test    rsi, rsi
+    jz      .identity_invalid
+    mov     rax, [rdi + 16]         ; manifest generation
+    cmp     rax, [rsi + 16]
+    jne     .identity_stale
+    lea     rdi, [rdi + 24]         ; manifest session_id
+    mov     rcx, 16
+    cld
+    repe cmpsb                     ; compare with identity[0..15]
+    jne     .identity_stale
+    xor     eax, eax
+    ret
+.identity_stale:
+    mov     rax, -ENUM_ESTALE
+    ret
+.identity_invalid:
+    mov     rax, -EINVAL
+    ret
