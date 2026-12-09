@@ -346,7 +346,7 @@ _start:
 
     ; Create a second, fully valid immutable generation (43) at physical slot 0.
     mov qword [abs record_metadata], 43
-    mov qword [abs record_metadata + 64], 8
+    mov qword [abs record_metadata + 56], 8
     lea rdi, [abs record_buffer]
     lea rsi, [abs recovery_payload]
     mov edx, 4
@@ -613,7 +613,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov qword [abs record_metadata], 42
-    mov qword [abs record_metadata + 64], 7
+    mov qword [abs record_metadata + 56], 7
     mov rdi, r13
     lea rsi, [abs record_scratch]
     mov edx, 4096
