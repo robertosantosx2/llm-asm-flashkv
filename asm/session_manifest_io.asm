@@ -13,11 +13,13 @@
 BITS 64
 DEFAULT REL
 GLOBAL flashkv_manifest_publish_at
+GLOBAL flashkv_manifest_load_at
 GLOBAL flashkv_validate_basename
 
 %define SYS_renameat2 316
 %define SYS_unlinkat  263
 %define SYS_fsync      74
+%define SYS_fstat       5
 %define AT_FDCWD      -100
 %define O_WRONLY      1
 %define O_CREAT       0x40
@@ -27,6 +29,9 @@ GLOBAL flashkv_validate_basename
 %define EUCLEAN       117
 %define EINVAL        22
 %define EIO           5
+%define EBADMSG       74
+%define E2BIG          7
+%define ENODATA       61
 %define MANIFEST_MAX_BYTES 0x01000000
 
 SECTION .text
@@ -57,6 +62,120 @@ flashkv_validate_basename:
     xor     eax, eax
     ret
 .name_invalid:
+    mov     rax, -EINVAL
+    ret
+
+
+; flashkv_manifest_load_at(rdi=dirfd, rsi=basename, rdx=buffer, rcx=capacity)
+; Returns exact serialized byte length or negative errno. Rejects non-regular
+; files, negative/oversized/truncated files, trailing bytes and invalid manifests.
+GLOBAL flashkv_manifest_load_at
+flashkv_manifest_load_at:
+    test    rdi, rdi
+    js      .load_invalid
+    test    rsi, rsi
+    jz      .load_invalid
+    test    rdx, rdx
+    jz      .load_invalid
+    cmp     rcx, 152
+    jb      .load_invalid
+    cmp     rcx, MANIFEST_MAX_BYTES
+    ja      .load_invalid
+
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 160
+    mov     r12, rdi                ; trusted directory fd
+    mov     r13, rsi                ; manifest basename
+    mov     r14, rdx                ; caller-owned buffer
+    mov     r15, rcx                ; capacity
+
+    mov     rdi, r13
+    call    flashkv_validate_basename
+    test    rax, rax
+    js      .load_return
+
+    mov     rdi, r12
+    mov     rsi, r13
+    xor     edx, edx                ; O_RDONLY
+    xor     ecx, ecx
+    call    flashkv_open_regular_at
+    test    rax, rax
+    js      .load_return
+    mov     rbx, rax
+
+    ; fstat: Linux x86-64 st_size is a signed 64-bit value at offset 48.
+    mov     eax, SYS_fstat
+    mov     edi, ebx
+    mov     rsi, rsp
+    syscall
+    test    rax, rax
+    js      .load_close_error
+
+    mov     rax, [rsp + 48]
+    test    rax, rax
+    js      .load_bad_file
+    cmp     rax, 152
+    jb      .load_bad_file
+    cmp     rax, MANIFEST_MAX_BYTES
+    ja      .load_too_big
+    cmp     rax, r15
+    ja      .load_too_big
+    mov     r15, rax                ; exact on-disk length
+
+    mov     rdi, rbx
+    mov     rsi, r14
+    mov     rdx, r15
+    xor     ecx, ecx
+    call    flashkv_pread_full
+    cmp     rax, r15
+    jne     .load_read_error
+
+    mov     rdi, rbx
+    call    flashkv_close
+    test    rax, rax
+    js      .load_return
+    mov     rdi, r14
+    mov     rsi, r15
+    call    flashkv_manifest_validate
+    test    rax, rax
+    js      .load_return
+    mov     rax, r15
+    jmp     .load_return
+
+.load_read_error:
+    mov     [rsp + 152], rax
+    mov     rdi, rbx
+    call    flashkv_close
+    mov     rax, [rsp + 152]
+    jmp     .load_return
+.load_close_error:
+    mov     [rsp + 152], rax
+    mov     rdi, rbx
+    call    flashkv_close
+    mov     rax, [rsp + 152]
+    jmp     .load_return
+.load_bad_file:
+    mov     qword [rsp + 152], -EBADMSG
+    jmp     .load_close_error_saved
+.load_too_big:
+    mov     qword [rsp + 152], -E2BIG
+.load_close_error_saved:
+    mov     rdi, rbx
+    call    flashkv_close
+    mov     rax, [rsp + 152]
+.load_return:
+    add     rsp, 160
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.load_invalid:
     mov     rax, -EINVAL
     ret
 
