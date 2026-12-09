@@ -80,3 +80,15 @@ Slot uniqueness, slot bounds, and record-set checks belong to the recovery/sessi
 10. Enumeration and verification never mutate files or publish a session as ACTIVE.
 
 The candidate-integrity pipeline is now exercised end-to-end in GitHub CI. Full restart/restore remains unavailable until conflict policy, adapter tensor-range coverage, explicit restore publication/state transitions, and consolidated MSI validation are complete.
+## Verified-generation catalog
+
+`asm/recovery_catalog.asm` adds a bounded, caller-owned catalog for candidates already returned successfully by `flashkv_recovery_next_verified` (or by the verified candidate iterator contract):
+
+- `flashkv_recovery_catalog_init` initializes caller-owned state and a caller-owned fixed-capacity entry array; the current hard cap is 1,048,576 entries.
+- `flashkv_recovery_catalog_add` independently reparses the canonical basename and requires the decoded session/generation identity to match the candidate identity before insertion.
+- Every distinct session/generation is retained. An exact duplicate session+generation is rejected with `-EEXIST`; a full catalog returns `-ENOSPC`.
+- When one session appears with multiple generations, all entries for that session receive the conflict flag. The state counts each conflicted session once, even if three or more generations are present.
+- The API reports inventory and conflicts only. It does not choose the newest generation, discard older candidates, allocate KV, or publish restored state.
+- Failed duplicate/full/identity checks do not append an entry; conflict flags are only changed after capacity is confirmed.
+
+The new no-libc smoke test covers distinct sessions, two and three generations for one session, one-time conflict counting, duplicate rejection, capacity exhaustion, and filename/identity mismatch.
