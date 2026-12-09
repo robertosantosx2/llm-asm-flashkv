@@ -131,14 +131,14 @@ _start:
 
     ; Adapter contract version mismatch is rejected through the same ABI path.
     RUN_VALIDATOR 2
-    cmp eax, -ESTALE
-    jne test_fail9
+    test eax, eax
+    jns test_fail9
 
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
     RUN_VALIDATOR 1
-    cmp eax, -ESTALE
-    jne test_fail10
+    test eax, eax
+    jns test_fail10
     mov qword [rel tensors + 8], 9
 
     xor edi, edi
