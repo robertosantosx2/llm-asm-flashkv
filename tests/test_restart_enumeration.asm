@@ -25,7 +25,8 @@ _start:
     jne .fail
     cmp qword [abs entry_out + 8], 3
     jne .fail
-    cmp qword [abs entry_out + 16], 0x1122334455667788
+    mov rax, 0x1122334455667788
+    cmp [abs entry_out + 16], rax
     jne .fail
     cmp byte [abs entry_out + 24], 8
     jne .fail
@@ -78,11 +79,14 @@ _start:
     call flashkv_manifest_name_parse
     test rax, rax
     jnz .fail
-    cmp qword [abs identity + 16], 0x0123456789abcdef
+    mov rax, 0x0123456789abcdef
+    cmp [abs identity + 16], rax
     jne .fail
-    cmp qword [abs identity], 0xefcdab8967452301
+    mov rax, 0xefcdab8967452301
+    cmp [abs identity], rax
     jne .fail
-    cmp qword [abs identity + 8], 0x1032547698badcfe
+    mov rax, 0x1032547698badcfe
+    cmp [abs identity + 8], rax
     jne .fail
 
     ; Uppercase hex, wrong suffix, and zero generation are all rejected.
