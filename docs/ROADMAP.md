@@ -14,7 +14,9 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 | 7a | Canonical session manifest codec | Complete | Bounded inventory, identity binding, exact byte accounting and CRC-32C validation |
 | 7b | Atomic manifest publication and bounded loading | Complete | Durable publisher/loader, no-replace semantics, exact-size checks and post-rename directory-sync fault injection |
 | 7c | Restart enumeration/recovery design | Complete | Canonical generation filename, bounded fail-closed scan, candidate selection and record-set verification contract documented in [RESTART_RECOVERY.md](RESTART_RECOVERY.md) |
-| 7d1 | Restart parser foundation | Complete | Bounded Linux dirent64 record parser and strict canonical manifest filename/identity decoder; 12th NASM test and static ELF CI pass (PR #4) |\n| 7d2 | Directory-wide restart enumeration | Pending | Bounded getdents64 syscall loop, safe manifest opens, filename/header identity checks, incremental candidate output and enumeration fault injection |\n| 7d3 | Complete record-set verification | Pending | Slot uniqueness/range, exact record identity/length/CRC validation and complete inventory coverage |
+| 7d1 | Restart parser foundation | Complete | Bounded Linux dirent64 record parser and strict canonical manifest filename/identity decoder; 12th NASM test and static ELF CI pass (PR #4) |
+| 7d2 | Directory-wide restart enumeration | Pending | Bounded getdents64 syscall loop, safe manifest opens, filename/header identity checks, incremental candidate output and enumeration fault injection |
+| 7d3 | Complete record-set verification | Pending | Slot uniqueness/range, exact record identity/length/CRC validation and complete inventory coverage |
 | 7e | Transactional park/restore and residency policy | Pending | Complete inventory, staged restore, exact KV/token parity; prefetch only if beneficial |
 | 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
 
@@ -34,7 +36,8 @@ The standalone repository now has the following CI-backed milestones:
 | Durability fault injection | Deterministic failure at each commit barrier; recovery accepts only a complete valid record or a cache miss | Complete — GitHub CI run [#179](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48198560734) |
 | Session manifest v1 codec | Bounded canonical inventory, exact byte accounting, identity binding, CRC-32C, stale/corrupt rejection | Complete — GitHub CI run [#199](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48199704473) |
 | Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | Complete — GitHub CI run [#221](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48200811562) |
-| Restart recovery contract | Canonical session/generation filename, bounded enumeration, fail-closed candidate validation and record-set verification | Design complete — [RESTART_RECOVERY.md](RESTART_RECOVERY.md); implementation pending |\n| Restart parser foundation | Bounded `getdents64` dirent parser and canonical manifest filename decoder | Complete — PR #4, CI run [#309](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48290213828) |
+| Restart recovery contract | Canonical session/generation filename, bounded enumeration, fail-closed candidate validation and record-set verification | Design complete — [RESTART_RECOVERY.md](RESTART_RECOVERY.md); implementation pending |
+| Restart parser foundation | Bounded `getdents64` dirent parser and canonical manifest filename decoder | Complete — PR #4, CI run [#309](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48290213828) |
 | Read/recovery primitives | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
