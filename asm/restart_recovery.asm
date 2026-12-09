@@ -26,6 +26,7 @@ GLOBAL flashkv_recovery_getdents
 GLOBAL flashkv_recovery_next_dirent
 GLOBAL flashkv_recovery_parse_name
 GLOBAL flashkv_recovery_classify_name
+GLOBAL flashkv_recovery_scan
 GLOBAL flashkv_recovery_load_candidate
 GLOBAL flashkv_manifest_verify_records
 
@@ -302,6 +303,195 @@ flashkv_recovery_load_candidate:
     pop     rbp
     ret
 .lc_invalid:
+    mov     rax, -EINVAL
+    ret
+
+; Complete bounded directory scan. The caller supplies one fixed workspace:
+; cfg+0 data_fd, +8 slot_count, +16 file_limit, +24 dir_buffer,
+; +32 dir_buffer_capacity, +40 manifest_buffer, +48 manifest_capacity,
+; +56 identity_scratch[24], +64 record_scratch[4096], +72 slot_bitmap,
+; +80 slot_bitmap_bytes, +88 candidate_array, +96 candidate_capacity,
+; +104 candidate_count_out.
+; Candidate records are 96 bytes: basename[58] at +0, generation u64 +64,
+; session_id[16] +72, manifest_length u64 +88. Scan order is filesystem order;
+; the caller must use the explicit numeric comparator before selecting a latest
+; generation. Any error invalidates the entire result (count_out is reset to 0).
+; flashkv_recovery_scan(rdi=trusted_dirfd,rsi=cfg) -> candidate count or -errno.
+flashkv_recovery_scan:
+    test    rdi, rdi
+    js      .sc_invalid
+    test    rsi, rsi
+    jz      .sc_invalid
+    push    rbx
+    push    rbp
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 40
+    mov     r13, rdi
+    mov     r12, rsi
+    mov     qword [rsp + 0], 0       ; bitmap stack argument
+    mov     qword [rsp + 8], 0       ; bitmap byte count
+    mov     qword [rsp + 16], 0      ; current dirent name pointer
+    mov     qword [rsp + 24], 0      ; current dirent name length
+    mov     qword [rsp + 32], 0      ; validated manifest length
+
+    ; Validate the fixed workspace before touching the directory.
+    cmp     qword [r12 + 0], 0
+    js      .sc_invalid_stack
+    cmp     qword [r12 + 8], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 16], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 24], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 32], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 40], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 48], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 56], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 64], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 72], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 80], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 88], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 96], 0
+    je      .sc_invalid_stack
+    cmp     qword [r12 + 104], 0
+    je      .sc_invalid_stack
+    mov     rax, [r12 + 104]
+    mov     qword [rax], 0
+    xor     r14d, r14d               ; accepted candidate count
+
+.sc_read_directory:
+    mov     rdi, r13
+    mov     rsi, [r12 + 24]
+    mov     rdx, [r12 + 32]
+    call    flashkv_recovery_getdents
+    test    rax, rax
+    js      .sc_error
+    jz      .sc_success
+    mov     r15, [r12 + 24]          ; current buffer cursor
+    mov     rbp, rax                 ; bytes remaining in this batch
+
+.sc_next_entry:
+    test    rbp, rbp
+    jz      .sc_read_directory
+    mov     rdi, r15
+    mov     rsi, rbp
+    call    flashkv_recovery_next_dirent
+    test    rax, rax
+    js      .sc_error
+    mov     rbx, rax                 ; validated reclen
+    mov     [rsp + 16], rdx          ; d_name pointer
+    mov     [rsp + 24], rcx          ; d_name length
+    add     r15, rbx
+    jc      .sc_bad_dirent
+    sub     rbp, rbx
+
+    mov     rdi, [rsp + 16]
+    mov     rsi, [rsp + 24]
+    mov     rdx, [r12 + 56]
+    call    flashkv_recovery_classify_name
+    test    rax, rax
+    jz      .sc_next_entry           ; unrelated file or temp publication
+    test    rax, rax
+    js      .sc_error
+
+    ; Load exact manifest and bind its validated header to the canonical name.
+    mov     rdi, r13
+    mov     rsi, [rsp + 16]
+    mov     rdx, [rsp + 24]
+    mov     rcx, [r12 + 40]
+    mov     r8, [r12 + 48]
+    mov     r9, [r12 + 56]
+    call    flashkv_recovery_load_candidate
+    test    rax, rax
+    js      .sc_error
+    mov     [rsp + 32], rax
+
+    ; Verify every physical record before exposing this candidate.
+    mov     rdi, [r12 + 0]
+    mov     rsi, [r12 + 40]
+    mov     rdx, [rsp + 32]
+    mov     rcx, [r12 + 8]
+    mov     r8, [r12 + 16]
+    mov     r9, [r12 + 64]
+    mov     rax, [r12 + 72]
+    mov     [rsp + 0], rax
+    mov     rax, [r12 + 80]
+    mov     [rsp + 8], rax
+    call    flashkv_manifest_verify_records
+    test    rax, rax
+    js      .sc_error
+
+    ; Never truncate: fail the whole scan when the caller's result array fills.
+    cmp     r14, [r12 + 96]
+    jae     .sc_too_many
+    mov     rax, r14
+    imul    rax, 96
+    jo      .sc_overflow
+    add     rax, [r12 + 88]
+    jc      .sc_overflow
+    mov     rdi, rax
+    mov     rsi, [rsp + 16]
+    mov     ecx, 57
+    cld
+    rep movsb
+    mov     byte [rdi], 0
+    add     rdi, 7
+    and     rdi, -8                ; next field at descriptor offset 64
+    mov     rax, [r12 + 56]
+    mov     rax, [rax]
+    mov     [rdi], rax
+    mov     rsi, [r12 + 56]
+    add     rsi, 8
+    add     rdi, 8
+    mov     ecx, 16
+    rep movsb
+    mov     rax, [rsp + 32]
+    mov     [rdi], rax
+    inc     r14
+    jmp     .sc_next_entry
+
+.sc_success:
+    mov     rax, [r12 + 104]
+    mov     [rax], r14
+    mov     rax, r14
+    jmp     .sc_return
+.sc_bad_dirent:
+    mov     rax, -EBADMSG
+    jmp     .sc_error
+.sc_too_many:
+    mov     rax, -E2BIG
+    jmp     .sc_error
+.sc_overflow:
+    mov     rax, -EOVERFLOW
+.sc_error:
+    mov     rbx, rax
+    mov     rax, [r12 + 104]
+    mov     qword [rax], 0
+    mov     rax, rbx
+    jmp     .sc_return
+.sc_invalid_stack:
+    mov     rax, -EINVAL
+.sc_return:
+    add     rsp, 40
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbp
+    pop     rbx
+    ret
+.sc_invalid:
     mov     rax, -EINVAL
     ret
 
