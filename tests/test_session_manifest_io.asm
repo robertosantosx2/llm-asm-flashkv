@@ -208,6 +208,11 @@ flashkv_manifest_test_syscall:
     syscall
     mov eax, SYS_unlinkat
     mov edi, r12d
+    lea rsi, [abs temp_name3]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
     lea rsi, [abs final_name]
     xor edx, edx
     syscall
