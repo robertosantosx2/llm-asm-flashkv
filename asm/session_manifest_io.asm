@@ -252,7 +252,12 @@ flashkv_manifest_publish_at:
     xor     ecx, ecx
     call    flashkv_pwrite_full
     cmp     rax, rbx
-    jne     .write_failed
+    je      .write_complete
+    test    rax, rax
+    js      .write_failed
+    mov     rax, -EIO
+    jmp     .write_failed
+.write_complete:
     mov     rdi, [rsp]
     call    flashkv_fdatasync
     test    rax, rax
