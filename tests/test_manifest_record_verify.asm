@@ -3,6 +3,7 @@ BITS 64
 DEFAULT REL
 GLOBAL _start
 
+%include "asm/file_backend.asm"
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
 %include "asm/block_record.asm"
