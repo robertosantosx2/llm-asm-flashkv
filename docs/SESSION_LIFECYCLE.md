@@ -1,6 +1,6 @@
 # Session parking and restoration contract
 
-Status: lifecycle design contract. The standalone core now implements the canonical in-memory session-manifest v1 codec (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md)); session manager, model adapter, restart recovery, and end-to-end park/restore remain unimplemented.
+Status: lifecycle design contract. The standalone core implements the canonical session-manifest v1 codec and durable no-replace publisher (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md)); session manager, model adapter, restart recovery, and end-to-end park/restore remain unimplemented.
 
 ## 1. Purpose and non-goals
 
