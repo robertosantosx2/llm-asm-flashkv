@@ -63,7 +63,7 @@ flashkv_adapter_coverage_validate:
     mov     rax, [rsp + 160]        ; range count
     mov     [rsp + 8], rax
     mov     rbp, [rsp + 168]        ; entry bitmap
-    mov     rax, [rsp + 168]        ; bitmap bytes
+    mov     rax, [rsp + 176]        ; bitmap capacity bytes
     mov     [rsp + 16], rax
 
     test    r14, r14
@@ -98,7 +98,7 @@ flashkv_adapter_coverage_validate:
     repe cmpsb
     jne     .stale
     mov     eax, [r12 + 72]
-    cmp     rax, [rsp + 64]
+    cmp     eax, dword [rsp + 64]
     jne     .stale
     mov     eax, [r12 + 76]
     cmp     eax, [rsp + 68]
