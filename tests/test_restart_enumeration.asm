@@ -9,6 +9,7 @@ GLOBAL _start
 %define EBADMSG 74
 %define ENOENT 2
 %define EINVAL 22
+%define EBADMSG 74
 
 SECTION .text
 _start:
@@ -107,6 +108,45 @@ _start:
     cmp rax, -EINVAL
     jne .fail
 
+    ; Stateful iterator skips unrelated names and returns canonical candidates.
+    mov qword [abs enum_state], 0       ; valid dummy dirfd; no syscall with eof=1
+    lea rax, [abs enum_dirents]
+    mov [abs enum_state + 8], rax
+    mov qword [abs enum_state + 16], 4096
+    mov qword [abs enum_state + 24], 104
+    mov qword [abs enum_state + 32], 0
+    mov qword [abs enum_state + 40], 1
+    lea rdi, [abs enum_state]
+    lea rsi, [abs enum_output]
+    call flashkv_manifest_enum_next
+    cmp rax, 1
+    jne .fail
+    lea rdi, [abs enum_output]
+    lea rsi, [abs canonical_name]
+    mov ecx, 58
+    repe cmpsb
+    jne .fail
+    mov rax, 0x0123456789abcdef
+    cmp [abs enum_output + 58 + 16], rax
+    jne .fail
+    lea rdi, [abs enum_state]
+    lea rsi, [abs enum_output]
+    call flashkv_manifest_enum_next
+    test rax, rax
+    jnz .fail
+
+    ; Reserved namespace with a non-canonical name fails closed.
+    lea rax, [abs malformed_dirent]
+    mov [abs enum_state + 8], rax
+    mov qword [abs enum_state + 24], 80
+    mov qword [abs enum_state + 32], 0
+    mov qword [abs enum_state + 40], 1
+    lea rdi, [abs enum_state]
+    lea rsi, [abs enum_output]
+    call flashkv_manifest_enum_next
+    cmp rax, -EBADMSG
+    jne .fail
+
     xor edi, edi
     jmp .exit
 .fail:
@@ -152,7 +192,32 @@ bad_nul:
     db "12345"
 bad_upper_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
 
+SECTION .data
+align 8
+enum_dirents:
+    dq 1
+    dq 1
+    dw 24
+    db 8
+    db "other", 0
+    times 24-19-6 db 0
+    dq 2
+    dq 2
+    dw 80
+    db 8
+    db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
+    times 80-19-58 db 0
+malformed_dirent:
+    dq 3
+    dq 3
+    dw 80
+    db 8
+    db "s-not-a-canonical-manifest-name", 0
+    times 80-19-33 db 0
+
 SECTION .bss
 align 8
 entry_out: resb 32
 identity: resb 24
+enum_state: resb 48
+enum_output: resb 82
