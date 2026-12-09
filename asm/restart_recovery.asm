@@ -218,8 +218,8 @@ flashkv_manifest_verify_records:
     mov     r15, rcx                ; slot count
     mov     rbp, r8                 ; configured file extent
     mov     rbx, r9                 ; scratch record
-    mov     r10, [rsp + 136]        ; bitmap pointer
-    mov     r11, [rsp + 144]        ; bitmap bytes
+    mov     r10, [rsp + 144]        ; bitmap pointer
+    mov     r11, [rsp + 152]        ; bitmap bytes
     mov     [rsp + 64], r10
     mov     [rsp + 72], r11
 
