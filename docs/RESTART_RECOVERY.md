@@ -1,0 +1,82 @@
+# Restart enumeration and recovery design
+
+Status: design contract for the next implementation milestone. The manifest codec, durable no-replace publisher, and bounded single-file loader exist; this document specifies the missing directory-wide discovery and record-set verification layer. No session is considered recoverable merely because a filename or manifest header exists.
+
+## Goals and non-goals
+
+Recovery must discover candidate committed manifests after process restart using only a caller-supplied trusted directory descriptor and safe managed-file operations. It must fail closed on ambiguous or incomplete state and must never mutate inference state or release memory.
+
+This phase does not implement session activation, KV allocation, model adapters, cleanup/garbage collection, or inference integration. It does not use raw NVMe access, controller takeover, mount/swap changes, or GPU-direct I/O.
+
+## Canonical committed-manifest filename
+
+A committed manifest filename is deterministic and encodes its immutable identity:
+
+`s-<32 lowercase hex session-id>-g-<16 lowercase hex generation>.mf1`
+
+- The session ID is the 16-byte manifest field rendered as 32 lowercase hexadecimal characters.
+- Generation is the non-zero 64-bit manifest field rendered as exactly 16 lowercase hexadecimal characters, most-significant nibble first.
+- The prefix, separators, suffix, character case, and exact length are fixed.
+- Temporary publication names are not committed names and must never be treated as candidates.
+- The scanner must parse the filename and compare both encoded identity fields with the fully validated manifest header. A mismatch is corruption, not a reason to silently accept the file under another identity.
+
+The publisher API continues to accept basenames from its caller. The session manager is responsible for constructing this canonical final name before publication. This naming rule does not change the v1 manifest binary layout.
+
+## Enumeration contract
+
+The implementation should expose a bounded NASM API over an already-open directory descriptor. It must:
+
+1. Enumerate entries with Linux `getdents64` using a caller-owned bounded buffer.
+2. Validate every directory record before advancing: minimum record size, record length within returned bytes, NUL-terminated name within the record, and no arithmetic overflow.
+3. Ignore ordinary unrelated files and known temporary names. A name claiming the committed-manifest namespace but failing the exact canonical grammar must be reported as malformed; it must not be followed or deleted.
+4. For each canonical candidate, open relative to the trusted directory fd with `O_NOFOLLOW`, require a regular file, and use the bounded loader to validate exact file length, manifest CRCs, canonical inventory and reserved fields.
+5. Compare filename session/generation to the validated manifest session/generation. Reject mismatches.
+6. Return candidates incrementally or into an explicitly bounded caller buffer. Never allocate based on untrusted directory contents and never silently truncate results.
+7. Treat read/permission/I/O errors as recovery errors, not as evidence that a session is absent.
+
+The scanner must not trust `d_type`; symlinks, directories, devices and other non-regular objects must be rejected by the safe open/fstat path if they occupy a canonical manifest name.
+
+## Candidate ordering and conflicts
+
+- A session may have multiple generations. They are immutable snapshots, not overwrites.
+- Generation comparison is unsigned 64-bit numeric comparison, not lexical filename ordering.
+- The recovery layer must not infer that the numerically largest generation is valid/current until its entire referenced record set has passed verification.
+- If multiple valid manifests for one session are found, expose the candidates and their generations to the session manager; policy for selecting a resumable snapshot must be explicit.
+- A malformed canonical-name entry, filename/header mismatch, or duplicate logical identity must be surfaced as a recovery fault. Do not silently skip it and fall back to an older generation.
+- Never delete older generations or orphan records as part of enumeration.
+
+## Record-set verification gate
+
+A manifest is only a candidate until all of these checks pass:
+
+1. Every physical slot is within the configured data-file slot count and is unique within the manifest.
+2. Every referenced 4 KiB record can be read exactly and passes record header/payload CRC and padding validation.
+3. Every record matches the manifest's session ID, model fingerprint, generation, logical block ID, and exact valid payload length.
+4. The number of validated records equals the manifest entry count; no duplicate, missing, or substituted record is accepted.
+5. The sum of valid payload bytes equals the manifest's total KV bytes (also enforced by the codec).
+6. The model adapter later proves complete tensor-range coverage, no gaps/overlaps, and exact compatibility with the current KV layout before any restore allocation is published.
+
+Slot uniqueness, slot bounds, and record-set checks belong to the recovery/session-manager layer, not the manifest codec. The first implementation should keep enumeration and record verification separate so each can be fault-injected independently.
+
+## Crash and failure semantics
+
+- A temporary file without a canonical committed name is never a committed session.
+- A canonical final name with a truncated, malformed, CRC-invalid, or identity-mismatched manifest is a recovery fault; do not load it as a session.
+- If publication returned `-EUCLEAN`, the caller retained the source KV. After restart, the final name may or may not be durable; if present, it is only a candidate and must pass all validation gates.
+- An I/O error during enumeration or record verification must not be converted into a cache miss.
+- Recovery is read-only. Reclamation of temporary files, stale generations, and orphan records is a later explicit operation with separate safety tests.
+
+## Acceptance tests
+
+1. Empty directory and unrelated files produce no candidates.
+2. Exact canonical names parse session ID and generation correctly, including leading zeroes.
+3. Wrong length, uppercase hex, invalid separators, zero generation, and malformed names in the reserved namespace are reported.
+4. Truncated directory records, invalid `d_reclen`, missing NUL terminators, and buffer-boundary records are rejected.
+5. Symlink and non-regular canonical-name entries are rejected without following them.
+6. Manifest CRC failure, trailing bytes, filename/header mismatch, and duplicate identity are rejected.
+7. Multiple generations are enumerated and numerically ordered without overwriting or deleting any generation.
+8. Slot out-of-range, duplicate slot, missing record, corrupt record, wrong session/model/generation/logical ID, and payload-length mismatch are rejected.
+9. Injected `getdents64`, open, fstat, read, and record-read errors remain visible as errors.
+10. Enumeration and verification never mutate files or publish a session as ACTIVE.
+
+The implementation is complete only when these tests pass in GitHub CI and on the MSI. Until then, restart recovery and park/restore remain unavailable.
