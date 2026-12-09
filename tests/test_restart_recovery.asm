@@ -138,7 +138,7 @@ _start:
     mov r13, rax
 
     ; Persist one valid record at physical slot 1.
-    mov rdi, record_buffer
+    lea rdi, [abs record_buffer]
     lea rsi, [abs recovery_payload]
     mov edx, 4
     lea rcx, [abs record_metadata]
@@ -154,7 +154,7 @@ _start:
     jnz .fail_cleanup_file
 
     ; One-entry manifest must verify and reserve physical slot 1 in the bitmap.
-    mov rdi, manifest_buffer
+    lea rdi, [abs manifest_buffer]
     mov esi, 4096
     lea rdx, [abs manifest_metadata]
     lea rcx, [abs entry_one]
@@ -163,14 +163,15 @@ _start:
     cmp rax, 152
     jne .fail_cleanup_file
     sub rsp, 16
-    mov qword [rsp], bitmap_buffer
+    lea rax, [abs bitmap_buffer]
+    mov [rsp], rax
     mov qword [rsp + 8], 8
     mov rdi, r13
-    mov rsi, manifest_buffer
+    lea rsi, [abs manifest_buffer]
     mov edx, 152
     mov ecx, 2
     mov r8d, 8192
-    mov r9, record_scratch
+    lea r9, [abs record_scratch]
     call flashkv_manifest_verify_records
     add rsp, 16
     cmp rax, 1
@@ -179,8 +180,9 @@ _start:
     jz .fail_cleanup_file
 
     ; Two logical IDs mapped to the same physical slot must be rejected.
-    mov qword [abs manifest_metadata + 64], 8
-    mov rdi, manifest_buffer
+    mov rax, 8
+    mov [abs manifest_metadata + 64], rax
+    lea rdi, [abs manifest_buffer]
     mov esi, 4096
     lea rdx, [abs manifest_metadata]
     lea rcx, [abs entries_duplicate_slot]
@@ -189,22 +191,24 @@ _start:
     cmp rax, 176
     jne .fail_cleanup_file
     sub rsp, 16
-    mov qword [rsp], bitmap_buffer
+    lea rax, [abs bitmap_buffer]
+    mov [rsp], rax
     mov qword [rsp + 8], 8
     mov rdi, r13
-    mov rsi, manifest_buffer
+    lea rsi, [abs manifest_buffer]
     mov edx, 176
     mov ecx, 2
     mov r8d, 8192
-    mov r9, record_scratch
+    lea r9, [abs record_scratch]
     call flashkv_manifest_verify_records
     add rsp, 16
     cmp rax, -17
     jne .fail_cleanup_file
 
     ; A slot outside the configured data-file extent is rejected.
-    mov qword [abs manifest_metadata + 64], 4
-    mov rdi, manifest_buffer
+    mov rax, 4
+    mov [abs manifest_metadata + 64], rax
+    lea rdi, [abs manifest_buffer]
     mov esi, 4096
     lea rdx, [abs manifest_metadata]
     lea rcx, [abs entry_out_of_range]
@@ -213,14 +217,15 @@ _start:
     cmp rax, 152
     jne .fail_cleanup_file
     sub rsp, 16
-    mov qword [rsp], bitmap_buffer
+    lea rax, [abs bitmap_buffer]
+    mov [rsp], rax
     mov qword [rsp + 8], 8
     mov rdi, r13
-    mov rsi, manifest_buffer
+    lea rsi, [abs manifest_buffer]
     mov edx, 152
     mov ecx, 2
     mov r8d, 8192
-    mov r9, record_scratch
+    lea r9, [abs record_scratch]
     call flashkv_manifest_verify_records
     add rsp, 16
     cmp rax, -22
