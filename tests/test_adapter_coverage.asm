@@ -167,7 +167,7 @@ test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 6; jmp test_exit
 test_fail7: mov edi, 7; jmp test_exit
 test_fail8: mov edi, 8; jmp test_exit
- test_fail9: mov edi, 9; jmp test_exit
+ test_fail9: mov edi, 12; jmp test_exit
 test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
