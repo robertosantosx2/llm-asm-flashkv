@@ -14,7 +14,7 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 | 7a | Canonical session manifest codec | Complete | Bounded inventory, identity binding, exact byte accounting and CRC-32C validation |
 | 7b | Atomic manifest publication and bounded loading | Complete | Durable publisher/loader, no-replace semantics, exact-size checks and post-rename directory-sync fault injection |
 | 7c | Restart enumeration/recovery design | Complete | Canonical generation filename, bounded fail-closed scan, candidate selection and record-set verification contract documented in [RESTART_RECOVERY.md](RESTART_RECOVERY.md) |
-| 7d0 | Restart recovery primitives | In progress | Bounded getdents64 wrapper, linux_dirent64 parser, canonical name decoder and read-only record-set verifier implemented; primitive CI tests pending |
+| 7d0 | Restart recovery primitives | Complete | Bounded getdents64 wrapper, dirent parser, canonical name decoder, safe candidate loader with filename/header identity binding, and read-only record-set verifier; tests pass in [CI run #255](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48203823959) |
 | 7d | Directory-wide restart enumeration and record verification | Pending | Compose primitives with safe candidate open/load, filename/header cross-check, complete scanner, fault-injection tests and MSI validation |
 | 7e | Transactional park/restore and residency policy | Pending | Complete inventory, staged restore, exact KV/token parity; prefetch only if beneficial |
 | 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
@@ -36,7 +36,7 @@ The standalone repository now has the following CI-backed milestones:
 | Session manifest v1 codec | Bounded canonical inventory, exact byte accounting, identity binding, CRC-32C, stale/corrupt rejection | Complete — GitHub CI run [#199](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48199704473) |
 | Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | Complete — GitHub CI run [#221](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48200811562) |
 | Restart recovery contract | Canonical session/generation filename, bounded enumeration, fail-closed candidate validation and record-set verification | Complete — [RESTART_RECOVERY.md](RESTART_RECOVERY.md) |
-| Restart recovery primitives | getdents64 wrapper, dirent bounds/NUL parser, canonical filename decoder, read-only record-to-manifest inventory verifier | In progress — implementation branch `feature/restart-enumeration-v1`; parser tests added, CI pending |
+| Restart recovery primitives | getdents64 wrapper, dirent bounds/NUL parser, canonical filename decoder, safe candidate loader with filename/header cross-check, read-only record-to-manifest inventory verifier | Complete — [CI run #255](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48203823959); MSI validation pending |
 | Read/recovery primitives | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
@@ -50,7 +50,7 @@ The standalone repository now has the following CI-backed milestones:
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `602cc1d`; eleven executables, eleven correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. The recovery design is documented and low-level recovery primitives are being implemented. The end-to-end directory scanner, fault-injection suite, MSI validation, session transaction, filesystem/SSD performance, and end-to-end inference remain pending.
+“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. The recovery design is documented and low-level recovery primitives pass GitHub CI. The end-to-end directory scanner, full fault-injection suite, MSI validation of recovery, session transaction, filesystem/SSD performance, and end-to-end inference remain pending.
 
 ## Priority order
 
