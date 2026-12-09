@@ -15,6 +15,10 @@ IO_FAULT_TEST := tests/test_io_faults.asm
 COMMIT_FAULT_TEST := tests/test_commit_faults.asm
 MANIFEST_TEST := tests/test_session_manifest.asm
 MANIFEST_IO_TEST := tests/test_session_manifest_io.asm
+RESTART_ENUM_TEST := tests/test_restart_enumeration.asm
+GETDENTS_TEST := tests/test_getdents64_syscall.asm
+MANIFEST_VERIFY_TEST := tests/test_manifest_record_verify.asm
+RECOVERY_CATALOG_TEST := tests/test_recovery_catalog.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -26,6 +30,10 @@ IO_FAULT_OBJ := $(BUILD)/test_io_faults.o
 COMMIT_FAULT_OBJ := $(BUILD)/test_commit_faults.o
 MANIFEST_OBJ := $(BUILD)/test_session_manifest.o
 MANIFEST_IO_OBJ := $(BUILD)/test_session_manifest_io.o
+RESTART_ENUM_OBJ := $(BUILD)/test_restart_enumeration.o
+GETDENTS_OBJ := $(BUILD)/test_getdents64_syscall.o
+MANIFEST_VERIFY_OBJ := $(BUILD)/test_manifest_record_verify.o
+RECOVERY_CATALOG_OBJ := $(BUILD)/test_recovery_catalog.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -37,10 +45,14 @@ IO_FAULT_BIN := $(BUILD)/test-io-faults
 COMMIT_FAULT_BIN := $(BUILD)/test-commit-faults
 MANIFEST_BIN := $(BUILD)/test-session-manifest
 MANIFEST_IO_BIN := $(BUILD)/test-session-manifest-io
+RESTART_ENUM_BIN := $(BUILD)/test-restart-enumeration
+GETDENTS_BIN := $(BUILD)/test-getdents64-syscall
+MANIFEST_VERIFY_BIN := $(BUILD)/test-manifest-record-verify
+RECOVERY_CATALOG_BIN := $(BUILD)/test-recovery-catalog
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -105,10 +117,34 @@ $(MANIFEST_OBJ): $(MANIFEST_TEST) asm/crc32c.asm asm/session_manifest.asm | $(BU
 $(MANIFEST_BIN): $(MANIFEST_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(MANIFEST_IO_OBJ): $(MANIFEST_IO_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/session_manifest.asm asm/session_manifest_io.asm | $(BUILD)
+$(MANIFEST_IO_OBJ): $(MANIFEST_IO_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/session_manifest.asm asm/restart_enumeration.asm asm/session_manifest_io.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(MANIFEST_IO_BIN): $(MANIFEST_IO_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+$(RESTART_ENUM_OBJ): $(RESTART_ENUM_TEST) asm/restart_enumeration.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(RESTART_ENUM_BIN): $(RESTART_ENUM_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+$(GETDENTS_OBJ): $(GETDENTS_TEST) asm/restart_enumeration.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(GETDENTS_BIN): $(GETDENTS_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+$(MANIFEST_VERIFY_OBJ): $(MANIFEST_VERIFY_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/session_manifest.asm asm/restart_enumeration.asm asm/session_manifest_io.asm asm/manifest_record_verify.asm asm/recovery_candidate.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-abs-qword -w-reloc-rel-dword -o $@ $<
+
+$(MANIFEST_VERIFY_BIN): $(MANIFEST_VERIFY_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+$(RECOVERY_CATALOG_OBJ): $(RECOVERY_CATALOG_TEST) asm/restart_enumeration.asm asm/recovery_catalog.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
+
+$(RECOVERY_CATALOG_BIN): $(RECOVERY_CATALOG_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: all
@@ -134,9 +170,17 @@ check: all
 	@echo "PASS: session manifest canonical encoding, identity, checksums and inventory bounds"
 	@$(MANIFEST_IO_BIN) || { echo "FAIL: session manifest publication test"; exit 1; }
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
+	@$(MANIFEST_VERIFY_BIN) || { echo "FAIL: manifest record-set verification test"; exit 1; }
+	@echo "PASS: complete manifest-to-record verification, unique slots and record identity"
+	@$(RESTART_ENUM_BIN) || { echo "FAIL: restart enumeration parser test"; exit 1; }
+	@echo "PASS: bounded getdents64 record parsing and canonical manifest filename decoding"
+	@$(GETDENTS_BIN) || { echo "FAIL: getdents64 syscall test"; exit 1; }
+	@echo "PASS: live bounded getdents64 syscall and directory record iteration"
+	@$(RECOVERY_CATALOG_BIN) || { echo "FAIL: recovery catalog test"; exit 1; }
+	@echo "PASS: bounded generation catalog, duplicate rejection and session conflict reporting"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -148,6 +192,10 @@ inspect: all
 	@readelf -h $(COMMIT_FAULT_BIN)
 	@readelf -h $(MANIFEST_BIN)
 	@readelf -h $(MANIFEST_IO_BIN)
+	@readelf -h $(RESTART_ENUM_BIN)
+	@readelf -h $(GETDENTS_BIN)
+	@readelf -h $(MANIFEST_VERIFY_BIN)
+	@readelf -h $(RECOVERY_CATALOG_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -159,6 +207,10 @@ inspect: all
 	@readelf -d $(COMMIT_FAULT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: commit fault test has no dynamic section"
 	@readelf -d $(MANIFEST_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: session manifest test has no dynamic section"
 	@readelf -d $(MANIFEST_IO_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: session manifest I/O test has no dynamic section"
+	@readelf -d $(RESTART_ENUM_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: restart enumeration test has no dynamic section"
+	@readelf -d $(GETDENTS_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: getdents64 syscall test has no dynamic section"
+	@readelf -d $(MANIFEST_VERIFY_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: manifest record verifier test has no dynamic section"
+	@readelf -d $(RECOVERY_CATALOG_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: recovery catalog test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)

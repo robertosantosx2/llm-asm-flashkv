@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, and a bounded session-manifest v1 codec with durable publication and bounded loading. Directory-wide restart enumeration, record-set verification, model-aware KV integration, transactional park/restore, and async I/O remain pending.
+**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, and a bounded session-manifest v1 codec with durable publication and bounded loading. A bounded getdents64 record parser and canonical manifest filename decoder are now implemented and CI-tested; syscall-driven directory enumeration, record-set verification, model-aware KV integration, transactional park/restore, and async I/O remain pending.
 
 Implemented and covered by GitHub Actions:
 
@@ -75,7 +75,7 @@ Implemented and covered by GitHub Actions:
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-The canonical session-manifest v1 codec, durable no-replace publication, and bounded single-file loader are implemented and passed GitHub CI plus the 11-test MSI validation suite at commit `602cc1d`. The recovery design is specified in [RESTART_RECOVERY.md](docs/RESTART_RECOVERY.md); the directory scanner and complete record-set verifier are not implemented yet. This repository is a tested storage core, not an end-to-end KV-cache integration. See the [MSI validation report](docs/MSI_VALIDATION.md).
+The canonical session-manifest v1 codec, durable no-replace publication, and bounded single-file loader are implemented and passed GitHub CI plus the 11-test MSI validation suite at commit `602cc1d`. The restart parser foundation (bounded `getdents64` record validation and strict canonical filename decoding) plus a live bounded syscall reader are covered by the 12th and 13th NASM tests in PR #4. The recovery design is specified in [RESTART_RECOVERY.md](docs/RESTART_RECOVERY.md); the directory scanner and complete record-set verifier are not implemented yet. This repository is a tested storage core, not an end-to-end KV-cache integration. See the [MSI validation report](docs/MSI_VALIDATION.md).
 
 ## Quick start
 

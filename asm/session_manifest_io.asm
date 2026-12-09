@@ -14,6 +14,7 @@ BITS 64
 DEFAULT REL
 GLOBAL flashkv_manifest_publish_at
 GLOBAL flashkv_manifest_load_at
+GLOBAL flashkv_manifest_load_named_at
 GLOBAL flashkv_validate_basename
 
 %define SYS_renameat2 316
@@ -22,6 +23,7 @@ GLOBAL flashkv_validate_basename
 %define SYS_fstat       5
 %define AT_FDCWD      -100
 %define O_WRONLY      1
+%define O_NONBLOCK    0x800
 %define O_CREAT       0x40
 %define O_EXCL        0x80
 %define MODE_0600     384
@@ -100,7 +102,7 @@ flashkv_manifest_load_at:
 
     mov     rdi, r12
     mov     rsi, r13
-    xor     edx, edx                ; O_RDONLY
+    mov     edx, O_NONBLOCK         ; prevent FIFO open from blocking before fstat
     xor     ecx, ecx
     call    flashkv_open_regular_at
     test    rax, rax
@@ -176,6 +178,59 @@ flashkv_manifest_load_at:
     pop     rbx
     ret
 .load_invalid:
+    mov     rax, -EINVAL
+    ret
+
+
+; flashkv_manifest_load_named_at(rdi=dirfd, rsi=canonical_basename,
+;                                rdx=buffer, rcx=capacity, r8=identity[24])
+; Loads and validates the manifest, then requires filename identity to match.
+; Returns exact serialized length or negative errno.
+flashkv_manifest_load_named_at:
+    test    r8, r8
+    jz      .named_invalid
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 16
+    mov     r12, rdi
+    mov     r13, rsi
+    mov     r14, rdx
+    mov     r15, rcx
+    mov     rbx, r8
+
+    mov     rdi, r13
+    mov     rsi, rbx
+    call    flashkv_manifest_name_parse
+    test    rax, rax
+    js      .named_return
+
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, r14
+    mov     rcx, r15
+    call    flashkv_manifest_load_at
+    test    rax, rax
+    js      .named_return
+    mov     [rsp], rax
+
+    mov     rdi, r14
+    mov     rsi, rbx
+    call    flashkv_manifest_name_matches
+    test    rax, rax
+    js      .named_return
+    mov     rax, [rsp]
+.named_return:
+    add     rsp, 16
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.named_invalid:
     mov     rax, -EINVAL
     ret
 
