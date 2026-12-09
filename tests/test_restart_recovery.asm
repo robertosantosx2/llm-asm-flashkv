@@ -1097,7 +1097,7 @@ flashkv_test_vr_bitmap_ptr: resq 1
 flashkv_test_vr_last_slot: resq 1
 flashkv_test_vr_last_bitmap: resd 1
 flashkv_test_publish_errno: resq 1
-resb (4096 - ($ % 4096)) % 4096
+alignb 4096
 record_buffer: resb 4096
 record_scratch: resb 4096
 manifest_buffer: resb 4096
