@@ -9,6 +9,8 @@ GLOBAL _start
 %include "asm/slotmap.asm"
 %include "asm/block_index.asm"
 %include "asm/record_store.asm"
+%include "asm/request_pool.asm"
+%include "asm/batch_dispatch.asm"
 
 %define AT_FDCWD       -100
 %define O_RDONLY       0
@@ -333,6 +335,97 @@ _start:
     cmp     rax, -2
     jne     .fail_cleanup
     xor     byte [r14 + 24], 1
+
+    ; Queue a write, a successful read, and a read that reaches EOF.
+    mov     rdi, rsp
+    mov     esi, 3
+    mov     edx, 192
+    call    flashkv_request_pool_init
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    mov     rdi, rsp
+    mov     esi, 3
+    call    flashkv_request_reserve
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    xor     edx, edx
+    lea     rcx, [rel test_payload]
+    mov     r8d, 4
+    mov     r9d, 101
+    call    flashkv_request_publish
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    mov     rdi, rsp
+    mov     esi, 3
+    call    flashkv_request_reserve
+    cmp     rax, 1
+    jne     .fail_cleanup
+    lea     rdi, [rsp + 64]
+    mov     esi, 1
+    xor     edx, edx
+    lea     rcx, [rsp + 192]
+    mov     r8d, 4
+    mov     r9d, 102
+    call    flashkv_request_publish
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    mov     rdi, rsp
+    mov     esi, 3
+    call    flashkv_request_reserve
+    cmp     rax, 2
+    jne     .fail_cleanup
+    lea     rdi, [rsp + 128]
+    mov     esi, 1
+    mov     edx, 8192
+    lea     rcx, [rsp + 196]
+    mov     r8d, 4
+    mov     r9d, 103
+    call    flashkv_request_publish
+    test    rax, rax
+    jnz     .fail_cleanup
+
+    mov     rdi, r12
+    mov     rsi, rsp
+    mov     edx, 3
+    call    flashkv_batch_execute
+    cmp     rax, 3
+    jne     .fail_cleanup
+
+    lea     rdi, [rsp]
+    mov     esi, 101
+    call    flashkv_request_result
+    cmp     rax, 4
+    jne     .fail_cleanup
+    lea     rdi, [rsp + 64]
+    mov     esi, 102
+    call    flashkv_request_result
+    cmp     rax, 4
+    jne     .fail_cleanup
+    cmp     dword [rsp + 192], 0x2121564b
+    jne     .fail_cleanup
+    lea     rdi, [rsp + 128]
+    mov     esi, 103
+    call    flashkv_request_result
+    cmp     rax, -61
+    jne     .fail_cleanup
+
+    lea     rdi, [rsp]
+    call    flashkv_request_recycle
+    test    rax, rax
+    jnz     .fail_cleanup
+    lea     rdi, [rsp + 64]
+    call    flashkv_request_recycle
+    test    rax, rax
+    jnz     .fail_cleanup
+    lea     rdi, [rsp + 128]
+    call    flashkv_request_recycle
+    test    rax, rax
+    jnz     .fail_cleanup
 
     ; Crash after phase 1: a durable invalid header must be a cache miss.
     mov     rdi, r15
