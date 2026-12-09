@@ -305,3 +305,118 @@ flashkv_record_scan_next:
 .scan_invalid:
     mov     rax, -EINVAL
     ret
+
+; Rebuild an empty caller-owned slot bitmap from records matching one session.
+; The caller must provide ceil(slot_count/64)*8 bytes of 8-byte-aligned map memory.
+; flashkv_slotmap_rebuild(rdi=fd, rsi=scratch_record, rdx=slotmap,
+;                         rcx=slot_count, r8=file_limit,
+;                         r9=expected_metadata) -> number of occupied slots
+; or negative errno. Corrupt/truncated/stale records remain free.
+GLOBAL flashkv_slotmap_rebuild
+flashkv_slotmap_rebuild:
+    test    rdi, rdi
+    js      .rebuild_invalid
+    test    rsi, rsi
+    jz      .rebuild_invalid
+    test    rdx, rdx
+    jz      .rebuild_invalid
+    test    rcx, rcx
+    jz      .rebuild_invalid
+    test    r8, r8
+    jz      .rebuild_invalid
+    test    r9, r9
+    jz      .rebuild_invalid
+
+    push    rbx
+    push    rbp
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 16
+    mov     r12, rdi                 ; fd
+    mov     r13, rsi                 ; scratch record
+    mov     r14, rdx                 ; slotmap
+    mov     r15, rcx                 ; slot_count
+    mov     rbp, r8                  ; file_limit
+    mov     [rsp], r9                ; expected metadata
+    mov     [rsp + 8], r8            ; preserve file limit across nested calls
+    test    rbp, rbp
+    js      .rebuild_invalid_stack
+    mov     rax, rbp
+    shr     rax, 12
+    cmp     r15, rax
+    ja      .rebuild_invalid_stack
+
+    ; Initialize exactly the bitmap words needed for this slot count.
+    mov     rax, r15
+    add     rax, 63
+    jc      .rebuild_invalid_stack
+    shr     rax, 6
+    shl     rax, 3
+    mov     rdi, r14
+    mov     rsi, r15
+    mov     rdx, rax
+    call    flashkv_slotmap_init
+    test    rax, rax
+    js      .rebuild_return
+
+    xor     ebx, ebx                 ; slot index
+    xor     ebp, ebp                 ; matched/occupied count
+.rebuild_loop:
+    cmp     rbx, r15
+    jae     .rebuild_done
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, rbx
+    shl     rdx, 12
+    mov     rcx, [rsp + 8]           ; file_limit saved below
+    call    flashkv_record_load
+    test    rax, rax
+    jz      .rebuild_identity
+    cmp     rax, -EBADMSG
+    je      .rebuild_next
+    cmp     rax, -ENODATA
+    je      .rebuild_next
+    jmp     .rebuild_return
+
+.rebuild_identity:
+    mov     rdi, r13
+    mov     rsi, [rsp]
+    call    flashkv_record_matches
+    test    rax, rax
+    jz      .rebuild_mark
+    cmp     rax, -ESTALE
+    jne     .rebuild_return
+    jmp     .rebuild_next
+
+.rebuild_mark:
+    mov     rdi, r14
+    mov     rsi, r15
+    mov     rdx, rbx
+    call    flashkv_slot_mark_used
+    test    rax, rax
+    js      .rebuild_return
+    inc     rbp
+
+.rebuild_next:
+    inc     rbx
+    jmp     .rebuild_loop
+
+.rebuild_done:
+    mov     rax, rbp
+.rebuild_return:
+    add     rsp, 16
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbp
+    pop     rbx
+    ret
+.rebuild_invalid_stack:
+    mov     rax, -EINVAL
+    jmp     .rebuild_return
+.rebuild_invalid:
+    mov     rax, -EINVAL
+    ret
