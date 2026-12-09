@@ -209,8 +209,8 @@ _start:
     jmp .fail_close_dir
 .getdents_unexpected_errno:
     neg eax
-    mov r15d, eax
-    mov [abs flashkv_test_stage], r15d
+    mov [abs flashkv_test_diag_value], rax
+    mov dword [abs flashkv_test_stage], 91
     jmp .fail_close_dir
 .getdents_eio_ok:
     mov r15d, 9
@@ -439,9 +439,8 @@ _start:
     mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .out_of_range_errno:
-    neg eax
-    mov r15d, eax
-    mov [abs flashkv_test_stage], r15d
+    mov [abs flashkv_test_diag_value], rax
+    mov dword [abs flashkv_test_stage], 92
     jmp .fail_cleanup_file
 .out_of_range_ok:
     mov r15d, 20
@@ -695,10 +694,8 @@ _start:
     mov dword [abs flashkv_test_stage], 146
     jmp .fail_cleanup_file
 .sort_count_failed:
-    mov r15d, eax
-    neg r15d
-    or r15d, 0x100
-    mov [abs flashkv_test_stage], r15d
+    mov [abs flashkv_test_diag_value], rax
+    mov dword [abs flashkv_test_stage], 93
     jmp .fail_cleanup_file
 .sort_order_failed:
     mov r15d, 81
@@ -752,9 +749,8 @@ _start:
     mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .symlink_errno:
-    neg eax
-    mov r15d, eax
-    mov [abs flashkv_test_stage], r15d
+    mov [abs flashkv_test_diag_value], rax
+    mov dword [abs flashkv_test_stage], 94
     jmp .fail_cleanup_file
 .symlink_rejected:
     mov r15d, 45
@@ -802,9 +798,8 @@ _start:
     mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .directory_errno:
-    neg eax
-    mov r15d, eax
-    mov [abs flashkv_test_stage], r15d
+    mov [abs flashkv_test_diag_value], rax
+    mov dword [abs flashkv_test_stage], 95
     jmp .fail_cleanup_file
 .directory_rejected:
     mov r15d, 40
@@ -845,9 +840,8 @@ _start:
     call flashkv_recovery_scan
     test rax, rax
     jz .empty_scan_ok
-    neg eax
-    mov r15d, eax
-    mov [abs flashkv_test_stage], r15d
+    mov [abs flashkv_test_diag_value], rax
+    mov dword [abs flashkv_test_stage], 96
     jmp .fail_empty_dir
 .empty_scan_ok:
     mov r15d, 44
@@ -1138,6 +1132,7 @@ flashkv_test_vr_last_slot: resq 1
 flashkv_test_vr_last_bitmap: resd 1
 flashkv_test_publish_errno: resq 1
 flashkv_test_publish_phase: resd 1
+flashkv_test_diag_value: resq 1
 record_scratch: resb 4096
 manifest_buffer: resb 4096
 bitmap_buffer: resb 8
