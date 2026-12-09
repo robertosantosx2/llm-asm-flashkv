@@ -15,6 +15,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y nasm binutils make
+      - name: Validate MSI runner syntax
+        run: bash -n scripts/msi_validate.sh
       - name: Build
         run: make clean all
       - name: Run smoke test
