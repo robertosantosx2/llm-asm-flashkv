@@ -420,3 +420,120 @@ flashkv_slotmap_rebuild:
 .rebuild_invalid:
     mov     rax, -EINVAL
     ret
+
+; Rebuild a session-scoped logical-ID index from validated records.
+; The caller provides table memory for capacity*32 bytes and a scratch record.
+; flashkv_index_rebuild(rdi=fd, rsi=scratch_record, rdx=index_table,
+;                       rcx=index_capacity_pow2, r8=file_limit,
+;                       r9=expected_metadata) -> indexed count or negative errno.
+; Corrupt/truncated/stale records are skipped. Duplicate logical IDs with
+; conflicting physical locations/generations and index exhaustion are errors.
+GLOBAL flashkv_index_rebuild
+flashkv_index_rebuild:
+    test    rdi, rdi
+    js      .index_rebuild_invalid
+    test    rsi, rsi
+    jz      .index_rebuild_invalid
+    test    rdx, rdx
+    jz      .index_rebuild_invalid
+    test    rcx, rcx
+    jz      .index_rebuild_invalid
+    test    r8, r8
+    jz      .index_rebuild_invalid
+    test    r9, r9
+    jz      .index_rebuild_invalid
+
+    push    rbx
+    push    rbp
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 24
+    mov     r12, rdi                 ; fd
+    mov     r13, rsi                 ; scratch record
+    mov     r14, rdx                 ; index table
+    mov     r15, rcx                 ; index capacity
+    mov     rbp, r8                  ; configured file extent
+    mov     [rsp], r9                ; expected session/model metadata
+    mov     qword [rsp + 16], 0      ; indexed record count
+    test    rbp, rbp
+    js      .index_rebuild_invalid_stack
+
+    ; Initialize fixed-capacity table; caller guarantees capacity*32 bytes.
+    mov     rax, r15
+    shr     rax, 59
+    jnz     .index_rebuild_invalid_stack
+    mov     rax, r15
+    shl     rax, 5
+    mov     rdi, r14
+    mov     rsi, r15
+    mov     rdx, rax
+    call    flashkv_index_init
+    test    rax, rax
+    js      .index_rebuild_return
+
+    mov     rax, rbp
+    shr     rax, 12
+    mov     [rsp + 8], rax           ; complete record slots in file extent
+    xor     ebx, ebx
+
+.index_rebuild_loop:
+    cmp     rbx, [rsp + 8]
+    jae     .index_rebuild_done
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, rbx
+    shl     rdx, 12
+    mov     rcx, rbp
+    call    flashkv_record_load
+    test    rax, rax
+    jz      .index_rebuild_session
+    cmp     rax, -EBADMSG
+    je      .index_rebuild_next
+    cmp     rax, -ENODATA
+    je      .index_rebuild_next
+    jmp     .index_rebuild_return
+
+.index_rebuild_session:
+    mov     rdi, r13
+    mov     rsi, [rsp]
+    call    flashkv_record_session_matches
+    test    rax, rax
+    jz      .index_rebuild_insert
+    cmp     rax, -ESTALE
+    jne     .index_rebuild_return
+    jmp     .index_rebuild_next
+
+.index_rebuild_insert:
+    mov     rdi, r14
+    mov     rsi, r15
+    mov     rdx, [r13 + 72]          ; logical block ID
+    mov     rcx, rbx                 ; physical slot
+    mov     r8, [r13 + 16]           ; record generation
+    call    flashkv_index_insert
+    test    rax, rax
+    js      .index_rebuild_return
+    inc     qword [rsp + 16]
+
+.index_rebuild_next:
+    inc     rbx
+    jmp     .index_rebuild_loop
+
+.index_rebuild_done:
+    mov     rax, [rsp + 16]
+    jmp     .index_rebuild_return
+.index_rebuild_invalid_stack:
+    mov     rax, -EINVAL
+.index_rebuild_return:
+    add     rsp, 24
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbp
+    pop     rbx
+    ret
+.index_rebuild_invalid:
+    mov     rax, -EINVAL
+    ret
