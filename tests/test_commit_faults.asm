@@ -16,6 +16,7 @@ GLOBAL _start
 %define SYS_close 3
 %define EIO 5
 %define EBADMSG 74
+%define ENODATA 61
 
 SECTION .text
 _start:
@@ -113,7 +114,10 @@ check_record_is_miss:
     mov ecx, 4096
     call flashkv_record_load
     cmp rax, -EBADMSG
+    je .miss_ok
+    cmp rax, -ENODATA
     jne .miss_fail
+.miss_ok:
     xor eax, eax
     ret
 .miss_fail:
