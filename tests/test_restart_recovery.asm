@@ -384,6 +384,48 @@ _start:
     repe cmpsb
     jne .fail_cleanup_file
 
+    ; Candidate sorting is numeric, not lexical: 10, 2, 1 for one session.
+    lea rdi, [abs candidate_sort_buffer]
+    xor eax, eax
+    mov ecx, 36
+    rep stosq
+    mov qword [abs candidate_sort_buffer + 64], 2
+    mov qword [abs candidate_sort_buffer + 160], 10
+    mov qword [abs candidate_sort_buffer + 256], 1
+    lea rsi, [abs expected_session]
+    lea rdi, [abs candidate_sort_buffer + 72]
+    mov ecx, 16
+    rep movsb
+    lea rsi, [abs expected_session]
+    lea rdi, [abs candidate_sort_buffer + 168]
+    mov ecx, 16
+    rep movsb
+    lea rsi, [abs expected_session]
+    lea rdi, [abs candidate_sort_buffer + 264]
+    mov ecx, 16
+    rep movsb
+    lea rdi, [abs candidate_sort_buffer]
+    mov esi, 3
+    mov edx, 3
+    call flashkv_recovery_sort_candidates
+    cmp rax, 3
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_sort_buffer + 64], 10
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_sort_buffer + 160], 2
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_sort_buffer + 256], 1
+    jne .fail_cleanup_file
+    ; Duplicate identity is ambiguous and must be rejected.
+    mov rax, 10
+    mov [abs candidate_sort_buffer + 160], rax
+    lea rdi, [abs candidate_sort_buffer]
+    mov esi, 3
+    mov edx, 3
+    call flashkv_recovery_sort_candidates
+    cmp rax, -17
+    jne .fail_cleanup_file
+
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_final_name]
@@ -495,6 +537,7 @@ manifest_buffer: resb 4096
 bitmap_buffer: resb 8
 getdents_buffer: resb 4096
 candidate_buffer: resb 4 * 96
+candidate_sort_buffer: resb 3 * 96
 scan_config: resq 14
 candidate_count: resq 1
 
