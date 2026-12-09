@@ -392,6 +392,7 @@ _start:
     mov r15d, 202
 
     ; Create a second, fully valid immutable generation (43) at physical slot 0.
+    mov r15d, 203
     mov qword [abs record_metadata], 43
     mov qword [abs record_metadata + 56], 8
     lea rdi, [abs record_buffer]
@@ -401,6 +402,7 @@ _start:
     call flashkv_record_build
     test rax, rax
     jnz .fail_cleanup_file
+    mov r15d, 204
     mov rdi, r13
     lea rsi, [abs record_buffer]
     mov edx, 4096
@@ -409,7 +411,7 @@ _start:
     call flashkv_record_commit
     test rax, rax
     jnz .fail_cleanup_file
-    mov r15d, 21
+    mov r15d, 205
     mov qword [abs manifest_metadata], 43
     lea rdi, [abs manifest_buffer]
     mov esi, 4096
@@ -419,6 +421,7 @@ _start:
     call flashkv_manifest_build
     cmp rax, 152
     jne .fail_cleanup_file
+    mov r15d, 206
     mov rdi, r12
     lea rsi, [abs manifest_temp_name2]
     lea rdx, [abs manifest_mismatch_name]
