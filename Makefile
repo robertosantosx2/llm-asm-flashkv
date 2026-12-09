@@ -151,7 +151,7 @@ $(RECOVERY_CATALOG_BIN): $(RECOVERY_CATALOG_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(ADAPTER_COVERAGE_OBJ): $(ADAPTER_COVERAGE_TEST) asm/crc32c.asm asm/session_manifest.asm asm/adapter_coverage.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-abs-qword -w-reloc-rel-dword -o $@ $<
 
 $(ADAPTER_COVERAGE_BIN): $(ADAPTER_COVERAGE_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
