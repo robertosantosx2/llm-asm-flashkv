@@ -55,9 +55,9 @@ The sum of every `valid_bytes` must equal `total_kv_bytes`. Each referenced reco
 
 The codec enforces canonical ordering, entry lengths, reserved bytes, total byte sum, exact length, header CRC and inventory CRC. The session manager must additionally enforce physical-slot uniqueness, slot bounds, full record readback, and adapter-provided tensor-range coverage (no gaps, overlaps, or omitted KV bytes). The codec does not infer model geometry.
 
-## Durable publication protocol (required before parking)
+## Durable publication protocol
 
-The intended publisher uses only a caller-selected trusted directory descriptor and generation-specific single-component names:
+The implemented publisher uses a caller-selected trusted directory descriptor and generation-specific single-component names:
 
 1. Create a unique temporary regular file with exclusive creation and no-follow semantics.
 2. Write the entire serialized manifest with exact positional I/O.
@@ -70,10 +70,12 @@ If failure occurs before rename, the temporary file is uncommitted garbage and t
 
 Restore must open only the exact generation-specific manifest, validate it completely, validate all referenced records and adapter tensor ranges into staging memory, then publish the staging allocation atomically. No partial restore is visible to inference.
 
-## NASM codec API
+## NASM codec and I/O API
 
 - `flashkv_manifest_build(buffer, capacity, metadata[72], entries, count)` returns serialized byte length or negative errno.
 - `flashkv_manifest_validate(buffer, serialized_length)` returns zero or a negative error.
-- `flashkv_manifest_matches(validated_buffer, metadata[72])` compares generation, session, model, adapter contract, KV element type and total KV byte count.\n- `flashkv_manifest_publish_at(dirfd, temp_name, final_name, buffer, length)` writes and syncs an exclusive temp file, publishes with no-replace rename, and syncs the directory. It returns `-EUCLEAN` if rename succeeded but directory sync failed.\n- `flashkv_manifest_load_at(dirfd, final_name, buffer, capacity)` accepts only a bounded regular file whose exact size and complete contents validate.
+- `flashkv_manifest_matches(validated_buffer, metadata[72])` compares generation, session, model, adapter contract, KV element type and total KV byte count.
+- `flashkv_manifest_publish_at(dirfd, temp_name, final_name, buffer, length)` writes and syncs an exclusive temp file, publishes with no-replace rename, and syncs the directory. It returns `-EUCLEAN` if rename succeeded but directory sync failed.
+- `flashkv_manifest_load_at(dirfd, final_name, buffer, capacity)` accepts only a bounded regular file whose exact size and complete contents validate.
 
-The codec allocates no memory and performs no filesystem operation. It does not claim that a manifest is durably published. Atomic publication, restart recovery, park/restore orchestration and memory ownership remain separate implementation gates.
+The codec allocates no memory. The loader reads one caller-selected generation filename; it does not enumerate a directory or decide which generation is current. Restart enumeration, record-set verification, park/restore orchestration and memory ownership remain separate implementation gates.
