@@ -18,7 +18,7 @@ _start:
     mov     edx, 64
     call    flashkv_index_init
     test    rax, rax
-    jnz     .fail
+    jnz     .fail_1
 
     ; Insert and look up a logical block with its slot and generation.
     lea     rdi, [rsp]
@@ -28,15 +28,15 @@ _start:
     mov     r8d, 7
     call    flashkv_index_insert
     test    rax, rax
-    jnz     .fail
+    jnz     .fail_2
     lea     rdi, [rsp]
     mov     esi, 2
     mov     edx, 0x11223344
     call    flashkv_index_lookup
     cmp     rax, 5
-    jne     .fail
+    jne     .fail_3
     cmp     rdx, 7
-    jne     .fail
+    jne     .fail_4
 
     ; Repeating the same mapping is idempotent; conflicting mapping is rejected.
     lea     rdi, [rsp]
@@ -46,7 +46,7 @@ _start:
     mov     r8d, 7
     call    flashkv_index_insert
     test    rax, rax
-    jnz     .fail
+    jnz     .fail_5
     lea     rdi, [rsp]
     mov     esi, 2
     mov     edx, 0x11223344
@@ -54,7 +54,7 @@ _start:
     mov     r8d, 7
     call    flashkv_index_insert
     cmp     rax, -EEXIST
-    jne     .fail
+    jne     .fail_6
 
     ; Insert a second key and verify the fixed table reports exhaustion.
     lea     rdi, [rsp]
@@ -64,7 +64,7 @@ _start:
     mov     r8d, 8
     call    flashkv_index_insert
     test    rax, rax
-    jnz     .fail
+    jnz     .fail_7
     lea     rdi, [rsp]
     mov     esi, 2
     mov     edx, 0x99aabbcc
@@ -72,7 +72,7 @@ _start:
     mov     r8d, 9
     call    flashkv_index_insert
     cmp     rax, -ENOSPC
-    jne     .fail
+    jne     .fail_8
 
     ; Missing key and malformed table geometries are rejected.
     lea     rdi, [rsp]
@@ -80,23 +80,33 @@ _start:
     mov     edx, 0xdeadbeef
     call    flashkv_index_lookup
     cmp     rax, -ENOENT
-    jne     .fail
+    jne     .fail_9
     lea     rdi, [rsp]
     mov     esi, 3
     mov     edx, 96
     call    flashkv_index_init
     cmp     rax, -EINVAL
-    jne     .fail
+    jne     .fail_10
     lea     rdi, [rsp]
     mov     esi, 2
     mov     edx, 32
     call    flashkv_index_init
     cmp     rax, -EINVAL
-    jne     .fail
+    jne     .fail_11
 
     xor     edi, edi
     jmp     .exit
-.fail:
+.fail_1: mov edi, 1
+.fail_2: mov edi, 2
+.fail_3: mov edi, 3
+.fail_4: mov edi, 4
+.fail_5: mov edi, 5
+.fail_6: mov edi, 6
+.fail_7: mov edi, 7
+.fail_8: mov edi, 8
+.fail_9: mov edi, 9
+.fail_10: mov edi, 10
+.fail_11: mov edi, 11
     mov     edi, 1
 .exit:
     mov     eax, 60
