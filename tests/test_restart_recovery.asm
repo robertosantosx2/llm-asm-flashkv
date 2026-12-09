@@ -568,7 +568,7 @@ _start:
     jne .fail_cleanup_file
     mov r15d, 31
     lea rsi, [abs manifest_final_name]
-    lea rdi, [abs candidate_buffer]
+    lea rdi, [abs candidate_buffer + 96]
     mov ecx, 58
     cld
     repe cmpsb
