@@ -1,6 +1,6 @@
 # Session parking and restoration contract
 
-Status: lifecycle design contract. The standalone core implements the canonical session-manifest v1 codec and durable no-replace publisher (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md)); session manager, model adapter, restart recovery, and end-to-end park/restore remain unimplemented.
+Status: lifecycle design contract. The standalone core implements the canonical session-manifest v1 codec, durable no-replace publisher, and bounded loader (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md)). Directory-wide restart recovery, the session manager, model adapter, and end-to-end park/restore remain unimplemented.
 
 ## 1. Purpose and non-goals
 
@@ -28,7 +28,7 @@ Parking is transactional from the inference engine's perspective:
 2. **Freeze identity:** capture session ID, unique generation, model/layout fingerprint, KV representation, tensor geometry, and complete block inventory.
 3. **Persist blocks:** write every block through the existing bounded record API. Each record must pass structural checks and match session, model, logical ID, and generation. A block write is not a session commit.
 4. **Verify completeness:** read back and validate every expected block; verify exact lengths and that the persisted set equals the inventory. Missing, duplicate, stale, corrupt, or unexpected records fail the operation.
-5. **Commit session metadata:** publish a durable session-level completion record/manifest that identifies the exact generation and complete inventory. Its on-disk encoding and no-replace durable publication protocol are specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md), and the standalone publisher is implemented. Restart recovery and session-manager orchestration remain implementation gates; a directory scan alone is never proof of completeness.
+5. **Commit session metadata:** publish a durable session-level completion manifest using the canonical codec and no-replace publisher. Directory-wide restart recovery and session-manager orchestration remain implementation gates; a directory scan alone is never proof of completeness.
 6. **Release RAM:** only after the session-level commit is durable may the engine release the original KV allocation and report the session as PARKED.
 7. **Abort:** on any error before step 6, retain the original in-memory KV and report the precise failure. Partially written records are unreachable garbage and may be reclaimed only by bounded, explicit cleanup.
 
@@ -38,7 +38,7 @@ A crash before the durable session commit leaves no resumable parked session, ev
 
 Restore must not expose partially reconstructed KV to inference:
 
-1. Load and validate the session-level metadata; reject unsupported versions and incomplete commits.
+1. Enumerate and select a committed manifest generation using the rules in [RESTART_RECOVERY.md](RESTART_RECOVERY.md); load and validate the exact manifest.
 2. Require exact session ID, model/layout fingerprint, generation, KV element type, quantization/scales, tensor geometry, and adapter version compatibility. No best-effort reinterpretation is allowed.
 3. Allocate a separate staging KV region with checked size arithmetic and enforce the caller's memory budget.
 4. Load every inventory entry into staging memory. Validate each record's checksum, padding, identity, generation, logical ID, and exact valid length before unpacking.
@@ -79,11 +79,11 @@ The session-level manifest v1 binds the following fields:
 - model/layout fingerprint and adapter contract version;
 - KV element representation, quantization and scale metadata;
 - tensor geometry and total logical KV byte count;
-- block size, expected block count, and complete logical block inventory (or a collision-resistant digest plus a separately validated inventory);
-- per-block logical ID, valid length, and record generation;
-- integrity digest over the canonical inventory.
+- block size, expected block count, and complete logical block inventory;
+- per-block logical ID, valid length, and physical record slot;
+- integrity checksums over the canonical inventory.
 
-The manifest codec is bounded to 16 MiB and 699,045 entries, checksummed, and rejects malformed or non-canonical inventories. The exact encoding is specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md). The crash-safe publication protocol is specified but not yet implemented or tested. The current v1 block record format is not silently extended to carry session-level semantics.
+The manifest codec is bounded to 16 MiB and 699,045 entries, checksummed, and rejects malformed or non-canonical inventories. The exact encoding is specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md). The publisher and bounded loader are implemented; enumeration and transaction orchestration are separate gates.
 
 ## 7. Dense-attention correctness
 
