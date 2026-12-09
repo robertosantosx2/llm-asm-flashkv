@@ -36,7 +36,8 @@ flashkv_index_init:
     lea     rcx, [rax - 1]
     test    rax, rcx
     jnz     .index_init_invalid
-    cmp     rax, 0x07ffffffffffffff
+    mov     rdx, 0x07ffffffffffffff
+    cmp     rax, rdx
     ja      .index_init_invalid
     shl     rax, 5
     cmp     rdx, rax
