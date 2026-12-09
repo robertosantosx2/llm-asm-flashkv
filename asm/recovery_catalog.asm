@@ -34,11 +34,12 @@ flashkv_recovery_catalog_init:
     jz      .init_invalid
     cmp     rdx, CATALOG_MAX_ENTRIES
     ja      .init_invalid
+    mov     r8, rdi
     xor     eax, eax
     mov     rcx, CATALOG_STATE_BYTES / 8
     rep stosq
-    mov     [rdi], rsi
-    mov     [rdi + 8], rdx
+    mov     [r8], rsi
+    mov     [r8 + 8], rdx
     xor     eax, eax
     ret
 .init_invalid:
@@ -56,7 +57,7 @@ flashkv_recovery_catalog_add:
     push    r13
     push    r14
     push    r15
-    sub     rsp, 32
+    sub     rsp, 40
     mov     r12, rdi                ; state
     mov     r13, rsi                ; candidate
     mov     r14, [r12]              ; entries
@@ -87,7 +88,8 @@ flashkv_recovery_catalog_add:
     jne     .add_stale
 
     xor     ebx, ebx                ; index
-    xor     r11d, r11d              ; matching session already conflicted?
+    xor     r11d, r11d              ; this insertion creates/extends a conflict
+    xor     r9d, r9d                ; an earlier entry already counted this session
 .scan:
     cmp     rbx, rbp
     jae     .append
@@ -105,10 +107,11 @@ flashkv_recovery_catalog_add:
     cmp     rax, [rsp + 16]
     je      .add_duplicate
     ; A different generation means this session is conflicted.
-    test    dword [r10 + 88], CATALOG_FLAG_CONFLICT
-    jnz     .session_already_conflicted
     mov     r11d, 1
-.session_already_conflicted:
+    test    dword [r10 + 88], CATALOG_FLAG_CONFLICT
+    jz      .mark_old_conflict
+    mov     r9d, 1
+.mark_old_conflict:
     mov     dword [r10 + 88], CATALOG_FLAG_CONFLICT
 .scan_next:
     inc     rbx
@@ -138,7 +141,9 @@ flashkv_recovery_catalog_add:
     test    r11d, r11d
     jz      .append_count
     mov     dword [r10 + 88], CATALOG_FLAG_CONFLICT
-    inc     qword [r12 + 24]        ; one newly conflicted session
+    test    r9d, r9d
+    jnz     .append_count
+    inc     qword [r12 + 24]        ; count each conflicted session once
 .append_count:
     inc     qword [r12 + 16]
     mov     eax, r11d
@@ -161,7 +166,7 @@ flashkv_recovery_catalog_add:
 .add_invalid_stack:
     mov     rax, -EINVAL
 .add_return:
-    add     rsp, 32
+    add     rsp, 40
     pop     r15
     pop     r14
     pop     r13
