@@ -243,3 +243,42 @@ flashkv_record_matches:
 .match_invalid:
     mov     rax, -EINVAL
     ret
+
+; Compare only session/model identity, for rebuilding a session-scoped block index.
+; The record must have passed flashkv_record_validate first.
+; flashkv_record_session_matches(rdi=record, rsi=expected_metadata) -> 0 / -ESTALE.
+GLOBAL flashkv_record_session_matches
+flashkv_record_session_matches:
+    test    rdi, rdi
+    jz      .session_match_invalid
+    test    rsi, rsi
+    jz      .session_match_invalid
+    push    r12
+    push    r13
+    mov     r12, rdi
+    mov     r13, rsi
+
+    lea     rdi, [r12 + 24]
+    lea     rsi, [r13 + 8]
+    mov     ecx, 16
+    cld
+    repe cmpsb
+    jne     .session_match_stale
+
+    lea     rdi, [r12 + 40]
+    lea     rsi, [r13 + 24]
+    mov     ecx, 32
+    repe cmpsb
+    jne     .session_match_stale
+
+    xor     eax, eax
+    jmp     .session_match_return
+.session_match_stale:
+    mov     rax, -ESTALE
+.session_match_return:
+    pop     r13
+    pop     r12
+    ret
+.session_match_invalid:
+    mov     rax, -EINVAL
+    ret
