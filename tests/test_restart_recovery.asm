@@ -46,6 +46,26 @@ _start:
     repe cmpsb
     jne .fail
 
+    ; Ignore unrelated names, accept canonical names, fail closed for reserved s-.
+    lea rdi, [abs unrelated_name]
+    mov esi, 9
+    lea rdx, [abs identity]
+    call flashkv_recovery_classify_name
+    test rax, rax
+    jnz .fail
+    lea rdi, [abs canonical_name]
+    mov esi, 57
+    lea rdx, [abs identity]
+    call flashkv_recovery_classify_name
+    cmp rax, 1
+    jne .fail
+    lea rdi, [abs bad_suffix_name]
+    mov esi, 57
+    lea rdx, [abs identity]
+    call flashkv_recovery_classify_name
+    cmp rax, -EINVAL
+    jne .fail
+
     mov r15d, 2
     ; Uppercase hex is not canonical.
     lea rdi, [abs uppercase_name]
@@ -96,6 +116,12 @@ _start:
     ; Reject too-short record, reclen beyond returned bytes and missing NUL.
     lea rdi, [abs valid_dirent]
     mov esi, 19
+    call flashkv_recovery_next_dirent
+    cmp rax, -EBADMSG
+    jne .fail
+    ; Reject a caller buffer whose end pointer would wrap uint64.
+    mov rdi, -10
+    mov esi, 20
     call flashkv_recovery_next_dirent
     cmp rax, -EBADMSG
     jne .fail
@@ -395,6 +421,7 @@ expected_session:
     db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
     db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
 expected_dirent_name: db "abc",0
+unrelated_name: db "notes.txt",0
 
 SECTION .bss
 align 4096
