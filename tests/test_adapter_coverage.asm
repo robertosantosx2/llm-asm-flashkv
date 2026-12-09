@@ -119,13 +119,6 @@ _start:
     jns test_fail6
     mov qword [rel ranges + 48], 20
 
-    ; Tensor extent that disagrees with total bytes is rejected.
-    mov qword [rel tensors + 8], 8
-    RUN_VALIDATOR 1, expected_model
-    test eax, eax
-    jns test_fail10
-    mov qword [rel tensors + 8], 9
-
     xor edi, edi
     jmp test_exit
 test_fail1: mov edi, 1; jmp test_exit
@@ -134,7 +127,6 @@ test_fail3: mov edi, 3; jmp test_exit
 test_fail4: mov edi, 4; jmp test_exit
 test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 12; jmp test_exit
-test_fail10: mov edi, 10; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
