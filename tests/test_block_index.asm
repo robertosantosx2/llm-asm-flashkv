@@ -97,16 +97,27 @@ _start:
     xor     edi, edi
     jmp     .exit
 .fail_1: mov edi, 1
+    jmp     .exit
 .fail_2: mov edi, 2
+    jmp     .exit
 .fail_3: mov edi, 3
+    jmp     .exit
 .fail_4: mov edi, 4
+    jmp     .exit
 .fail_5: mov edi, 5
+    jmp     .exit
 .fail_6: mov edi, 6
+    jmp     .exit
 .fail_7: mov edi, 7
+    jmp     .exit
 .fail_8: mov edi, 8
+    jmp     .exit
 .fail_9: mov edi, 9
+    jmp     .exit
 .fail_10: mov edi, 10
+    jmp     .exit
 .fail_11: mov edi, 11
+    jmp     .exit
     mov     edi, 1
 .exit:
     mov     eax, 60
