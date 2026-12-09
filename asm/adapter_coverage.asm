@@ -7,7 +7,7 @@
 ;   r8d=expected KV element type, r9=expected total KV bytes,
 ;   [rsp+8]=tensor table, [rsp+16]=tensor count,
 ;   [rsp+24]=range table, [rsp+32]=range count,
-;   [rsp+40]=entry bitmap, [rsp+48]=bitmap capacity bytes)
+;   [rsp+40]=entry bitmap, [rsp+48]=bitmap capacity bytes, [rsp+56]=manifest serialized bytes)
 ; Returns 0 on exact coverage; -EINVAL/-EBADMSG/-ESTALE/-EOVERFLOW otherwise.
 ;
 ; Tensor descriptor (16): tensor_id u32, element_type u32, total_bytes u64.
