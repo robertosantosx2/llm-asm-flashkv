@@ -1,6 +1,6 @@
 # FlashKV session manifest format v1
 
-Status: canonical in-memory codec implemented; atomic file publication and lifecycle integration remain pending.
+Status: canonical codec, durable no-replace publisher, and bounded loader implemented. Directory-wide restart enumeration and transactional park/restore remain pending.
 
 ## Purpose
 
