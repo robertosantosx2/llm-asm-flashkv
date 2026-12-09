@@ -167,7 +167,8 @@ _start:
 .fail6: mov edi, 6; jmp .exit
 .fail7: mov edi, 7; jmp .exit
 .fail8: mov edi, 8; jmp .exit
-.fail9: mov edi, 9; jmp .exit
+ .fail9: mov edi, 9; jmp .exit
+.fail10: mov edi, 10; jmp .exit
 .fail:
     mov edi, 11
 .exit:
