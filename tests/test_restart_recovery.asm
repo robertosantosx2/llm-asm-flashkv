@@ -248,7 +248,11 @@ _start:
     mov r8d, 152
     call flashkv_manifest_publish_at
     test rax, rax
-    jnz .fail_cleanup_file
+    jz .first_manifest_published
+    neg eax
+    mov r15d, eax
+    jmp .fail_cleanup_file
+.first_manifest_published:
     mov r15d, 14
     mov rdi, r12
     lea rsi, [abs manifest_final_name]
