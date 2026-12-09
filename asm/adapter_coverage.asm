@@ -54,13 +54,14 @@ flashkv_adapter_coverage_validate:
     mov     [rsp + 64], rcx         ; expected adapter version
     mov     [rsp + 68], r8d         ; expected element type
     mov     [rsp + 24], r9          ; expected total bytes
-    mov     r14, [rsp + 128]        ; tensor table
-    mov     rax, [rsp + 136]        ; tensor count
+    mov     [rsp + 32], rsi         ; manifest serialized bytes
+    mov     r14, [rsp + 136]        ; tensor table
+    mov     rax, [rsp + 144]        ; tensor count
     mov     [rsp], rax
-    mov     r15, [rsp + 144]        ; range table
-    mov     rax, [rsp + 152]        ; range count
+    mov     r15, [rsp + 152]        ; range table
+    mov     rax, [rsp + 160]        ; range count
     mov     [rsp + 8], rax
-    mov     rbp, [rsp + 160]        ; entry bitmap
+    mov     rbp, [rsp + 168]        ; entry bitmap
     mov     rax, [rsp + 168]        ; bitmap bytes
     mov     [rsp + 16], rax
 
@@ -83,7 +84,7 @@ flashkv_adapter_coverage_validate:
 
     ; Structural validation precedes all manifest field use.
     mov     rdi, r12
-    mov     rsi, [rsp + 176]        ; manifest byte count (stack arg 11)
+    mov     rsi, [rsp + 32]         ; manifest serialized bytes
     call    flashkv_manifest_validate
     test    rax, rax
     js      .return
@@ -213,11 +214,7 @@ flashkv_adapter_coverage_validate:
     jz      .bad
     cmp     edx, [rax + 16]         ; exact manifest valid_bytes
     jne     .stale
-    cmp     edx, [rsi + 28]         ; range element type
-    jne     .stale
-    cmp     edx, [rsp + 68]         ; expected element type
-    ; edx currently byte_length; reload element type for both comparisons.
-    mov     edx, [rsi + 28]
+    mov     edx, [rsi + 28]         ; range element type
     cmp     edx, [rsp + 68]
     jne     .stale
     cmp     qword [rsi + 32], 0
