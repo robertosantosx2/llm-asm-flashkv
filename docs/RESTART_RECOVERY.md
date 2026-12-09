@@ -36,6 +36,37 @@ The implementation uses bounded NASM APIs over an already-open directory descrip
 
 The scanner does not trust `d_type`; symlinks, directories, devices and other non-regular objects must be rejected by the safe open/fstat path if they occupy a canonical manifest name.
 
+## Scanner API and caller workspace
+
+The complete scanner entry point is:
+
+`flashkv_recovery_scan(rdi=trusted_dirfd, rsi=workspace_config)`
+
+The caller allocates the workspace as fourteen 64-bit words (112 bytes):
+
+| Offset | Field | Meaning |
+|---:|---|---|
+| 0 | `data_fd` | Open descriptor for the managed block-record file |
+| 8 | `slot_count` | Number of configured 4 KiB record slots |
+| 16 | `file_limit` | Maximum permitted data-file extent in bytes |
+| 24 | `dir_buffer` | Caller-owned `getdents64` buffer |
+| 32 | `dir_buffer_capacity` | Buffer capacity in bytes |
+| 40 | `manifest_buffer` | Reusable caller-owned manifest buffer |
+| 48 | `manifest_capacity` | Manifest buffer capacity |
+| 56 | `identity_scratch` | At least 24 bytes for parsed filename identity |
+| 64 | `record_scratch` | At least 4096 bytes for one record |
+| 72 | `slot_bitmap` | Caller-owned physical-slot uniqueness bitmap |
+| 80 | `slot_bitmap_bytes` | Available bitmap bytes |
+| 88 | `candidate_array` | Caller-owned output array |
+| 96 | `candidate_capacity` | Number of 96-byte descriptors available |
+| 104 | `candidate_count_out` | Pointer to a 64-bit count, reset to zero on any error |
+
+A successful scan returns the number of fully verified candidates and writes the same value to `candidate_count_out`. Any malformed reserved name, I/O error, invalid manifest, failed record check, or capacity exhaustion returns a negative errno and resets the published count to zero. The output array may contain stale partial bytes after failure; callers must ignore it unless the function returns a non-negative count.
+
+Each 96-byte candidate descriptor contains the canonical NUL-terminated basename in bytes 0–57, the unsigned generation at offset 64, the 16-byte session ID at offset 72, and the exact manifest length at offset 88. The scanner preserves filesystem enumeration order and does not infer recency from it.
+
+Call `flashkv_recovery_sort_candidates(rdi=array, rsi=count, rdx=capacity)` when deterministic ordering is required. It sorts session IDs lexicographically ascending and generations by unsigned numeric value descending within each session. Duplicate session/generation pairs return `-EEXIST`; generation values are never compared as filename strings.
+
 ## Candidate ordering and conflicts
 
 - A session may have multiple generations. They are immutable snapshots, not overwrites.
