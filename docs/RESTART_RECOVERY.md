@@ -44,7 +44,9 @@ The scanner must not trust `d_type`; symlinks, directories, devices and other no
 
 ## Record-set verification gate
 
-A manifest is only a candidate until all of these checks pass:
+`asm/manifest_record_verify.asm` now exports `flashkv_manifest_records_verify`. It first validates the complete serialized manifest, then iterates its bounded inventory using a caller-owned 4 KiB scratch record and slot bitmap. It rejects slots outside the configured slot count/file extent, duplicate physical slots, incomplete reads, corrupt record headers/payloads/padding, generation/session/model/logical-block mismatches, and payload-length mismatches. It also recomputes the sum of valid payload bytes against the manifest total. The bitmap is cleared and rebuilt on each invocation; the current implementation caps slot count at 16,777,216 to keep the bitmap operation bounded. The function is read-only and performs no allocation.
+
+A manifest is a recoverable snapshot only after all of these checks pass:
 
 1. Every physical slot is within the configured data-file slot count and is unique within the manifest.
 2. Every referenced 4 KiB record can be read exactly and passes record header/payload CRC and padding validation.
@@ -72,7 +74,7 @@ Slot uniqueness, slot bounds, and record-set checks belong to the recovery/sessi
 5. Symlink and non-regular canonical-name entries are rejected without following them.
 6. Manifest CRC failure, trailing bytes, filename/header mismatch, and duplicate identity are rejected.
 7. Multiple generations are enumerated and numerically ordered without overwriting or deleting any generation.
-8. Slot out-of-range, duplicate slot, missing record, corrupt record, wrong session/model/generation/logical ID, and payload-length mismatch are rejected.
+8. Slot out-of-range, duplicate slot, missing record, corrupt record, wrong session/model/generation/logical ID, and payload-length mismatch are rejected by the record-set verifier.
 9. Injected `getdents64`, open, fstat, read, and record-read errors remain visible as errors.
 10. Enumeration and verification never mutate files or publish a session as ACTIVE.
 
