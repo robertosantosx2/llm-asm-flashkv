@@ -275,7 +275,14 @@ flashkv_record_scan_next:
     jc      .scan_no_entry
     dec     rbx
     jnz     .scan_loop
-    ; The configured extent may contain more slots than this bounded scan budget.
+    ; Distinguish an exhausted budget from reaching the end of the file extent.
+    mov     rax, r14
+    add     rax, RECORD_BYTES
+    jc      .scan_no_entry
+    test    rax, rax
+    js      .scan_no_entry
+    cmp     rax, r15
+    ja      .scan_no_entry
     mov     rax, -E2BIG
     jmp     .scan_return
 
