@@ -265,17 +265,11 @@ flashkv_hex_nibble:
     mov     eax, -1
     ret
 
-; Stateful bounded candidate iterator. Caller-owned state (48 bytes):
-;   +0 directory fd (u64), +8 buffer pointer, +16 capacity,
-;   +24 bytes currently returned, +32 cursor, +40 EOF flag.
+; Stateful bounded candidate iterator.
+; Caller-owned state (48 bytes): fd, buffer, capacity, bytes, cursor, eof.
 ; Output (82 bytes): canonical filename[58] incl NUL, identity[24].
-; flashkv_manifest_enum_next(rdi=state, rsi=output) -> 1 candidate,
-;   0 EOF, or negative errno. Ordinary names are ignored. Any basename
-;   beginning "s-" but failing the strict grammar fails closed with -EBADMSG.
-; The iterator never opens files and never allocates memory.
+; Returns 1 candidate, 0 EOF, or negative errno. No opens or allocations.
 GLOBAL flashkv_manifest_enum_next
-%define ENUM_STATE_BYTES 48
-%define ENUM_OUTPUT_BYTES 82
 %define ENUM_MIN_BUFFER 20
 %define ENUM_MAX_BUFFER 0x00100000
 
@@ -289,6 +283,7 @@ flashkv_manifest_enum_next:
     push    r13
     push    r14
     push    r15
+    sub     rsp, 32                 ; dirent scratch
     mov     r12, rdi                ; state
     mov     r13, rsi                ; output
     mov     r14, [r12]              ; directory fd
@@ -297,108 +292,77 @@ flashkv_manifest_enum_next:
     js      .enum_invalid_stack
     test    r15, r15
     jz      .enum_invalid_stack
-    mov     rax, [r12 + 16]         ; capacity
+    mov     rax, [r12 + 16]
     cmp     rax, ENUM_MIN_BUFFER
     jb      .enum_invalid_stack
     cmp     rax, ENUM_MAX_BUFFER
     ja      .enum_invalid_stack
-    mov     rbx, [r12 + 24]         ; bytes
+    mov     rbx, [r12 + 24]
     cmp     rbx, rax
     ja      .enum_corrupt_stack
-    mov     rdx, [r12 + 32]         ; cursor
+    mov     rdx, [r12 + 32]
     cmp     rdx, rbx
     ja      .enum_corrupt_stack
     cmp     qword [r12 + 40], 1
     ja      .enum_corrupt_stack
 
-.enum_next_record:
+.enum_loop:
     cmp     rdx, rbx
-    jb      .enum_parse_record
+    jb      .enum_parse
     cmp     qword [r12 + 40], 1
     je      .enum_eof_stack
-
-    ; Refill only after the current batch has been consumed.
     mov     rdi, r14
     mov     rsi, r15
     mov     rdx, [r12 + 16]
     call    flashkv_getdents64_read
     test    rax, rax
-    js      .enum_return_error
+    js      .enum_return
     jz      .enum_mark_eof
     mov     [r12 + 24], rax
     mov     qword [r12 + 32], 0
     xor     edx, edx
     mov     rbx, rax
-    jmp     .enum_next_record
+    jmp     .enum_loop
 
 .enum_mark_eof:
     mov     qword [r12 + 40], 1
     jmp     .enum_eof_stack
 
-.enum_parse_record:
+.enum_parse:
     mov     rdi, r15
     mov     rsi, rbx
-    mov     rcx, r13                ; temporary dirent output is not output;
-                                    ; use stack scratch below instead.
-    sub     rsp, 32
     mov     rcx, rsp
     call    flashkv_getdents64_next
-    add     rsp, 32
     test    rax, rax
-    js      .enum_return_error
-    mov     [r12 + 32], rax         ; advance cursor
-    ; The parser output scratch was on stack and has been released. Re-parse
-    ; name pointer/length from the record after validating it above.
-    mov     rdx, [r12 + 32]
+    js      .enum_return
+    mov     [r12 + 32], rax
+    mov     rdx, [rsp]              ; name pointer
+    mov     r8, [rsp + 8]           ; name length
     mov     rax, rdx
-    sub     rax, [r12 + 32]         ; placeholder replaced below
-    ; Recover current record start as next_cursor - d_reclen.
-    mov     rax, rdx
-    lea     rdi, [r15 + rdx - 1]
-    ; d_reclen is at record+16; walk back using the just-validated record.
-    movzx   ecx, word [r15 + rdx - 1 + 16]
-    ; The record cursor is advanced by the validated d_reclen.
-    mov     rax, rdx
-    sub     rax, rcx
-    lea     rsi, [r15 + rax + 19]   ; basename
-    mov     rcx, [r15 + rax + 16]
-    movzx   ecx, cx
-    sub     ecx, 19
-    xor     eax, eax
-.scan_name_len:
-    cmp     eax, ecx
-    jae     .enum_corrupt_stack
-    cmp     byte [rsi + rax], 0
-    je      .enum_name_ready
-    inc     eax
-    jmp     .scan_name_len
-.enum_name_ready:
-    test    eax, eax
-    jz      .enum_corrupt_stack
-    cmp     byte [rsi], 's'
-    jne     .enum_next_record
-    cmp     byte [rsi + 1], '-'
-    jne     .enum_next_record
-
-    ; Copy the bounded name into caller output before parsing identity.
-    cmp     eax, 57
-    ja      .enum_malformed_stack
+    cmp     byte [rax], 's'
+    jne     .enum_continue
+    cmp     byte [rax + 1], '-'
+    jne     .enum_continue
+    cmp     r8, 57
+    ja      .enum_malformed
+    ; Copy basename to output and NUL-terminate it.
+    mov     rsi, rdx
     mov     rdi, r13
-    mov     r8, rsi
-    mov     ecx, eax
+    mov     rcx, r8
     rep movsb
-    mov     byte [r13 + rcx], 0
+    mov     byte [r13 + r8], 0
     lea     rdi, [r13]
     lea     rsi, [r13 + 58]
     call    flashkv_manifest_name_parse
     test    rax, rax
-    js      .enum_malformed_stack
+    js      .enum_malformed
     mov     eax, 1
     jmp     .enum_return
 
-.enum_return_error:
-    jmp     .enum_return
-.enum_malformed_stack:
+.enum_continue:
+    mov     rdx, [r12 + 32]
+    jmp     .enum_loop
+.enum_malformed:
     mov     rax, -EBADMSG
     jmp     .enum_return
 .enum_corrupt_stack:
@@ -410,6 +374,7 @@ flashkv_manifest_enum_next:
 .enum_eof_stack:
     xor     eax, eax
 .enum_return:
+    add     rsp, 32
     pop     r15
     pop     r14
     pop     r13
