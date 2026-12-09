@@ -12,6 +12,7 @@ GLOBAL _start
 %include "asm/block_index.asm"
 %include "asm/record_store.asm"
 %include "asm/session_manifest_io.asm"
+%define FLASHKV_TEST_RECOVERY_HOOKS 1
 %include "asm/restart_recovery.asm"
 
 %define SYS_exit 60
@@ -129,6 +130,27 @@ _start:
     test rax, rax
     js .fail
     mov r12, rax
+
+    ; getdents64 must retry EINTR and surface a subsequent hard error.
+    mov dword [abs recovery_hook_mode], 1
+    mov dword [abs recovery_hook_attempts], 0
+    mov rdi, r12
+    lea rsi, [abs getdents_buffer]
+    mov edx, 4096
+    call flashkv_recovery_getdents
+    test rax, rax
+    jle .fail_close_dir
+    cmp dword [abs recovery_hook_attempts], 1
+    jne .fail_close_dir
+    mov dword [abs recovery_hook_mode], 2
+    mov rdi, r12
+    lea rsi, [abs getdents_buffer]
+    mov edx, 4096
+    call flashkv_recovery_getdents
+    cmp rax, -5
+    jne .fail_close_dir
+    mov dword [abs recovery_hook_mode], 0
+
     mov rdi, r12
     lea rsi, [abs recovery_file_name]
     mov edx, O_RDWR | O_CREAT | O_EXCL
@@ -333,6 +355,26 @@ _start:
     syscall
     ud2
 
+%ifdef FLASHKV_TEST_RECOVERY_HOOKS
+; Mode 1 injects one EINTR then executes the real syscall; mode 2 injects EIO.
+flashkv_recovery_test_syscall:
+    cmp dword [abs recovery_hook_mode], 1
+    jne .hook_check_eio
+    cmp dword [abs recovery_hook_attempts], 0
+    jne .hook_real
+    inc dword [abs recovery_hook_attempts]
+    mov rax, -4
+    ret
+.hook_check_eio:
+    cmp dword [abs recovery_hook_mode], 2
+    jne .hook_real
+    mov rax, -5
+    ret
+.hook_real:
+    syscall
+    ret
+%endif
+
 SECTION .rodata
 tmp_directory: db "/tmp", 0
 recovery_file_name: db "flashkv-recovery-verify-test.bin", 0
@@ -360,6 +402,7 @@ record_buffer: resb 4096
 record_scratch: resb 4096
 manifest_buffer: resb 4096
 bitmap_buffer: resb 8
+getdents_buffer: resb 4096
 
 SECTION .data
 align 8
@@ -397,6 +440,8 @@ entry_out_of_range:
     dd 4
     dd 0
 align 8
+recovery_hook_mode: dd 0
+recovery_hook_attempts: dd 0
 identity: times 24 db 0
 valid_dirent:
     dq 1
