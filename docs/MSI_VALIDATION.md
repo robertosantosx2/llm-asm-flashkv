@@ -4,47 +4,33 @@
 
 **PASS — standalone NASM build, deterministic correctness suite, and static ELF inspection.**
 
-This report records two successful local validations on the MSI. The initial seven-test run at `f50e98f` was followed by a nine-test run at `d65f704`, which includes deterministic I/O and record-commit fault injection. The session-manifest codec, durable publisher and bounded loader were added after that MSI run and are currently GitHub-CI-tested only (eleven executable tests). This report does not qualify end-to-end KV-cache integration or storage performance.
+Three local validations have now passed on the MSI. The latest run validates the session-manifest codec, durable publisher and bounded loader in addition to the prior storage primitives, request lifecycle and fault-injection tests. This report does not qualify end-to-end KV-cache integration or storage performance.
 
-## Reproducibility
+## Latest MSI run: eleven-test suite
 
 | Field | Value |
 |---|---|
 | Repository | `robertosantosx2/llm-asm-flashkv` |
-| Validated commit | `f50e98f396cb3c3328cd6f35633b2cc1f6d2172a` |
-| Validation time (UTC) | `2026-12-09 00:29:53` |
+| Validated commit | `602cc1dd9a2736935f5cf46779c0f1cfadfe23e3` |
+| Validation time (UTC) | `2026-12-09 01:04:05` |
 | OS kernel | `Linux 7.0.0-44-generic` |
 | Architecture | `x86_64` |
 | Assembler | `NASM 3.01` |
 | Linker | `GNU ld 2.46` |
-| Local log | `~/logs/flashkv-msi/20261209T002953Z/validation.log` |
+| Local log | `~/logs/flashkv-msi/20261209T010405Z/validation.log` |
 
-## Latest MSI run: nine-test suite
+Results: clean build of eleven statically linked NASM executables; all eleven correctness tests passed; all eleven ELF executables have no dynamic section. Coverage includes checked arithmetic/CRC-32C, managed-file safety and positional I/O, record validation, atomic and multiprocess slot allocation, logical-block indexing, generation-safe request lifecycle, injected I/O and durability failures, canonical session-manifest encoding/identity/checksums/inventory bounds, and durable manifest publication/no-replace/readback.
 
-| Field | Value |
-|---|---|
-| Validated commit | `d65f704885ff766391e1d179dd7919bac4c7da60` |
-| Validation time (UTC) | `2026-12-09 00:49:08` |
-| Kernel / architecture | `Linux 7.0.0-44-generic` / `x86_64` |
-| NASM / linker | `NASM 3.01` / `GNU ld 2.46` |
-| Local log | `~/logs/flashkv-msi/20261209T004908Z/validation.log` |
+Runner result: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
 
-Results: nine NASM executables built; all nine correctness tests passed, including `EINTR`, short I/O, `ENOSPC`, and all three record-commit durability barriers; all nine ELF executables were statically linked with no dynamic section. Runner result: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
+## Previous MSI runs
 
-## Earlier seven-test run
+| Commit | UTC | Tests | Result | Log |
+|---|---|---:|---|---|
+| `d65f704885ff766391e1d179dd7919bac4c7da60` | `2026-12-09 00:49:08` | 9 | PASS | `~/logs/flashkv-msi/20261209T004908Z/validation.log` |
+| `f50e98f396cb3c3328cd6f35633b2cc1f6d2172a` | `2026-12-09 00:29:53` | 7 | PASS | `~/logs/flashkv-msi/20261209T002953Z/validation.log` |
 
-- Clean build of all seven NASM test executables present at the validated commit.
-- Checked arithmetic and CRC-32C primitives.
-- Managed-file safety, positional I/O, synchronization, truncation, and EOF handling.
-- FlashKV v1 record construction, validation, and corruption rejection.
-- Bounded atomic slotmap allocation and release.
-- Concurrent slot allocation across forked workers.
-- Bounded logical-block index insertion and lookup.
-- Generation-safe bounded request descriptor lifecycle.
-- Static ELF inspection: all seven executables are x86-64 statically linked and have no dynamic section.
-- Final runner result: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
-
-The earlier locale-dependent ELF inspection failure was corrected by setting `LC_ALL=C` in the Makefile. The successful run above was performed after pulling that fix.
+The nine-test run included deterministic `EINTR`, short-I/O, `ENOSPC`, `fdatasync`, and record-commit barrier fault injection. The earlier locale-dependent ELF inspection issue was corrected by setting `LC_ALL=C` in the Makefile.
 
 ## Scope and limitations
 
@@ -54,6 +40,7 @@ It does **not** yet establish:
 
 - filesystem/SSD throughput, latency, endurance, or behavior under storage pressure;
 - asynchronous kernel I/O or overlap between inference compute and storage I/O;
+- directory-wide restart enumeration/recovery;
 - model-specific KV packing/unpacking or safe eviction/residency policy;
 - session parking/restoration with exact KV preservation;
 - exact greedy-token parity against ordinary in-memory KV;
@@ -63,8 +50,9 @@ No raw NVMe device, controller unbind, mount manipulation, swap manipulation, CU
 
 ## Next qualification gates
 
-1. Run the current eleven-test suite on the MSI after the session-manifest publisher/loader merge; add directory-wide restart enumeration and recovery tests before treating sessions as parkable.
-2. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
-3. Validate the managed regular-file backend only inside a dedicated temporary directory on the normal mounted filesystem.
-4. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
-5. Measure memory reduction, restore latency, and exact token parity before making any performance claim.
+1. Implement directory-wide generation-manifest enumeration and restart recovery, including malformed names, duplicate/conflicting generations, orphan temp files, invalid manifests, and crash-state handling.
+2. Validate each manifest inventory against actual block records: unique and in-range physical slots, complete logical-block coverage, exact byte totals, matching session/model/generation identity.
+3. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
+4. Validate the managed regular-file backend only inside a dedicated temporary directory on the normal mounted filesystem.
+5. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
+6. Measure memory reduction, restore latency, and exact token parity before making any performance claim.
