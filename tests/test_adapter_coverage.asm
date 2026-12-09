@@ -133,8 +133,8 @@ test_fail2: mov edi, 2; jmp test_exit
 test_fail3: mov edi, 3; jmp test_exit
 test_fail4: mov edi, 4; jmp test_exit
 test_fail5: mov edi, 5; jmp test_exit
-test_fail6: mov edi, 6; jmp test_exit
-test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
+test_fail6: mov edi, 12; jmp test_exit
+test_fail10: mov edi, 10; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
