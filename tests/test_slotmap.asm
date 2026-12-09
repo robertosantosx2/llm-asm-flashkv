@@ -90,6 +90,52 @@ _start:
     cmp     rax, -EINVAL
     jne     .fail
 
+    ; Recovery can mark persisted slots before normal allocations resume.
+    lea     rdi, [rsp]
+    mov     esi, 3
+    mov     edx, 8
+    call    flashkv_slotmap_init
+    test    rax, rax
+    jnz     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    mov     edx, 2
+    call    flashkv_slot_mark_used
+    test    rax, rax
+    jnz     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    mov     edx, 2
+    call    flashkv_slot_mark_used
+    cmp     rax, -EALREADY
+    jne     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    call    flashkv_slot_alloc
+    test    rax, rax
+    jnz     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    call    flashkv_slot_alloc
+    cmp     rax, 1
+    jne     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    call    flashkv_slot_alloc
+    cmp     rax, -ENOSPC
+    jne     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    mov     edx, 2
+    call    flashkv_slot_release
+    test    rax, rax
+    jnz     .fail
+    lea     rdi, [rsp]
+    mov     esi, 3
+    call    flashkv_slot_alloc
+    cmp     rax, 2
+    jne     .fail
+
     xor     edi, edi
     jmp     .exit
 .fail:
