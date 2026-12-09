@@ -32,7 +32,7 @@ The standalone repository now has the following CI-backed milestones:
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
 | Session slotmap reconstruction | Rebuild occupancy bitmap from valid matching records | Complete |
 | Logical block index | Fixed-capacity insert/lookup, idempotence, duplicate conflict rejection | Complete |
-| Index recovery rebuild | Populate index from validated records for one session/model | Pending |
+| Index recovery rebuild | Rebuild session/model logical-ID index from validated records | Complete |
 | Batch scheduler | Bounded queue, backpressure, generation-safe completion | Pending |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Real filesystem/SSD and end-to-end inference measurements | Pending |
