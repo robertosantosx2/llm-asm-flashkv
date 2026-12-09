@@ -639,6 +639,31 @@ _start:
     jne .fail_cleanup_file
     mov r15d, 28
     mov [abs flashkv_test_stage], r15d
+
+    ; Diagnose scan output before sorting: both candidates must carry
+    ; distinct non-zero generations and the same expected session identity.
+    mov rax, [abs candidate_buffer + 64]
+    mov rdx, [abs candidate_buffer + 160]
+    test rax, rax
+    jz .scan_generation_invalid
+    test rdx, rdx
+    jz .scan_generation_invalid
+    cmp rax, rdx
+    je .scan_generation_duplicate
+    lea rsi, [abs expected_session]
+    lea rdi, [abs candidate_buffer + 72]
+    mov ecx, 16
+    cld
+    repe cmpsb
+    jne .scan_session_first_invalid
+    lea rsi, [abs expected_session]
+    lea rdi, [abs candidate_buffer + 168]
+    mov ecx, 16
+    cld
+    repe cmpsb
+    jne .scan_session_second_invalid
+    mov r15d, 142
+    mov [abs flashkv_test_stage], r15d
     lea rdi, [abs candidate_buffer]
     mov esi, 2
     mov edx, 4
@@ -654,6 +679,18 @@ _start:
     je .second_generation_ok
     mov r15d, eax                 ; expose unexpected generation in exit status
     mov [abs flashkv_test_stage], r15d
+    jmp .fail_cleanup_file
+.scan_generation_invalid:
+    mov dword [abs flashkv_test_stage], 143
+    jmp .fail_cleanup_file
+.scan_generation_duplicate:
+    mov dword [abs flashkv_test_stage], 144
+    jmp .fail_cleanup_file
+.scan_session_first_invalid:
+    mov dword [abs flashkv_test_stage], 145
+    jmp .fail_cleanup_file
+.scan_session_second_invalid:
+    mov dword [abs flashkv_test_stage], 146
     jmp .fail_cleanup_file
 .sort_count_failed:
     mov r15d, eax
