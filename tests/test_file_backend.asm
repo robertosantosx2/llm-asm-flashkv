@@ -7,6 +7,7 @@ GLOBAL _start
 %include "asm/crc32c.asm"
 %include "asm/block_record.asm"
 %include "asm/slotmap.asm"
+%include "asm/block_index.asm"
 %include "asm/record_store.asm"
 
 %define AT_FDCWD       -100
@@ -292,6 +293,44 @@ _start:
     mov     esi, 2
     call    flashkv_slot_alloc
     cmp     rax, 1
+    jne     .fail_cleanup
+    xor     byte [r14 + 24], 1
+
+    ; Rebuild the logical-ID index from the same validated session records.
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     rdx, rsp
+    mov     ecx, 2
+    mov     r8d, 8192
+    mov     r9, r14
+    call    flashkv_index_rebuild
+    cmp     rax, 1
+    jne     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    mov     rdx, 0x8877665544332211
+    call    flashkv_index_lookup
+    cmp     rax, 1
+    jne     .fail_cleanup
+    cmp     rdx, 9
+    jne     .fail_cleanup
+
+    ; A mismatched model fingerprint must rebuild an empty logical-ID index.
+    xor     byte [r14 + 24], 1
+    mov     rdi, r12
+    mov     rsi, r15
+    mov     rdx, rsp
+    mov     ecx, 2
+    mov     r8d, 8192
+    mov     r9, r14
+    call    flashkv_index_rebuild
+    test    rax, rax
+    jnz     .fail_cleanup
+    mov     rdi, rsp
+    mov     esi, 2
+    mov     rdx, 0x8877665544332211
+    call    flashkv_index_lookup
+    cmp     rax, -2
     jne     .fail_cleanup
     xor     byte [r14 + 24], 1
 
