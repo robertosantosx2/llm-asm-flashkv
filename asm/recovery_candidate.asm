@@ -31,11 +31,6 @@ flashkv_recovery_next_verified:
     test    r9, r9
     jz      .pipeline_invalid
 
-    mov     r10, [rsp + 8]          ; bitmap bytes
-    mov     r11, [rsp + 16]         ; data fd
-    mov     rax, [rsp + 24]         ; slot count
-    mov     rcx, [rsp + 32]         ; file limit
-
     push    rbx
     push    rbp
     push    r12
@@ -50,10 +45,15 @@ flashkv_recovery_next_verified:
     mov     r15, rcx                ; manifest capacity
     mov     rbx, r8                 ; record scratch
     mov     rbp, r9                 ; slot bitmap
-    mov     [rsp], r10              ; bitmap bytes
-    mov     [rsp + 8], r11          ; data fd
+    ; Original stack args are now at +96, +104, +112, +120.
+    mov     rax, [rsp + 96]
+    mov     [rsp], rax              ; bitmap bytes
+    mov     rax, [rsp + 104]
+    mov     [rsp + 8], rax          ; data fd
+    mov     rax, [rsp + 112]
     mov     [rsp + 16], rax         ; slot count
-    mov     [rsp + 24], rcx         ; file limit
+    mov     rax, [rsp + 120]
+    mov     [rsp + 24], rax         ; file limit
 
     ; Obtain one canonical candidate; EOF and errors propagate unchanged.
     mov     rdi, r12
