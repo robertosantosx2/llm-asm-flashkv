@@ -95,17 +95,18 @@ flashkv_adapter_coverage_validate:
 
     ; Adapter identity must exactly match the validated manifest.
     ; Compare the 32-byte model fingerprint as four fixed qwords.
+    mov     rdx, [rsp + 40]
     mov     rax, [r12 + 40]
-    cmp     rax, [rsp + 40]
+    cmp     rax, [rdx]
     jne     .stale
     mov     rax, [r12 + 48]
-    cmp     rax, [rsp + 48]
+    cmp     rax, [rdx + 8]
     jne     .stale
     mov     rax, [r12 + 56]
-    cmp     rax, [rsp + 56]
+    cmp     rax, [rdx + 16]
     jne     .stale
     mov     rax, [r12 + 64]
-    cmp     rax, [rsp + 64]
+    cmp     rax, [rdx + 24]
     jne     .stale
     ; This implementation accepts contract v1 only; both manifest and
     ; adapter expectation must name v1. Future versions need a new validator.
