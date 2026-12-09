@@ -341,6 +341,42 @@ _start:
     test rax, rax
     js .fail_cleanup_file
 
+    ; Create a second, fully valid immutable generation (43) at physical slot 0.
+    mov qword [abs record_metadata], 43
+    mov qword [abs record_metadata + 64], 8
+    lea rdi, [abs record_buffer]
+    lea rsi, [abs recovery_payload]
+    mov edx, 4
+    lea rcx, [abs record_metadata]
+    call flashkv_record_build
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov rdi, r13
+    lea rsi, [abs record_buffer]
+    mov edx, 4096
+    xor ecx, ecx                    ; physical slot 0
+    mov r8d, 8192
+    call flashkv_record_commit
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov qword [abs manifest_metadata], 43
+    lea rdi, [abs manifest_buffer]
+    mov esi, 4096
+    lea rdx, [abs manifest_metadata]
+    lea rcx, [abs entry_second]
+    mov r8d, 1
+    call flashkv_manifest_build
+    cmp rax, 152
+    jne .fail_cleanup_file
+    mov rdi, r12
+    lea rsi, [abs manifest_temp_name2]
+    lea rdx, [abs manifest_mismatch_name]
+    lea rcx, [abs manifest_buffer]
+    mov r8d, 152
+    call flashkv_manifest_publish_at
+    test rax, rax
+    jnz .fail_cleanup_file
+
     ; Build the explicit caller-owned scanner workspace.
     mov qword [abs scan_config + 0], 0
     mov [abs scan_config + 0], r13
@@ -361,9 +397,24 @@ _start:
     mov qword [abs scan_config + 80], 8
     lea rax, [abs candidate_buffer]
     mov [abs scan_config + 88], rax
-    mov qword [abs scan_config + 96], 4
+    mov qword [abs scan_config + 96], 1
     lea rax, [abs candidate_count]
     mov [abs scan_config + 104], rax
+    ; Two valid generations with capacity one must fail, never truncate.
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -7                     ; E2BIG
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_count], 0
+    jne .fail_cleanup_file
+    mov qword [abs scan_config + 96], 4
+
     ; Inject openat, fstat and pread failures through compile-time-only hooks.
     mov eax, 8
     mov edi, r12d
@@ -429,11 +480,19 @@ _start:
     mov rdi, r12
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
-    cmp rax, 1
+    cmp rax, 2
     jne .fail_cleanup_file
-    cmp qword [abs candidate_count], 1
+    cmp qword [abs candidate_count], 2
     jne .fail_cleanup_file
-    cmp qword [abs candidate_buffer + 64], 42
+    lea rdi, [abs candidate_buffer]
+    mov esi, 2
+    mov edx, 4
+    call flashkv_recovery_sort_candidates
+    cmp rax, 2
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_buffer + 64], 43
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_buffer + 160], 42
     jne .fail_cleanup_file
     lea rsi, [abs expected_session]
     lea rdi, [abs candidate_buffer + 72]
@@ -660,6 +719,11 @@ manifest_metadata:
 entry_one:
     dq 7
     dq 1
+    dd 4
+    dd 0
+entry_second:
+    dq 8
+    dq 0
     dd 4
     dd 0
 entries_duplicate_slot:
