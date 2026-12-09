@@ -67,7 +67,7 @@ A block is visible as VALID only after payload and metadata have been written an
 
 The NASM request pool provides fixed-capacity 64-byte descriptors with explicit FREE, RESERVED, QUEUED, IN_FLIGHT, COMPLETING, COMPLETE, and ERROR states. Reservation, worker claim, completion ownership, and recycle use atomic compare-exchange. Each descriptor carries operation, checked file offset, buffer, length, generation, and result. Completion rechecks generation after acquiring COMPLETING so a stale worker cannot publish into a recycled descriptor.
 
-The pool is a lifecycle primitive, not yet a dispatcher or asynchronous kernel-I/O backend. Workers still execute the synchronous exact-I/O helpers. A future batch dispatcher must add bounded submission/finish loops, backpressure, and measured overlap where the OS I/O path supports it.
+The synchronous batch dispatcher scans a fixed descriptor capacity, claims queued work, executes exact positional reads/writes, and publishes byte counts or negative errno results through the generation-safe completion path. Queue capacity is the backpressure boundary. This dispatcher is not an asynchronous kernel-I/O backend and does not overlap inference compute; async submission/finish and measured overlap remain future work.
 
 ## 7. Storage safety and syscall layer
 
