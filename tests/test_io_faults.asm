@@ -15,61 +15,61 @@ GLOBAL _start
 SECTION .text
 _start:
     mov eax, SYS_memfd_create
-    lea rdi, [rel memfd_name]
+    lea rdi, [abs memfd_name]
     xor esi, esi
     syscall
     test rax, rax
     js .fail
     mov r12, rax
 
-    mov qword [rel fault_syscall], 18
-    mov qword [rel fault_kind], 1
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 1
     mov rdi, r12
-    lea rsi, [rel source_data]
+    lea rsi, [abs source_data]
     mov edx, 8
     xor ecx, ecx
     call flashkv_pwrite_full
     cmp rax, 8
     jne .fail_close
 
-    mov qword [rel fault_syscall], 18
-    mov qword [rel fault_kind], 2
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 2
     mov rdi, r12
-    lea rsi, [rel source_data]
+    lea rsi, [abs source_data]
     mov edx, 8
     mov ecx, 8
     call flashkv_pwrite_full
     cmp rax, 8
     jne .fail_close
 
-    mov qword [rel fault_syscall], 17
-    mov qword [rel fault_kind], 1
+    mov qword [abs fault_syscall], 17
+    mov qword [abs fault_kind], 1
     mov rdi, r12
-    lea rsi, [rel read_data]
+    lea rsi, [abs read_data]
     mov edx, 8
     xor ecx, ecx
     call flashkv_pread_full
     cmp rax, 8
     jne .fail_close
-    mov rax, [rel read_data]
-    cmp rax, [rel source_data]
+    mov rax, [abs read_data]
+    cmp rax, [abs source_data]
     jne .fail_close
 
-    mov qword [rel fault_syscall], 17
-    mov qword [rel fault_kind], 2
+    mov qword [abs fault_syscall], 17
+    mov qword [abs fault_kind], 2
     mov rdi, r12
-    lea rsi, [rel read_data]
+    lea rsi, [abs read_data]
     mov edx, 8
     mov ecx, 8
     call flashkv_pread_full
     cmp rax, 8
     jne .fail_close
-    mov rax, [rel read_data]
-    cmp rax, [rel source_data]
+    mov rax, [abs read_data]
+    cmp rax, [abs source_data]
     jne .fail_close
 
-    mov qword [rel fault_syscall], 75
-    mov qword [rel fault_kind], 3
+    mov qword [abs fault_syscall], 75
+    mov qword [abs fault_kind], 3
     mov rdi, r12
     call flashkv_fdatasync
     cmp rax, -EIO
@@ -101,12 +101,12 @@ _start:
 ; Syscall ABI: rax=number, args in rdi/rsi/rdx/r10/r8/r9.
 ; fault_kind: 1 => one EINTR; 2 => one 2-byte short transfer; 3 => -EIO.
 flashkv_test_syscall:
-    cmp rax, [rel fault_syscall]
+    cmp rax, [abs fault_syscall]
     jne .real
-    mov r11, [rel fault_kind]
+    mov r11, [abs fault_kind]
     test r11, r11
     jz .real
-    mov qword [rel fault_kind], 0
+    mov qword [abs fault_kind], 0
     cmp r11, 1
     je .eintr
     cmp r11, 2
