@@ -270,13 +270,15 @@ _start:
     lea rcx, [abs manifest_buffer]
     mov r8d, 152
     call flashkv_manifest_publish_at
-    mov dword [abs flashkv_test_stage], 131
-    test rax, rax
-    jz .first_manifest_published
     mov [abs flashkv_test_publish_errno], rax
-    mov r15d, [abs flashkv_manifest_test_phase]
-    add r15d, 100
-    mov [abs flashkv_test_stage], r15d
+    mov eax, [abs flashkv_manifest_test_phase]
+    mov [abs flashkv_test_publish_phase], eax
+    mov dword [abs flashkv_test_stage], 131
+    cmp qword [abs flashkv_test_publish_errno], 0
+    je .first_manifest_published
+    ; Encode phase in the hundreds and retain errno in the dedicated qword.
+    add eax, 160
+    mov [abs flashkv_test_stage], eax
     jmp .fail_cleanup_file
 .first_manifest_published:
     mov r15d, 14
@@ -1135,6 +1137,7 @@ flashkv_test_vr_bitmap_ptr: resq 1
 flashkv_test_vr_last_slot: resq 1
 flashkv_test_vr_last_bitmap: resd 1
 flashkv_test_publish_errno: resq 1
+flashkv_test_publish_phase: resd 1
 record_scratch: resb 4096
 manifest_buffer: resb 4096
 bitmap_buffer: resb 8
