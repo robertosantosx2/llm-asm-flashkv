@@ -4,7 +4,7 @@
 
 **PASS — standalone NASM build, deterministic correctness suite, and static ELF inspection.**
 
-This report records the first successful local validation on the MSI. It validates the standalone storage-core test executables; it does not qualify end-to-end KV-cache integration or storage performance.
+This report records the first successful local validation on the MSI at commit `f50e98f`. It covered seven test executables. Two deterministic fault-injection executables were added later and pass GitHub Actions CI, but are not yet included in a new MSI run. This report does not qualify end-to-end KV-cache integration or storage performance.
 
 ## Reproducibility
 
