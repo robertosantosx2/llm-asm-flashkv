@@ -344,7 +344,14 @@ _start:
     mov r8d, 2
     call flashkv_manifest_build
     cmp rax, 176
-    jne .fail_cleanup_file
+    je .duplicate_manifest_built
+    mov r15d, eax
+    neg r15d
+    and r15d, 0xff
+    or r15d, 0x300              ; expose duplicate-manifest build result
+    mov [abs flashkv_test_stage], r15d
+    jmp .fail_cleanup_file
+.duplicate_manifest_built:
     sub rsp, 16
     lea rax, [abs bitmap_buffer]
     mov [rsp], rax
