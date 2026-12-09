@@ -187,7 +187,7 @@ check: all
 	@echo "PASS: live bounded getdents64 syscall and directory record iteration"
 	@$(RECOVERY_CATALOG_BIN) || { echo "FAIL: recovery catalog test"; exit 1; }
 	@echo "PASS: bounded generation catalog, duplicate rejection and session conflict reporting"
-	@$(ADAPTER_COVERAGE_BIN) || { echo "FAIL: adapter coverage test"; exit 1; }
+	@$(ADAPTER_COVERAGE_BIN) || { rc=$?; echo "FAIL: adapter coverage test exit=$rc"; exit $rc; }
 	@echo "PASS: exact adapter identity, tensor coverage, gap/overlap and duplicate rejection"
 
 inspect: all
