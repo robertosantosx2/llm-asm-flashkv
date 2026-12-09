@@ -27,7 +27,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Session-scoped index rebuild from persisted records; validates the logical ID/slot/generation mapping and excludes a mismatched model fingerprint.
 - Request-pool lifecycle: reserve, publish, claim, complete/error, result retrieval, recycle, exhaustion, invalid ranges, cancellation, and stale-generation rejection.
 - Batch dispatch integration: queued write, successful readback, EOF read error, and per-request completion results.
-- Test-only syscall hook: one-shot `EINTR`, short positive `pread64`/`pwrite64`, and `fdatasync` error propagation; production builds retain direct syscalls.
+- Test-only syscall hook: one-shot `EINTR`, short positive `pread64`/`pwrite64`, `ENOSPC` propagation, and `fdatasync` error handling; production builds retain direct syscalls.
 - Record-commit fault injection at each of the three `fdatasync` barriers: phase-1/phase-2 failures recover as cache misses; phase-3 failure is treated as indeterminate and recovery may return only a complete CRC-valid record or a miss, never a torn hit.
 - Static ELF / no dynamic section inspection in CI.
 
