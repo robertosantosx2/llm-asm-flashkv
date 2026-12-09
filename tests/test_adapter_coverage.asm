@@ -94,7 +94,7 @@ _start:
     xor edi, edi
     jmp test_exit
 test_fail1: mov edi, 1; jmp test_exit
-test_fail2: mov edi, 2; jmp test_exit
+test_fail2: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
