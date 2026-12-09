@@ -129,8 +129,10 @@ flashkv_manifest_build:
     mov     [r12 + 16], rax
     lea     rdi, [r12 + 24]
     lea     rsi, [r14 + 8]
-    mov     ecx, 48
+    mov     ecx, 56
     rep movsb
+    mov     rax, [r14 + 64]
+    mov     [r12 + 80], rax
     mov     dword [r12 + 88], MANIFEST_PAYLOAD
     mov     dword [r12 + 92], MANIFEST_ENTRY_BYTES
     mov     [r12 + 96], ebx
@@ -302,7 +304,7 @@ flashkv_manifest_matches:
     jne     .matches_stale
     lea     rdi, [r12 + 24]
     lea     rsi, [r13 + 8]
-    mov     ecx, 48
+    mov     ecx, 56
     cld
     repe cmpsb
     jne     .matches_stale
