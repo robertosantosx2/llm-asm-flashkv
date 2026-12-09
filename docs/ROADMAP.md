@@ -11,7 +11,7 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 | 4 | Bounded batch scheduler and completion state machine | 1–2 weeks | Queue saturation, backpressure, stale-generation and error tests |
 | 5 | llm.asm adapter and opt-in feature gate | 1–2 weeks | Default path unchanged; unsupported models reject/fallback safely |
 | 6 | MSI validation and performance characterization | 3–5 days | Reproducible CPU/RAM/SSD baseline and token parity |
-| 7 | Residency policy, session parking and prefetch | 2–4 weeks | Demonstrated memory benefit; no semantic drift; prefetch only if beneficial |
+| 7 | Session-level commit, transactional park/restore, then residency policy | 2–4 weeks | Complete inventory, crash-safe session commit, staged restore, exact KV/token parity; prefetch only if beneficial |
 | 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
 
 A functional prototype is expected after phases 0–4. A validated llm.asm adapter follows phases 5–6. Advanced sparse/model-specific scheduling is explicitly not a prerequisite for the first upstream proposal.
@@ -37,22 +37,24 @@ The standalone repository now has the following CI-backed milestones:
 | Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
 | Async overlap | Kernel async I/O and measured compute/I/O overlap | Pending |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
-| MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **Partial PASS** — see [MSI validation report](MSI_VALIDATION.md); filesystem/SSD and end-to-end inference measurements remain pending |
+| MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `f50e98f`; see [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. No MSI result is claimed.
+“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. The standalone build, deterministic tests, and static ELF inspection passed on the MSI at commit `f50e98f`. No filesystem/SSD performance or end-to-end inference result is claimed.
 
 ## Priority order
 
 1. Correctness and safety.
-2. Exact compatibility with the current KV representation.
-3. Useful memory-capacity/session lifecycle behavior.
-4. Batching and overlap.
-5. Measured performance.
-6. Model-specific sparse retrieval, only if a model exposes the necessary selection contract.
+2. Define and test complete session inventory plus crash-safe session-level commit.
+3. Exact compatibility with the current KV representation.
+4. Transactional park/restore with staged publication and exact byte parity.
+5. Useful memory-capacity/session lifecycle behavior.
+6. Batching and overlap.
+7. Measured performance.
+8. Model-specific sparse retrieval, only if a model exposes the necessary selection contract.
 
 ## MSI validation matrix
 
-The first target is the user's x86-64 MSI: Intel Core i7-12650H, 16 logical CPUs, 16 GB RAM, RTX 3050 Laptop 4 GB (SM86), AVX2 and AVX-VNNI. The initial storage backend is CPU/NASM only; GPU-direct MFlashKV is not supported on this GPU.
+The first target is the x86-64 MSI: Intel Core i7-12650H, 16 logical CPUs, 16 GB RAM, RTX 3050 Laptop 4 GB (SM86), AVX2 and AVX-VNNI. The initial storage backend is CPU/NASM only; GPU-direct MFlashKV is not supported on this GPU.
 
 Test separately:
 - ordinary in-memory KV baseline;
