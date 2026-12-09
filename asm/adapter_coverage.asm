@@ -256,16 +256,20 @@ flashkv_adapter_coverage_validate:
     jmp     .return
 
 .stale:
-    mov     rax, -ESTALE
+    mov     eax, -ESTALE
+    cdqe
     jmp     .return
 .bad:
-    mov     rax, -EBADMSG
+    mov     eax, -EBADMSG
+    cdqe
     jmp     .return
 .overflow:
-    mov     rax, -EOVERFLOW
+    mov     eax, -EOVERFLOW
+    cdqe
     jmp     .return
 .invalid_stack:
-    mov     rax, -EINVAL
+    mov     eax, -EINVAL
+    cdqe
 .return:
     add     rsp, 88
     pop     r15
