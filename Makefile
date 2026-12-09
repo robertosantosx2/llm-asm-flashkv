@@ -130,9 +130,9 @@ check: all
 	@echo "PASS: injected EINTR, short I/O, ENOSPC, and fdatasync error handling"
 	@$(COMMIT_FAULT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: commit fault test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: commit failure at each durability barrier; no torn record accepted"
-	@$(${bin}) || { echo "FAIL: ${msg}"; exit 1; }
+	@$(MANIFEST_BIN) || { echo "FAIL: session manifest test"; exit 1; }
 	@echo "PASS: session manifest canonical encoding, identity, checksums and inventory bounds"
-	@$(${bin}) || { echo "FAIL: ${msg}"; exit 1; }
+	@$(MANIFEST_IO_BIN) || { echo "FAIL: session manifest publication test"; exit 1; }
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
 
 inspect: all
