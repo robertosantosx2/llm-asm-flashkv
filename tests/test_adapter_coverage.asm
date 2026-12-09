@@ -175,6 +175,7 @@ _start:
     test edi, edi
     jz .exit_now
     mov ebx, edi
+    mov eax, edi
     add al, 0x30
     mov byte [rel failure_code], al
     mov eax, 1
