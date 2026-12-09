@@ -63,11 +63,11 @@ FREE -> RESERVED -> WRITING -> VALID -> READING -> RESIDENT
 
 A block is visible as VALID only after payload and metadata have been written and verified according to the selected commit protocol. Interrupted writes must be treated as invalid. Generation counters prevent stale references from aliasing newly allocated blocks.
 
-## 6. Batching
+## 6. Batching and request lifecycle
 
-Requests are collected into bounded batches. Each request carries an operation, logical block ID, checked file offset, payload length, buffer address, and generation. Submission and completion are separate phases so independent compute may overlap I/O when the kernel/filesystem path supports it.
+The NASM request pool provides fixed-capacity 64-byte descriptors with explicit FREE, RESERVED, QUEUED, IN_FLIGHT, COMPLETING, COMPLETE, and ERROR states. Reservation, worker claim, completion ownership, and recycle use atomic compare-exchange. Each descriptor carries operation, checked file offset, buffer, length, generation, and result. Completion rechecks generation after acquiring COMPLETING so a stale worker cannot publish into a recycled descriptor.
 
-Queue depth is bounded and configurable. Backpressure is mandatory; unbounded request accumulation is forbidden. Completion processing validates the request generation and result before changing block residency.
+The pool is a lifecycle primitive, not yet a dispatcher or asynchronous kernel-I/O backend. Workers still execute the synchronous exact-I/O helpers. A future batch dispatcher must add bounded submission/finish loops, backpressure, and measured overlap where the OS I/O path supports it.
 
 ## 7. Storage safety and syscall layer
 
