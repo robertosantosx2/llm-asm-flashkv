@@ -37,9 +37,9 @@ make check
 make inspect
 ```
 
-The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construction, validation, exact-I/O loops, and the ordered durable commit sequence are implemented. Bounded block allocation, recovery scanning, crash/fault injection at each commit phase, and KV integration are not implemented yet.
+The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construction, validation, exact-I/O loops, ordered durable commit, bounded recovery scanning, slot allocation, logical indexing, request lifecycle, and synchronous dispatch are implemented. Remaining work includes syscall fault injection (not only simulated torn states), async I/O overlap, model-aware KV packing/residency, exact inference parity, and MSI performance validation.
 
-## Required future test groups
+## Remaining test groups
 
 - Layout: block boundaries, partial final blocks, per-layer/head mapping, alignment.
 - Metadata: magic/version/reserved bytes, model fingerprint, generation, header and payload checksum.
