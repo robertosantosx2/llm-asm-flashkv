@@ -226,6 +226,30 @@ _start:
     jne     .fail_cleanup
     xor     byte [r14 + 24], 1
 
+    ; Bounded recovery scan skips the invalid first slot and finds the second.
+    mov     rdi, r12
+    mov     rsi, r15
+    xor     edx, edx
+    mov     ecx, 8192
+    mov     r8, r14
+    mov     r9d, 2
+    call    flashkv_record_scan_next
+    cmp     rax, 4096
+    jne     .fail_cleanup
+
+    ; A stale model fingerprint must not be returned by recovery scanning.
+    xor     byte [r14 + 24], 1
+    mov     rdi, r12
+    mov     rsi, r15
+    xor     edx, edx
+    mov     ecx, 8192
+    mov     r8, r14
+    mov     r9d, 2
+    call    flashkv_record_scan_next
+    cmp     rax, -2                 ; -ENOENT: no matching record
+    jne     .fail_cleanup
+    xor     byte [r14 + 24], 1
+
     ; Close must succeed.
     mov     rdi, r12
     call    flashkv_close
