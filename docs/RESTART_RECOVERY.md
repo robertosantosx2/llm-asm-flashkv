@@ -1,6 +1,6 @@
 # Restart enumeration and recovery design
 
-Status: design contract plus parser foundation. The manifest codec, durable no-replace publisher, bounded single-file loader, bounded Linux dirent64 parser, and canonical manifest filename decoder exist. The syscall-driven directory scanner and record-set verifier remain unimplemented. No session is considered recoverable merely because a filename or manifest header exists.
+Status: design contract plus bounded enumeration foundation. The manifest codec, durable no-replace publisher, bounded single-file loader, Linux dirent64 syscall reader/parser, canonical filename decoder, and caller-state candidate iterator exist. Safe candidate open/manifest identity verification and record-set verification remain unimplemented. No session is considered recoverable merely because a filename or manifest header exists.
 
 ## Goals and non-goals
 
@@ -24,15 +24,12 @@ The publisher API continues to accept basenames from its caller. The session man
 
 ## Enumeration contract
 
-The parser foundation is implemented in `asm/restart_enumeration.asm`. `flashkv_getdents64_read` issues Linux x86-64 `getdents64` with a caller-owned buffer capped at 1 MiB and retries `EINTR`; `flashkv_getdents64_next` validates one returned dirent64 record (minimum size, `d_reclen`, buffer extent, non-empty NUL-terminated name) and returns the next byte cursor. `flashkv_manifest_name_parse` accepts only the exact 57-byte lowercase canonical filename and decodes the 16-byte session ID plus non-zero generation into caller-owned storage. The new live syscall test opens `/tmp`, reads a directory batch, and parses every returned record. CI run [#312](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48291096145) passes the 13-executable build, correctness suite, and static ELF inspection. This is a tested syscall primitive, not yet the stateful candidate scanner.\n\nThe next scanner implementation should expose a bounded NASM API over an already-open directory descriptor, retain a caller-owned buffer/cursor across batches, and use the syscall reader above. It must:
+The parser foundation is implemented in `asm/restart_enumeration.asm`. `flashkv_getdents64_read` issues Linux x86-64 `getdents64` with a caller-owned buffer capped at 1 MiB and retries `EINTR`; `flashkv_getdents64_next` validates one returned dirent64 record (minimum size, `d_reclen`, buffer extent, non-empty NUL-terminated name) and returns the next byte cursor. `flashkv_manifest_name_parse` accepts only the exact 57-byte lowercase canonical filename and decodes the 16-byte session ID plus non-zero generation into caller-owned storage. The new live syscall test opens `/tmp`, reads a directory batch, and parses every returned record. CI run [#312](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48291096145) passes the 13-executable build, correctness suite, and static ELF inspection. `flashkv_manifest_enum_next` now retains a caller-owned directory fd/buffer/cursor/EOF state, refills bounded batches, skips unrelated names, returns one canonical candidate at a time, and fails closed on malformed names in the reserved `s-` namespace. The iterator does not open files; safe `openat(O_NOFOLLOW)` plus regular-file and manifest validation is the next gate.\n\nThe iterator API is the first bounded scanner layer over an already-open directory descriptor. The next implementation step is safe candidate opening and manifest identity verification. It must:
 
-1. Enumerate entries with Linux `getdents64` using a caller-owned bounded buffer.
-2. Validate every directory record before advancing: minimum record size, record length within returned bytes, NUL-terminated name within the record, and no arithmetic overflow.
-3. Ignore ordinary unrelated files and known temporary names. A name claiming the committed-manifest namespace but failing the exact canonical grammar must be reported as malformed; it must not be followed or deleted.
-4. For each canonical candidate, open relative to the trusted directory fd with `O_NOFOLLOW`, require a regular file, and use the bounded loader to validate exact file length, manifest CRCs, canonical inventory and reserved fields.
-5. Compare filename session/generation to the validated manifest session/generation. Reject mismatches.
-6. Return candidates incrementally or into an explicitly bounded caller buffer. Never allocate based on untrusted directory contents and never silently truncate results.
-7. Treat read/permission/I/O errors as recovery errors, not as evidence that a session is absent.
+1. For each canonical candidate, open relative to the trusted directory fd with `O_NOFOLLOW`, require a regular file, and use the bounded loader to validate exact file length, manifest CRCs, canonical inventory and reserved fields.
+2. Compare filename session/generation to the validated manifest session/generation. Reject mismatches.
+3. Return candidates incrementally or into an explicitly bounded caller buffer. Never allocate based on untrusted directory contents and never silently truncate results.
+4. Treat read/permission/I/O errors as recovery errors, not as evidence that a session is absent.
 
 The scanner must not trust `d_type`; symlinks, directories, devices and other non-regular objects must be rejected by the safe open/fstat path if they occupy a canonical manifest name.
 
