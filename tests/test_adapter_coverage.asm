@@ -14,10 +14,10 @@ GLOBAL _start
 SECTION .text
 _start:
     ; Build canonical manifest: two logical blocks totaling 4000 bytes.
-    lea rdi, [rel manifest]
+    lea rdi, [abs manifest]
     mov esi, 8192
-    lea rdx, [rel metadata]
-    lea rcx, [rel entries]
+    lea rdx, [abs metadata]
+    lea rcx, [abs entries]
     mov r8d, 2
     call flashkv_manifest_build
     cmp rax, 176
@@ -27,90 +27,90 @@ _start:
     call .validate
     test rax, rax
     jnz .fail
-    cmp byte [rel bitmap], 3
+    cmp byte [abs bitmap], 3
     jne .fail
 
     ; Fingerprint mismatch must be a compatibility rejection.
-    xor byte [rel expected], 1
+    xor byte [abs expected], 1
     call .validate
     cmp rax, -ESTALE
     jne .fail
-    xor byte [rel expected], 1
+    xor byte [abs expected], 1
 
     ; Adapter contract version mismatch.
-    inc dword [rel expected + 32]
+    inc dword [abs expected + 32]
     call .validate
     cmp rax, -ESTALE
     jne .fail
-    dec dword [rel expected + 32]
+    dec dword [abs expected + 32]
 
     ; Expected KV type mismatch.
-    inc dword [rel expected + 36]
+    inc dword [abs expected + 36]
     call .validate
     cmp rax, -ESTALE
     jne .fail
-    dec dword [rel expected + 36]
+    dec dword [abs expected + 36]
 
     ; Gap and overlap in the second range.
-    mov qword [rel ranges + 40 + 16], 3969
+    mov qword [abs ranges + 40 + 16], 3969
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov qword [rel ranges + 40 + 16], 3967
+    mov qword [abs ranges + 40 + 16], 3967
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov qword [rel ranges + 40 + 16], 3968
+    mov qword [abs ranges + 40 + 16], 3968
 
     ; Duplicate manifest entry index.
-    mov dword [rel ranges + 40], 0
+    mov dword [abs ranges + 40], 0
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov dword [rel ranges + 40], 1
+    mov dword [abs ranges + 40], 1
 
     ; Logical block ID mismatch.
-    mov qword [rel ranges + 40 + 8], 21
+    mov qword [abs ranges + 40 + 8], 21
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov qword [rel ranges + 40 + 8], 20
+    mov qword [abs ranges + 40 + 8], 20
 
     ; Tensor extent mismatch and tensor element-type mismatch.
-    mov qword [rel tensors + 8], 4001
+    mov qword [abs tensors + 8], 4001
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov qword [rel tensors + 8], 4000
-    mov dword [rel tensors + 4], 2
+    mov qword [abs tensors + 8], 4000
+    mov dword [abs tensors + 4], 2
     call .validate
     cmp rax, -ESTALE
     jne .fail
-    mov dword [rel tensors + 4], 1
+    mov dword [abs tensors + 4], 1
 
     ; Reserved range bytes must remain zero.
-    mov qword [rel ranges + 40 + 32], 1
+    mov qword [abs ranges + 40 + 32], 1
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov qword [rel ranges + 40 + 32], 0
+    mov qword [abs ranges + 40 + 32], 0
 
     ; Range byte length must exactly equal manifest valid_bytes.
-    mov dword [rel ranges + 40 + 24], 31
+    mov dword [abs ranges + 40 + 24], 31
     call .validate
     cmp rax, -EBADMSG
     jne .fail
-    mov dword [rel ranges + 40 + 24], 32
+    mov dword [abs ranges + 40 + 24], 32
 
     ; A second tensor with no complete range coverage must be rejected.
-    mov qword [rel tensors + 16], 6
-    mov dword [rel tensors + 20], 1
-    mov qword [rel tensors + 24], 1
-    mov qword [rel tensors + 8], 3999
-    mov qword [rel tensors + 24], 1
-    mov qword [rel range_count], 2
-    mov qword [rel tensor_count], 2
-    mov qword [rel ranges + 40 + 16], 3968
+    mov qword [abs tensors + 16], 6
+    mov dword [abs tensors + 20], 1
+    mov qword [abs tensors + 24], 1
+    mov qword [abs tensors + 8], 3999
+    mov qword [abs tensors + 24], 1
+    mov qword [abs range_count], 2
+    mov qword [abs tensor_count], 2
+    mov qword [abs ranges + 40 + 16], 3968
     call .validate
     cmp rax, -EBADMSG
     jne .fail
@@ -127,17 +127,17 @@ _start:
 .validate:
     ; Three stack arguments: range_count, bitmap pointer, bitmap byte capacity.
     sub rsp, 32
-    mov rax, [rel range_count]
+    mov rax, [abs range_count]
     mov [rsp + 0], rax
-    lea rax, [rel bitmap]
+    lea rax, [abs bitmap]
     mov [rsp + 8], rax
     mov qword [rsp + 16], 1
-    lea rdi, [rel manifest]
+    lea rdi, [abs manifest]
     mov esi, 176
-    lea rdx, [rel expected]
-    lea rcx, [rel tensors]
-    mov r8, [rel tensor_count]
-    lea r9, [rel ranges]
+    lea rdx, [abs expected]
+    lea rcx, [abs tensors]
+    mov r8, [abs tensor_count]
+    lea r9, [abs ranges]
     call flashkv_adapter_coverage_validate
     add rsp, 32
     ret
