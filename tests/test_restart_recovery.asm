@@ -567,7 +567,7 @@ _start:
     repe cmpsb
     jne .fail_cleanup_file
     mov r15d, 31
-    lea rsi, [abs manifest_mismatch_name]
+    lea rsi, [abs manifest_final_name]
     lea rdi, [abs candidate_buffer]
     mov ecx, 58
     cld
