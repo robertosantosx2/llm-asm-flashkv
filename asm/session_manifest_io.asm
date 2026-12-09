@@ -155,7 +155,7 @@ flashkv_manifest_publish_at:
     mov     r8d, RENAME_NOREPLACE
     syscall
     test    rax, rax
-    js      .publish_return
+    js      .rename_failed
     mov     qword [rsp + 8], 1
 
     ; Persist the directory entry. Failure after rename is indeterminate.
@@ -187,6 +187,10 @@ flashkv_manifest_publish_at:
     syscall
     mov     rax, [rsp + 8]
     jmp     .publish_return
+
+.rename_failed:
+    mov     [rsp + 8], rax
+    jmp     .unlink_temp
 
 .directory_sync_indeterminate:
     mov     rax, -EUCLEAN
