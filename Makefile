@@ -30,31 +30,31 @@ $(MATH_OBJ): $(MATH_TEST) asm/checked_math.asm asm/crc32c.asm | $(BUILD)
 $(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm asm/file_io.asm asm/block_record.asm asm/crc32c.asm asm/record_store.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
+$(RECORD_OBJ): $(RECORD_TEST) asm/block_record.asm asm/crc32c.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(SLOT_OBJ): $(SLOT_TEST) asm/slotmap.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(SLOT_CONCURRENCY_OBJ): $(SLOT_CONCURRENCY_TEST) asm/slotmap.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
 $(MATH_BIN): $(MATH_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(FILE_BIN): $(FILE_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(RECORD_OBJ): $(RECORD_TEST) asm/block_record.asm asm/crc32c.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
-
 $(RECORD_BIN): $(RECORD_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-
-$(SLOT_OBJ): $(SLOT_TEST) asm/slotmap.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
-
 $(SLOT_BIN): $(SLOT_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
-check: all
-
-$(SLOT_CONCURRENCY_OBJ): $(SLOT_CONCURRENCY_TEST) asm/slotmap.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(SLOT_CONCURRENCY_BIN): $(SLOT_CONCURRENCY_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
 	@$(FILE_BIN); rc=$$?; test $$rc -eq 0
