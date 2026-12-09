@@ -13,6 +13,7 @@ GLOBAL _start
 %define SYS_close 3
 %define EINTR 4
 %define EIO 5
+%define ENOSPC 28
 
 SECTION .text
 _start:
@@ -81,6 +82,25 @@ _start:
     test rax, rax
     jnz .fail_close
 
+    ; ENOSPC from a positional write must propagate without retrying as success.
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 4
+    mov rdi, r12
+    lea rsi, [abs source_data]
+    mov edx, 8
+    mov ecx, 16
+    call flashkv_pwrite_full
+    cmp rax, -ENOSPC
+    jne .fail_close
+    ; The one-shot fault is consumed; a subsequent real write must succeed.
+    mov rdi, r12
+    lea rsi, [abs source_data]
+    mov edx, 8
+    mov ecx, 16
+    call flashkv_pwrite_full
+    cmp rax, 8
+    jne .fail_close
+
     mov eax, SYS_close
     mov edi, r12d
     syscall
@@ -101,7 +121,8 @@ _start:
     ud2
 
 ; Syscall ABI: rax=number, args in rdi/rsi/rdx/r10/r8/r9.
-; fault_kind: 1 => one EINTR; 2 => one 2-byte short transfer; 3 => -EIO.
+; fault_kind: 1 => one EINTR; 2 => one 2-byte short transfer;
+; 3 => -EIO; 4 => -ENOSPC.
 flashkv_test_syscall:
     cmp rax, [abs fault_syscall]
     jne .real
@@ -113,7 +134,12 @@ flashkv_test_syscall:
     je .eintr
     cmp r11, 2
     je .short
+    cmp r11, 4
+    je .enospc
     mov rax, -EIO
+    ret
+ .enospc:
+    mov rax, -ENOSPC
     ret
 .eintr:
     mov rax, -EINTR
