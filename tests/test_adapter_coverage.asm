@@ -90,54 +90,54 @@ _start:
     ; A gap between adjacent ranges is rejected.
     mov qword [rel ranges + 56], 5
     RUN_VALIDATOR 1
-    cmp rax, -EBADMSG
+    cmp eax, -EBADMSG
     jne test_fail3
     mov qword [rel ranges + 56], 4
 
     ; An overlap is rejected.
     mov qword [rel ranges + 56], 3
     RUN_VALIDATOR 1
-    cmp rax, -EBADMSG
+    cmp eax, -EBADMSG
     jne test_fail4
     mov qword [rel ranges + 56], 4
 
     ; Duplicate manifest entry index is rejected by the bitmap.
     mov dword [rel ranges + 40], 0
     RUN_VALIDATOR 1
-    cmp rax, -EBADMSG
+    cmp eax, -EBADMSG
     jne test_fail5
     mov dword [rel ranges + 40], 1
 
     ; Wrong logical block identity is stale adapter metadata.
     mov qword [rel ranges + 48], 21
     RUN_VALIDATOR 1
-    cmp rax, -ESTALE
+    cmp eax, -ESTALE
     jne test_fail6
     mov qword [rel ranges + 48], 20
 
     ; Wrong element type is rejected.
     mov dword [rel ranges + 68], 2
     RUN_VALIDATOR 1
-    cmp rax, -ESTALE
+    cmp eax, -ESTALE
     jne test_fail7
     mov dword [rel ranges + 68], 1
 
     ; A model fingerprint mismatch is rejected before range validation.
     mov byte [rel expected_model], 0
     RUN_VALIDATOR 1
-    cmp rax, -ESTALE
+    cmp eax, -ESTALE
     jne test_fail8
     mov byte [rel expected_model], 0x5a
 
     ; Adapter contract version mismatch is rejected through the same ABI path.
     RUN_VALIDATOR 2
-    cmp rax, -ESTALE
+    cmp eax, -ESTALE
     jne test_fail9
 
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
     RUN_VALIDATOR 1
-    cmp rax, -ESTALE
+    cmp eax, -ESTALE
     jne test_fail10
     mov qword [rel tensors + 8], 9
 
@@ -151,25 +151,7 @@ test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 6; jmp test_exit
 test_fail7: mov edi, 7; jmp test_exit
 test_fail8: mov edi, 8; jmp test_exit
- test_fail9:
-    neg eax
-    mov ebx, eax
-    shr eax, 4
-    and eax, 15
-    lea rsi, [rel hex_digits]
-    mov al, [rsi + rax]
-    mov [rel failure_code], al
-    mov eax, ebx
-    and eax, 15
-    mov al, [rsi + rax]
-    mov [rel failure_code + 1], al
-    mov eax, 1
-    mov edi, 1
-    lea rsi, [rel failure_code]
-    mov edx, 2
-    syscall
-    mov edi, 9
-    jmp test_exit_now
+ test_fail9: mov edi, 9; jmp test_exit
 test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
