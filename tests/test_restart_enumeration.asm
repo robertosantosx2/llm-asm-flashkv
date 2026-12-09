@@ -113,7 +113,7 @@ _start:
     lea rax, [abs enum_dirents]
     mov [abs enum_state + 8], rax
     mov qword [abs enum_state + 16], 4096
-    mov qword [abs enum_state + 24], 104
+    mov qword [abs enum_state + 24], 112
     mov qword [abs enum_state + 32], 0
     mov qword [abs enum_state + 40], 1
     lea rdi, [abs enum_state]
@@ -197,10 +197,10 @@ align 8
 enum_dirents:
     dq 1
     dq 1
-    dw 24
+    dw 32
     db 8
     db "other", 0
-    times 24-19-6 db 0
+    times 32-19-6 db 0
     dq 2
     dq 2
     dw 80
@@ -212,8 +212,8 @@ malformed_dirent:
     dq 3
     dw 80
     db 8
-    db "s-not-a-canonical-manifest-name", 0
-    times 80-19-33 db 0
+    db "s-x", 0
+    times 80-19-4 db 0
 
 SECTION .bss
 align 8
