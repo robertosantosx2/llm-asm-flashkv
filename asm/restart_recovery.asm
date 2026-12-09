@@ -452,11 +452,14 @@ flashkv_recovery_scan:
     mov     byte [rdi], 0
     add     rdi, 7
     and     rdi, -8                ; next field at descriptor offset 64
-    mov     rax, [r12 + 56]
-    mov     rax, [rax]
+    ; The candidate identity comes from the already validated manifest
+    ; header. load_candidate has bound that header to the canonical filename;
+    ; do not depend on the mutable filename-parse scratch after record checks.
+    mov     rax, [r12 + 40]
+    mov     rax, [rax + 16]
     mov     [rdi], rax
-    mov     rsi, [r12 + 56]
-    add     rsi, 8
+    mov     rsi, [r12 + 40]
+    add     rsi, 24
     add     rdi, 8
     mov     ecx, 16
     rep movsb
