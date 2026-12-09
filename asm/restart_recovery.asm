@@ -232,8 +232,10 @@ flashkv_manifest_verify_records:
 
     ; Require a file extent that can contain every declared slot.
     mov     rax, r15
+    shr     rax, 52
+    jnz     .vr_overflow
+    mov     rax, r15
     shl     rax, 12
-    jc      .vr_overflow
     cmp     rax, rbp
     ja      .vr_invalid_stack
 
