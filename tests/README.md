@@ -45,7 +45,7 @@ The block-format contract is specified in docs/BLOCK_FORMAT.md. Record construct
 
 - Layout: block boundaries, partial final blocks, per-layer/head mapping, alignment.
 - Metadata: magic/version/reserved bytes, model fingerprint, generation, header and payload checksum.
-- Storage: short read/write, EINTR, ENOSPC, permission errors, invalid path, bounded file size.
+- Storage: ENOSPC, permission errors, invalid path, bounded file size (short I/O and EINTR are covered by deterministic syscall hooks).
 - State machine: illegal transitions, duplicate completion, stale completion, queue saturation.
 - Recovery: truncated header/payload, torn commit, checksum mismatch, interrupted session.
 - Semantics: ordinary KV vs FlashKV exact greedy token parity.
