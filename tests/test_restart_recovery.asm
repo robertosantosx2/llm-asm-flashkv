@@ -614,6 +614,7 @@ _start:
     js .fail_cleanup_file
 
     ; A directory occupying a canonical manifest name is non-regular.
+    mov r15d, 37
     mov eax, SYS_mkdirat
     mov edi, r12d
     lea rsi, [abs manifest_directory_name]
@@ -621,6 +622,7 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r15d, 38
     mov eax, 8
     mov edi, r12d
     xor esi, esi
@@ -630,7 +632,17 @@ _start:
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
     cmp rax, -22                    ; non-regular candidate
-    jne .fail_cleanup_file
+    je .directory_rejected
+    test rax, rax
+    js .directory_errno
+    mov r15d, 39
+    jmp .fail_cleanup_file
+.directory_errno:
+    neg eax
+    mov r15d, eax
+    jmp .fail_cleanup_file
+.directory_rejected:
+    mov r15d, 40
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_directory_name]
@@ -638,6 +650,7 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r15d, 41
 
     ; An empty directory is a successful scan with zero candidates.
     mov eax, SYS_mkdirat
@@ -647,6 +660,7 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r15d, 42
     mov eax, SYS_openat
     mov edi, AT_FDCWD
     lea rsi, [abs empty_dir_path]
@@ -656,11 +670,17 @@ _start:
     test rax, rax
     js .fail_cleanup_file
     mov rbx, rax
+    mov r15d, 43
     mov rdi, rbx
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
     test rax, rax
-    jnz .fail_empty_dir
+    jz .empty_scan_ok
+    neg eax
+    mov r15d, eax
+    jmp .fail_empty_dir
+.empty_scan_ok:
+    mov r15d, 44
     cmp qword [abs candidate_count], 0
     jne .fail_empty_dir
     mov rdi, rbx
