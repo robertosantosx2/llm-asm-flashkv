@@ -91,42 +91,42 @@ _start:
     mov qword [rel ranges + 56], 5
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail543
+    jne .fail3
     mov qword [rel ranges + 56], 4
 
     ; An overlap is rejected.
     mov qword [rel ranges + 56], 3
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail4
     mov qword [rel ranges + 56], 4
 
     ; Duplicate manifest entry index is rejected by the bitmap.
     mov dword [rel ranges + 40], 0
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail5
     mov dword [rel ranges + 40], 1
 
     ; Wrong logical block identity is stale adapter metadata.
     mov qword [rel ranges + 48], 21
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail9876
+    jne .fail6
     mov qword [rel ranges + 48], 20
 
     ; Wrong element type is rejected.
     mov dword [rel ranges + 68], 2
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail7
     mov dword [rel ranges + 68], 1
 
     ; A model fingerprint mismatch is rejected before range validation.
     mov byte [rel expected_model], 0
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail8
     mov byte [rel expected_model], 0x5a
 
     ; Adapter contract version mismatch is rejected.
@@ -136,7 +136,6 @@ _start:
     mov ecx, 2
     mov r8d, 1
     mov r9d, 9
-    push qword 176
     push qword 1
     lea rax, [rel entry_bitmap]
     push rax
@@ -147,15 +146,15 @@ _start:
     lea rax, [rel tensors]
     push rax
     call flashkv_adapter_coverage_validate
-    add rsp, 56
+    add rsp, 48
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail9
 
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail10
     mov qword [rel tensors + 8], 9
 
     xor edi, edi
@@ -170,7 +169,7 @@ _start:
 .fail8: mov edi, 8; jmp .exit
 .fail9: mov edi, 9; jmp .exit
 .fail:
-    mov edi, 10
+    mov edi, 11
 .exit:
     mov eax, 60
     syscall
