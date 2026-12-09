@@ -142,7 +142,7 @@ $(MANIFEST_VERIFY_BIN): $(MANIFEST_VERIFY_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(RECOVERY_CATALOG_OBJ): $(RECOVERY_CATALOG_TEST) asm/restart_enumeration.asm asm/recovery_catalog.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
 
 $(RECOVERY_CATALOG_BIN): $(RECOVERY_CATALOG_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
@@ -180,7 +180,7 @@ check: all
 	@echo "PASS: bounded generation catalog, duplicate rejection and session conflict reporting"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
