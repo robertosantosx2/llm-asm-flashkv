@@ -74,6 +74,6 @@ Restore must open only the exact generation-specific manifest, validate it compl
 
 - `flashkv_manifest_build(buffer, capacity, metadata[72], entries, count)` returns serialized byte length or negative errno.
 - `flashkv_manifest_validate(buffer, serialized_length)` returns zero or a negative error.
-- `flashkv_manifest_matches(buffer, metadata[72])` compares generation, session, model, adapter contract, KV element type and total KV byte count.
+- `flashkv_manifest_matches(validated_buffer, metadata[72])` compares generation, session, model, adapter contract, KV element type and total KV byte count.\n- `flashkv_manifest_publish_at(dirfd, temp_name, final_name, buffer, length)` writes and syncs an exclusive temp file, publishes with no-replace rename, and syncs the directory. It returns `-EUCLEAN` if rename succeeded but directory sync failed.\n- `flashkv_manifest_load_at(dirfd, final_name, buffer, capacity)` accepts only a bounded regular file whose exact size and complete contents validate.
 
 The codec allocates no memory and performs no filesystem operation. It does not claim that a manifest is durably published. Atomic publication, restart recovery, park/restore orchestration and memory ownership remain separate implementation gates.
