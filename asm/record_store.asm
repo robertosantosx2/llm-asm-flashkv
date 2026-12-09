@@ -333,7 +333,7 @@ flashkv_slotmap_rebuild:
     push    r13
     push    r14
     push    r15
-    sub     rsp, 16
+    sub     rsp, 24                  ; 16 bytes locals plus call-alignment padding
     mov     r12, rdi                 ; fd
     mov     r13, rsi                 ; scratch record
     mov     r14, rdx                 ; slotmap
@@ -406,7 +406,7 @@ flashkv_slotmap_rebuild:
 .rebuild_done:
     mov     rax, rbp
 .rebuild_return:
-    add     rsp, 16
+    add     rsp, 24
     pop     r15
     pop     r14
     pop     r13
