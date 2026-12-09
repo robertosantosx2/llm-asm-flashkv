@@ -231,7 +231,7 @@ flashkv_adapter_coverage_validate:
     cmp     edx, [rax + 16]         ; exact manifest valid_bytes
     jne     .stale
     mov     edx, [rsi + 28]         ; range element type
-    cmp     edx, [rsp + 68]
+    cmp     edx, [rsp + 76]
     jne     .stale
     cmp     qword [rsi + 32], 0
     jne     .bad
