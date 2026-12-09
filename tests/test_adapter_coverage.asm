@@ -102,11 +102,15 @@ _start:
     jne .fail
     mov dword [rel ranges + 40 + 24], 32
 
-    ; A second tensor with no ranges cannot pass exact coverage.
+    ; A second tensor with no complete range coverage must be rejected.
     mov qword [rel tensors + 16], 6
     mov dword [rel tensors + 20], 1
     mov qword [rel tensors + 24], 1
-    mov qword [rel expected + 40], 4001
+    mov qword [rel tensors + 8], 3999
+    mov qword [rel tensors + 24], 1
+    mov qword [rel range_count], 2
+    mov qword [rel tensor_count], 2
+    mov qword [rel ranges + 40 + 4], 5
     mov qword [rel ranges + 40 + 16], 3968
     call .validate
     cmp rax, -EBADMSG
@@ -124,7 +128,8 @@ _start:
 .validate:
     ; Three stack arguments: range_count, bitmap pointer, bitmap byte capacity.
     sub rsp, 32
-    mov qword [rsp + 0], 2
+    mov rax, [rel range_count]
+    mov [rsp + 0], rax
     lea rax, [rel bitmap]
     mov [rsp + 8], rax
     mov qword [rsp + 16], 1
@@ -132,7 +137,7 @@ _start:
     mov esi, 176
     lea rdx, [rel expected]
     lea rcx, [rel tensors]
-    mov r8d, 1
+    mov r8, [rel tensor_count]
     lea r9, [rel ranges]
     call flashkv_adapter_coverage_validate
     add rsp, 32
@@ -175,3 +180,7 @@ SECTION .bss
 align 16
 manifest: resb 8192
 bitmap: resb 1
+
+SECTION .data
+range_count: dq 2
+tensor_count: dq 1
