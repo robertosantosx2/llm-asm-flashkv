@@ -374,14 +374,21 @@ _start:
     js .fail_cleanup_file
     mov r15d, 201
 
-    ; Rewind the directory stream after the getdents EINTR test.
-    mov eax, 8                       ; lseek
-    mov edi, r12d
-    xor esi, esi
-    xor edx, edx                     ; SEEK_SET
+    ; Reopen the directory to reset enumeration without relying on
+    ; filesystem-specific directory lseek support.
+    mov rdi, r12
+    call flashkv_close
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov eax, SYS_openat
+    mov edi, AT_FDCWD
+    lea rsi, [abs tmp_directory]
+    mov edx, O_RDONLY | O_DIRECTORY
+    xor r10d, r10d
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r12, rax
     mov r15d, 202
 
     ; Create a second, fully valid immutable generation (43) at physical slot 0.
