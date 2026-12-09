@@ -16,6 +16,14 @@ GLOBAL _start
 %define SYS_exit 60
 %define EINVAL 22
 %define EBADMSG 74
+%define SYS_openat 257
+%define SYS_unlinkat 263
+%define AT_FDCWD -100
+%define O_RDONLY 0
+%define O_RDWR 2
+%define O_CREAT 0x40
+%define O_EXCL 0x80
+%define O_DIRECTORY 0x10000
 
 SECTION .text
 _start:
@@ -109,8 +117,145 @@ _start:
     cmp rax, -EINVAL
     jne .fail
 
+    ; Exercise record-set verification against a real managed test file.
+    mov r15d, 8
+    mov eax, SYS_openat
+    mov edi, AT_FDCWD
+    lea rsi, [abs tmp_directory]
+    mov edx, O_RDONLY | O_DIRECTORY
+    xor r10d, r10d
+    syscall
+    test rax, rax
+    js .fail
+    mov r12, rax
+    mov rdi, r12
+    lea rsi, [abs recovery_file_name]
+    mov edx, O_RDWR | O_CREAT | O_EXCL
+    mov ecx, 0600
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_close_dir
+    mov r13, rax
+
+    ; Persist one valid record at physical slot 1.
+    mov rdi, record_buffer
+    lea rsi, [abs recovery_payload]
+    mov edx, 4
+    lea rcx, [abs record_metadata]
+    call flashkv_record_build
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov rdi, r13
+    mov rsi, record_buffer
+    mov edx, 4096
+    mov ecx, 8192
+    call flashkv_record_commit
+    test rax, rax
+    jnz .fail_cleanup_file
+
+    ; One-entry manifest must verify and reserve physical slot 1 in the bitmap.
+    mov rdi, manifest_buffer
+    mov esi, 4096
+    lea rdx, [abs manifest_metadata]
+    lea rcx, [abs entry_one]
+    mov r8d, 1
+    call flashkv_manifest_build
+    cmp rax, 152
+    jne .fail_cleanup_file
+    sub rsp, 16
+    mov qword [rsp], bitmap_buffer
+    mov qword [rsp + 8], 8
+    mov rdi, r13
+    mov rsi, manifest_buffer
+    mov edx, 152
+    mov ecx, 2
+    mov r8d, 8192
+    mov r9, record_scratch
+    call flashkv_manifest_verify_records
+    add rsp, 16
+    cmp rax, 1
+    jne .fail_cleanup_file
+    test byte [bitmap_buffer], 2
+    jz .fail_cleanup_file
+
+    ; Two logical IDs mapped to the same physical slot must be rejected.
+    mov qword [abs manifest_metadata + 64], 8
+    mov rdi, manifest_buffer
+    mov esi, 4096
+    lea rdx, [abs manifest_metadata]
+    lea rcx, [abs entries_duplicate_slot]
+    mov r8d, 2
+    call flashkv_manifest_build
+    cmp rax, 176
+    jne .fail_cleanup_file
+    sub rsp, 16
+    mov qword [rsp], bitmap_buffer
+    mov qword [rsp + 8], 8
+    mov rdi, r13
+    mov rsi, manifest_buffer
+    mov edx, 176
+    mov ecx, 2
+    mov r8d, 8192
+    mov r9, record_scratch
+    call flashkv_manifest_verify_records
+    add rsp, 16
+    cmp rax, -17
+    jne .fail_cleanup_file
+
+    ; A slot outside the configured data-file extent is rejected.
+    mov qword [abs manifest_metadata + 64], 4
+    mov rdi, manifest_buffer
+    mov esi, 4096
+    lea rdx, [abs manifest_metadata]
+    lea rcx, [abs entry_out_of_range]
+    mov r8d, 1
+    call flashkv_manifest_build
+    cmp rax, 152
+    jne .fail_cleanup_file
+    sub rsp, 16
+    mov qword [rsp], bitmap_buffer
+    mov qword [rsp + 8], 8
+    mov rdi, r13
+    mov rsi, manifest_buffer
+    mov edx, 152
+    mov ecx, 2
+    mov r8d, 8192
+    mov r9, record_scratch
+    call flashkv_manifest_verify_records
+    add rsp, 16
+    cmp rax, -22
+    jne .fail_cleanup_file
+
+    mov rdi, r13
+    call flashkv_close
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs recovery_file_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_close_dir
+    mov rdi, r12
+    call flashkv_close
+    test rax, rax
+    jnz .fail
     xor edi, edi
     jmp .exit
+
+.fail_cleanup_file:
+    mov rdi, r13
+    call flashkv_close
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs recovery_file_name]
+    xor edx, edx
+    syscall
+.fail_close_dir:
+    mov rdi, r12
+    call flashkv_close
+    jmp .fail
 .fail:
     mov edi, r15d
 .exit:
@@ -119,6 +264,9 @@ _start:
     ud2
 
 SECTION .rodata
+tmp_directory: db "/tmp", 0
+recovery_file_name: db "flashkv-recovery-verify-test.bin", 0
+recovery_payload: db "KV!!"
 canonical_name:
     db "s-00112233445566778899aabbccddeeff-g-000000000000002a.mf1"
 uppercase_name:
@@ -132,7 +280,48 @@ expected_session:
     db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
 expected_dirent_name: db "abc",0
 
+SECTION .bss
+align 4096
+record_buffer: resb 4096
+record_scratch: resb 4096
+manifest_buffer: resb 4096
+bitmap_buffer: resb 8
+
 SECTION .data
+align 8
+record_metadata:
+    dq 42
+    db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
+    db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
+    times 32 db 0x4c
+    dq 7
+manifest_metadata:
+    dq 42
+    db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
+    db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
+    times 32 db 0x4c
+    dd 1
+    dd 1
+    dq 4
+entry_one:
+    dq 7
+    dq 1
+    dd 4
+    dd 0
+entries_duplicate_slot:
+    dq 7
+    dq 1
+    dd 4
+    dd 0
+    dq 8
+    dq 1
+    dd 4
+    dd 0
+entry_out_of_range:
+    dq 7
+    dq 2
+    dd 4
+    dd 0
 align 8
 identity: times 24 db 0
 valid_dirent:
