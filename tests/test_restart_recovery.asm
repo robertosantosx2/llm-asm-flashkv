@@ -405,9 +405,8 @@ _start:
     mov r15d, 204
     mov rdi, r13
     lea rsi, [abs record_buffer]
-    mov edx, 4096
-    xor ecx, ecx                    ; physical slot 0
-    mov r8d, 8192
+    xor edx, edx                    ; physical slot 0
+    mov ecx, 8192                   ; configured data-file extent
     call flashkv_record_commit
     test rax, rax
     jnz .fail_cleanup_file
