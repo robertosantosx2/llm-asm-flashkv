@@ -31,7 +31,7 @@ The standalone repository now has the following CI-backed milestones:
 | Durable write | Three-phase invalid-header/payload/committed-header protocol with `fdatasync` barriers | Complete |
 | Durability fault injection | Deterministic failure at each commit barrier; recovery accepts only a complete valid record or a cache miss | Complete — GitHub CI run [#179](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48198560734) |
 | Session manifest v1 codec | Bounded canonical inventory, exact byte accounting, identity binding, CRC-32C, stale/corrupt rejection | Complete — GitHub CI run [#199](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48199704473) |
-| Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | CI run pending for manifest-loader tests |
+| Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | Complete — GitHub CI run [#221](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48200811562) |
 | Read/recovery | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
@@ -44,7 +44,7 @@ The standalone repository now has the following CI-backed milestones:
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `d65f704`; nine executables, nine correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. The nine-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `d65f704`. The newer manifest codec and durable publisher pass GitHub CI (eleven executable tests) and still await MSI validation. No filesystem/SSD performance or end-to-end inference result is claimed.
+“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. The nine-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `d65f704`. The newer manifest codec, durable publisher and bounded loader pass GitHub CI (eleven executable tests) and still await MSI validation. No filesystem/SSD performance or end-to-end inference result is claimed.
 
 ## Priority order
 
