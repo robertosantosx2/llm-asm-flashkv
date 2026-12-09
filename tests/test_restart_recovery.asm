@@ -400,6 +400,7 @@ _start:
     call flashkv_record_commit
     test rax, rax
     jnz .fail_cleanup_file
+    mov r15d, 21
     mov qword [abs manifest_metadata], 43
     lea rdi, [abs manifest_buffer]
     mov esi, 4096
@@ -417,6 +418,7 @@ _start:
     call flashkv_manifest_publish_at
     test rax, rax
     jnz .fail_cleanup_file
+    mov r15d, 22
 
     ; Build the explicit caller-owned scanner workspace.
     mov qword [abs scan_config + 0], 0
@@ -454,6 +456,7 @@ _start:
     jne .fail_cleanup_file
     cmp qword [abs candidate_count], 0
     jne .fail_cleanup_file
+    mov r15d, 23
     mov qword [abs scan_config + 96], 4
 
     ; Inject openat, fstat and pread failures through compile-time-only hooks.
@@ -470,6 +473,7 @@ _start:
     jne .fail_cleanup_file
     cmp qword [abs candidate_count], 0
     jne .fail_cleanup_file
+    mov r15d, 24
     mov dword [abs file_hook_mode], 0
 
     mov eax, 8
@@ -483,6 +487,7 @@ _start:
     call flashkv_recovery_scan
     cmp rax, -5                     ; EIO from fstat
     jne .fail_cleanup_file
+    mov r15d, 25
     mov dword [abs file_hook_mode], 0
 
     mov eax, 8
@@ -497,6 +502,7 @@ _start:
     call flashkv_recovery_scan
     cmp rax, -5                     ; EIO from manifest pread
     jne .fail_cleanup_file
+    mov r15d, 26
     mov dword [abs io_hook_mode], 0
 
     mov eax, 8
@@ -511,6 +517,7 @@ _start:
     call flashkv_recovery_scan
     cmp rax, -5                     ; EIO from record pread after manifest read
     jne .fail_cleanup_file
+    mov r15d, 27
     mov dword [abs io_hook_mode], 0
 
     mov eax, 8
@@ -525,6 +532,7 @@ _start:
     jne .fail_cleanup_file
     cmp qword [abs candidate_count], 2
     jne .fail_cleanup_file
+    mov r15d, 28
     lea rdi, [abs candidate_buffer]
     mov esi, 2
     mov edx, 4
@@ -533,6 +541,7 @@ _start:
     jne .fail_cleanup_file
     cmp qword [abs candidate_buffer + 64], 43
     jne .fail_cleanup_file
+    mov r15d, 29
     cmp qword [abs candidate_buffer + 160], 42
     jne .fail_cleanup_file
     lea rsi, [abs expected_session]
