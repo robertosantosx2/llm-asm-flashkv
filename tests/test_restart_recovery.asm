@@ -5,6 +5,7 @@ GLOBAL _start
 
 %define FLASHKV_TEST_FILE_BACKEND_HOOKS 1
 %define FLASHKV_TEST_SYSCALL_HOOKS 1
+%define FLASHKV_TEST_MANIFEST_DIAGNOSTICS 1
 %include "asm/file_backend.asm"
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
@@ -249,8 +250,8 @@ _start:
     call flashkv_manifest_publish_at
     test rax, rax
     jz .first_manifest_published
-    neg eax
-    mov r15d, eax
+    mov r15d, [abs flashkv_manifest_test_phase]
+    add r15d, 100
     jmp .fail_cleanup_file
 .first_manifest_published:
     mov r15d, 14
@@ -967,6 +968,8 @@ expected_dirent_name: db "abc",0
 unrelated_name: db "notes.txt",0
 
 SECTION .bss
+align 4
+flashkv_manifest_test_phase: resd 1
 align 4096
 record_buffer: resb 4096
 record_scratch: resb 4096
