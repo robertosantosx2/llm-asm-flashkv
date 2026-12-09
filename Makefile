@@ -87,7 +87,7 @@ $(IO_FAULT_OBJ): $(IO_FAULT_TEST) asm/file_io.asm | $(BUILD)
 $(IO_FAULT_BIN): $(IO_FAULT_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(COMMIT_FAULT_OBJ): $(COMMIT_FAULT_TEST) asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/record_store.asm | $(BUILD)
+$(COMMIT_FAULT_OBJ): $(COMMIT_FAULT_TEST) asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/slotmap.asm asm/block_index.asm asm/record_store.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(COMMIT_FAULT_BIN): $(COMMIT_FAULT_OBJ)
