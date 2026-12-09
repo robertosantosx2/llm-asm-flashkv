@@ -25,6 +25,7 @@ DEFAULT REL
 GLOBAL flashkv_recovery_getdents
 GLOBAL flashkv_recovery_next_dirent
 GLOBAL flashkv_recovery_parse_name
+GLOBAL flashkv_recovery_classify_name
 GLOBAL flashkv_recovery_load_candidate
 GLOBAL flashkv_manifest_verify_records
 
@@ -70,6 +71,9 @@ flashkv_recovery_next_dirent:
     jz      .de_bad
     cmp     rsi, 20
     jb      .de_bad
+    mov     rax, rdi
+    add     rax, rsi
+    jc      .de_bad                 ; reject buffer-end pointer wrap
     movzx   eax, word [rdi + 16]
     cmp     eax, 20
     jb      .de_bad
@@ -197,6 +201,32 @@ flashkv_recovery_parse_name:
     ret
 
 
+
+; Classify directory names before candidate loading.
+; flashkv_recovery_classify_name(rdi=name,rsi=name_length,rdx=identity[24])
+; -> 0 for unrelated names, 1 for a canonical manifest name, -EINVAL for a
+; malformed name in the reserved s- namespace.
+flashkv_recovery_classify_name:
+    test    rdi, rdi
+    jz      .cn_invalid
+    cmp     rsi, 2
+    jb      .cn_ignore
+    cmp     byte [rdi], 's'
+    jne     .cn_ignore
+    cmp     byte [rdi + 1], '-'
+    jne     .cn_ignore
+    call    flashkv_recovery_parse_name
+    test    rax, rax
+    js      .cn_return
+    mov     eax, 1
+    ret
+.cn_ignore:
+    xor     eax, eax
+    ret
+.cn_invalid:
+    mov     rax, -EINVAL
+.cn_return:
+    ret
 
 ; Safely load one canonical candidate and bind filename identity to manifest.
 ; flashkv_recovery_load_candidate(rdi=dirfd,rsi=NUL_name,rdx=name_length,
