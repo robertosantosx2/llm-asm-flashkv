@@ -9,7 +9,6 @@ GLOBAL _start
 %define EBADMSG 74
 %define ENOENT 2
 %define EINVAL 22
-%define EBADMSG 74
 
 SECTION .text
 _start:
