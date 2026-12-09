@@ -208,6 +208,7 @@ _start:
     test rax, rax
     js .fail_close_dir
     mov r13, rax
+    mov r15d, 10
 
     ; Persist one valid record at physical slot 1.
     lea rdi, [abs record_buffer]
@@ -217,6 +218,7 @@ _start:
     call flashkv_record_build
     test rax, rax
     jnz .fail_cleanup_file
+    mov r15d, 11
     mov rdi, r13
     lea rsi, [abs record_buffer]
     mov edx, 4096
@@ -224,6 +226,7 @@ _start:
     call flashkv_record_commit
     test rax, rax
     jnz .fail_cleanup_file
+    mov r15d, 12
 
     ; One-entry manifest must verify and reserve physical slot 1 in the bitmap.
     lea rdi, [abs manifest_buffer]
@@ -234,6 +237,7 @@ _start:
     call flashkv_manifest_build
     cmp rax, 152
     jne .fail_cleanup_file
+    mov r15d, 13
 
     ; Publish a generation-specific manifest, then load it through the
     ; safe candidate path which binds filename identity to the header.
@@ -245,6 +249,7 @@ _start:
     call flashkv_manifest_publish_at
     test rax, rax
     jnz .fail_cleanup_file
+    mov r15d, 14
     mov rdi, r12
     lea rsi, [abs manifest_final_name]
     mov edx, 57
@@ -254,6 +259,7 @@ _start:
     call flashkv_recovery_load_candidate
     cmp rax, 152
     jne .fail_cleanup_file
+    mov r15d, 15
 
     ; A valid manifest under a different generation filename is corruption.
     mov rdi, r12
@@ -273,6 +279,7 @@ _start:
     call flashkv_recovery_load_candidate
     cmp rax, -116
     jne .fail_cleanup_file
+    mov r15d, 16
 
     sub rsp, 16
     lea rax, [abs bitmap_buffer]
@@ -288,6 +295,7 @@ _start:
     add rsp, 16
     cmp rax, 1
     jne .fail_cleanup_file
+    mov r15d, 17
     test byte [abs bitmap_buffer], 2
     jz .fail_cleanup_file
 
@@ -316,6 +324,7 @@ _start:
     add rsp, 16
     cmp rax, -17
     jne .fail_cleanup_file
+    mov r15d, 18
 
     ; A slot outside the configured data-file extent is rejected.
     mov rax, 4
