@@ -433,13 +433,6 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
-    mov eax, SYS_unlinkat
-    mov edi, r12d
-    lea rsi, [abs manifest_mismatch_name]
-    xor edx, edx
-    syscall
-    test rax, rax
-    js .fail_cleanup_file
     mov rdi, r13
     call flashkv_close
     test rax, rax
