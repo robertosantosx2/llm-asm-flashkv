@@ -23,6 +23,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Atomic slotmap allocation/release, double-release detection, recovery reservation, exhaustion, and 64-bit bitmap-word boundary.
 - Four forked workers concurrently reserve 32 slots from a shared bitmap; the parent verifies exactly 32 unique bits after all children exit.
 - Session slotmap rebuild marks only valid matching persisted records as occupied; mismatched model fingerprints leave slots free.
+- Fixed-capacity logical-block index insert/lookup, idempotent duplicate, conflicting mapping rejection, exhaustion, missing-key and invalid-geometry handling.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
