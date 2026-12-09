@@ -169,7 +169,7 @@ _start:
     jmp .exit
 
 .fail12:
-    mov edi, 12
+    mov edi, eax
     jmp .exit
 
 .fail13:
