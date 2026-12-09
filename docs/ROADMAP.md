@@ -31,7 +31,7 @@ The standalone repository now has the following CI-backed milestones:
 | Durable write | Three-phase invalid-header/payload/committed-header protocol with `fdatasync` barriers | Complete |
 | Durability fault injection | Deterministic failure at each commit barrier; recovery accepts only a complete valid record or a cache miss | Complete — GitHub CI run [#179](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48198560734) |
 | Session manifest v1 codec | Bounded canonical inventory, exact byte accounting, identity binding, CRC-32C, stale/corrupt rejection | Complete — GitHub CI run [#199](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48199704473) |
-| Durable manifest publication | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, readback, conflict cleanup and indeterminate-sync handling | CI run pending for latest fault-injection revision |
+| Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | CI run pending for manifest-loader tests |
 | Read/recovery | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
