@@ -6,7 +6,7 @@
 
 Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
 
-[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
 
 </div>
 
@@ -72,7 +72,7 @@ Implemented and covered by GitHub Actions:
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. Not implemented yet: asynchronous kernel I/O/compute overlap, model-aware KV residency and eviction, the llm.asm adapter, and MSI qualification. The repository is a tested storage core, not yet an end-to-end KV-cache integration.
+Raw syscall wrappers expose kernel results; exact-transfer helpers handle short I/O and `EINTR`. The caller still owns buffer lifetime, configured cache policy, and model-specific KV packing. Not implemented yet: session-level manifest/commit, model-aware KV packing and residency, transactional park/restore, asynchronous kernel I/O/compute overlap, and the llm.asm adapter. The repository is a tested storage core, not yet an end-to-end KV-cache integration. The MSI build, deterministic tests, and static ELF inspection have passed; see [MSI validation report](docs/MSI_VALIDATION.md).
 
 ## Quick start
 
