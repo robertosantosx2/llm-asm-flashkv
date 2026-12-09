@@ -16,6 +16,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Exact positional I/O helpers, including all-or-error EOF semantics.
 - Durable v1 record commit and on-disk bounded readback/validation, including configured-size, alignment, negative-offset, and negative-limit rejection.
 - Record identity matching across generation, session ID, model fingerprint, and logical block ID; mismatched identity returns stale-entry error.
+- Bounded recovery scan skips an invalid slot, locates a matching record, and returns no-entry for stale model identity.
 - FlashKV v1 record construction and structural validation.
 - Payload/header corruption, reserved-byte, COMMITTED-flag, generation, and payload-length rejection.
 - Static ELF / no dynamic section inspection in CI.
