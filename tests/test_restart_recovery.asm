@@ -787,6 +787,10 @@ _start:
     xor esi, esi
     xor edx, edx
     syscall
+    ; Keep all injected syscall failures disabled for this real filesystem case.
+    mov dword [abs file_hook_mode], 0
+    mov dword [abs io_hook_mode], 0
+    mov dword [abs recovery_hook_mode], 0
     mov rdi, r12
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
