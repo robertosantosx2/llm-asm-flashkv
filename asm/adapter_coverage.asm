@@ -71,6 +71,8 @@ flashkv_adapter_coverage_validate:
     jz      .invalid_stack
     test    r15, r15
     jz      .invalid_stack
+    cmp     qword [rsp + 48], 0
+    je      .invalid_stack
     test    rbp, rbp
     jz      .invalid_stack
     mov     rax, [rsp]
