@@ -179,19 +179,6 @@ _start:
     xor edi, edi
     jmp .exit
 
-; Test-only hook: fail exactly one directory fsync after atomic rename.
-flashkv_manifest_test_syscall:
-    cmp eax, 74
-    jne .manifest_real_syscall
-    cmp qword [abs inject_dir_fsync], 1
-    jne .manifest_real_syscall
-    mov qword [abs inject_dir_fsync], 0
-    mov rax, -5
-    ret
-.manifest_real_syscall:
-    syscall
-    ret
-
 .fail_close_file:
     mov rdi, r14
     call flashkv_close
@@ -233,6 +220,19 @@ flashkv_manifest_test_syscall:
     mov eax, 60
     syscall
     ud2
+
+; Test-only hook: fail exactly one directory fsync after atomic rename.
+flashkv_manifest_test_syscall:
+    cmp eax, 74
+    jne .manifest_real_syscall
+    cmp qword [abs inject_dir_fsync], 1
+    jne .manifest_real_syscall
+    mov qword [abs inject_dir_fsync], 0
+    mov rax, -5
+    ret
+.manifest_real_syscall:
+    syscall
+    ret
 
 SECTION .rodata
 tmp_directory: db "/tmp", 0
