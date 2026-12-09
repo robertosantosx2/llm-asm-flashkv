@@ -19,6 +19,7 @@ GLOBAL _start
 
 SECTION .text
 _start:
+    mov r15d, 1
     ; Canonical filename: generation 42, session bytes 00..ff pattern.
     lea rdi, [abs canonical_name]
     mov esi, 57
@@ -35,6 +36,7 @@ _start:
     repe cmpsb
     jne .fail
 
+    mov r15d, 2
     ; Uppercase hex is not canonical.
     lea rdi, [abs uppercase_name]
     mov esi, 57
@@ -43,6 +45,7 @@ _start:
     cmp rax, -EINVAL
     jne .fail
 
+    mov r15d, 3
     ; Zero generation is forbidden.
     lea rdi, [abs zero_generation_name]
     mov esi, 57
@@ -51,6 +54,7 @@ _start:
     cmp rax, -EINVAL
     jne .fail
 
+    mov r15d, 4
     ; Wrong length and wrong suffix are rejected.
     lea rdi, [abs canonical_name]
     mov esi, 56
@@ -65,6 +69,7 @@ _start:
     cmp rax, -EINVAL
     jne .fail
 
+    mov r15d, 5
     ; A valid linux_dirent64 record has reclen=24 and a bounded NUL name.
     lea rdi, [abs valid_dirent]
     mov esi, 24
@@ -77,6 +82,7 @@ _start:
     cmp rcx, 3
     jne .fail
 
+    mov r15d, 6
     ; Reject too-short record, reclen beyond returned bytes and missing NUL.
     lea rdi, [abs valid_dirent]
     mov esi, 19
@@ -94,6 +100,7 @@ _start:
     cmp rax, -EBADMSG
     jne .fail
 
+    mov r15d, 7
     ; Invalid getdents arguments fail before entering the kernel.
     mov rdi, -1
     lea rsi, [abs valid_dirent]
@@ -105,7 +112,7 @@ _start:
     xor edi, edi
     jmp .exit
 .fail:
-    mov edi, 1
+    mov edi, r15d
 .exit:
     mov eax, SYS_exit
     syscall
