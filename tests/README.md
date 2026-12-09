@@ -15,6 +15,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Positional write/read round trip, `fdatasync`, `ftruncate` extend/shrink, and EOF short-read behavior.
 - Exact positional I/O helpers, including all-or-error EOF semantics.
 - Durable v1 record commit and on-disk bounded readback/validation, including configured-size, alignment, negative-offset, and negative-limit rejection.
+- Interrupted commit states: invalidated header only, invalidated header plus durable payload, and a torn 64-byte final header are all rejected as cache misses.
 - Record identity matching across generation, session ID, model fingerprint, and logical block ID; mismatched identity returns stale-entry error.
 - Bounded recovery scan skips an invalid slot, locates a matching record, and returns no-entry for stale model identity.
 - FlashKV v1 record construction and structural validation.
