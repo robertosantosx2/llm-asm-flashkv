@@ -450,8 +450,9 @@ flashkv_recovery_scan:
     cld
     rep movsb
     mov     byte [rdi], 0
-    add     rdi, 7
-    and     rdi, -8                ; next field at descriptor offset 64
+    add     rdi, 7                 ; fixed padding: descriptor offset 64
+                                      ; (do not align the absolute address; the
+                                      ; caller's array base need not be 8-aligned)
     ; The candidate identity comes from the already validated manifest
     ; header. load_candidate has bound that header to the canonical filename;
     ; do not depend on the mutable filename-parse scratch after record checks.
