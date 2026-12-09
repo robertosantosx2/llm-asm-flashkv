@@ -12,8 +12,9 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 | 5 | llm.asm adapter and opt-in feature gate | 1–2 weeks | Default path unchanged; unsupported models reject/fallback safely |
 | 6 | MSI validation and performance characterization | 3–5 days | Reproducible CPU/RAM/SSD baseline and token parity |
 | 7a | Canonical session manifest codec | Complete | Bounded inventory, identity binding, exact byte accounting and CRC-32C validation |
-| 7b | Atomic manifest publication and restart recovery | Partial | Durable publisher/loader, no-replace semantics, exact-size checks and post-rename directory-sync fault injection implemented; directory-wide restart enumeration/recovery pending |
-| 7c | Transactional park/restore and residency policy | Pending | Complete inventory, staged restore, exact KV/token parity; prefetch only if beneficial |
+| 7b | Atomic manifest publication and bounded loading | Complete | Durable publisher/loader, no-replace semantics, exact-size checks and post-rename directory-sync fault injection |
+| 7c | Directory-wide restart enumeration/recovery | Pending | Enumerate committed generations safely; reject malformed/conflicting state; recover only fully validated sessions |
+| 7d | Transactional park/restore and residency policy | Pending | Complete inventory, staged restore, exact KV/token parity; prefetch only if beneficial |
 | 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
 
 A functional prototype is expected after phases 0–4. A validated llm.asm adapter follows phases 5–6. Advanced sparse/model-specific scheduling is explicitly not a prerequisite for the first upstream proposal.
@@ -32,7 +33,7 @@ The standalone repository now has the following CI-backed milestones:
 | Durability fault injection | Deterministic failure at each commit barrier; recovery accepts only a complete valid record or a cache miss | Complete — GitHub CI run [#179](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48198560734) |
 | Session manifest v1 codec | Bounded canonical inventory, exact byte accounting, identity binding, CRC-32C, stale/corrupt rejection | Complete — GitHub CI run [#199](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48199704473) |
 | Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | Complete — GitHub CI run [#221](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48200811562) |
-| Read/recovery | Bounded exact record load and bounded identity-filtered scan | Complete |
+| Read/recovery primitives | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
 | Session slotmap reconstruction | Rebuild occupancy bitmap from valid matching records | Complete |
@@ -41,21 +42,22 @@ The standalone repository now has the following CI-backed milestones:
 | Request descriptor pool | Bounded atomic lifecycle and generation-safe completion | Complete |
 | Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
 | Async overlap | Kernel async I/O and measured compute/I/O overlap | Pending |
+| Directory-wide restart recovery | Enumerate committed manifest generations and reconstruct only complete valid sessions | Pending |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
-| MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `d65f704`; nine executables, nine correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
+| MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `602cc1d`; eleven executables, eleven correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. The nine-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `d65f704`. The newer manifest codec, durable publisher and bounded loader pass GitHub CI (eleven executable tests) and still await MSI validation. No filesystem/SSD performance or end-to-end inference result is claimed.
+“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. Directory-wide restart enumeration, session-level transaction semantics, filesystem/SSD performance, and end-to-end inference remain pending.
 
 ## Priority order
 
 1. Correctness and safety.
-2. Implement bounded restart/recovery enumeration and crash-consistency tests for committed generation manifests; codec and durable publisher are CI-tested.
-3. Exact compatibility with the current KV representation.
-4. Transactional park/restore with staged publication and exact byte parity.
-5. Useful memory-capacity/session lifecycle behavior.
-6. Batching and overlap.
-7. Measured performance.
-8. Model-specific sparse retrieval, only if a model exposes the necessary selection contract.
+2. Implement bounded directory-wide manifest enumeration/recovery and crash-consistency tests.
+3. Validate each manifest inventory against records, including physical-slot uniqueness/range and complete logical-block coverage.
+4. Define exact model/KV layout compatibility and byte-level park/restore semantics.
+5. Implement transactional park/restore with staged publication and exact byte/token parity.
+6. Establish useful memory-capacity/session lifecycle behavior.
+7. Add batching and overlap only when justified by measurements.
+8. Consider model-specific sparse retrieval only if a model exposes a validated selection contract.
 
 ## MSI validation matrix
 
