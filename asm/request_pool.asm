@@ -180,6 +180,9 @@ flashkv_request_finish:
     mov     ecx, REQ_COMPLETING
     lock cmpxchg qword [rdi], rcx
     jnz     .req_finish_again
+    ; Recheck after owning COMPLETING: recycle/reuse may have raced the fast check.
+    cmp     qword [rdi + 40], rsi
+    jne     .req_finish_restore_stale
     mov     [rdi + 48], rdx
     test    rdx, rdx
     js      .req_finish_error
@@ -192,6 +195,9 @@ flashkv_request_finish:
     mov     qword [rdi], REQ_ERROR
     xor     eax, eax
     ret
+.req_finish_restore_stale:
+    mfence
+    mov     qword [rdi], REQ_IN_FLIGHT
 .req_finish_stale:
     mov     rax, -ESTALE
     ret
@@ -213,7 +219,10 @@ flashkv_request_result:
     cmp     rax, REQ_ERROR
     jne     .req_result_again
 .req_result_ready:
-    mov     rax, [rdi + 48]
+    mov     rdx, [rdi + 48]
+    cmp     qword [rdi + 40], rsi
+    jne     .req_result_stale
+    mov     rax, rdx
     ret
 .req_result_stale:
     mov     rax, -ESTALE
