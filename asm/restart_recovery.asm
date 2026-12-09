@@ -536,8 +536,12 @@ flashkv_recovery_sort_candidates:
     mov     rax, r15
     imul    rax, 96
     jo      .so_overflow_stack
-    lea     rbx, [r12 + rax]       ; A
+    add     rax, r12
+    jc      .so_overflow_stack
+    mov     rbx, rax                ; A
     lea     rbp, [rbx + 96]        ; B
+    cmp     rbp, rbx
+    jb      .so_overflow_stack
     ; Lexicographic unsigned session ID order.
     lea     rdi, [rbx + 72]
     lea     rsi, [rbp + 72]
