@@ -131,6 +131,12 @@ dirents:
     db 4
     db "xyz", 0
     db 0
+canonical_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
+bad_suffix_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mfx", 0
+zero_generation_name: db "s-0123456789abcdeffedcba9876543210-g-0000000000000000.mf1", 0
+
+SECTION .data
+align 8
 bad_reclen:
     dq 1
     dq 1
@@ -144,10 +150,7 @@ bad_nul:
     dw 24
     db 8
     db "12345"
-canonical_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
 bad_upper_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mf1", 0
-bad_suffix_name: db "s-0123456789abcdeffedcba9876543210-g-0123456789abcdef.mfx", 0
-zero_generation_name: db "s-0123456789abcdeffedcba9876543210-g-0000000000000000.mf1", 0
 
 SECTION .bss
 align 8
