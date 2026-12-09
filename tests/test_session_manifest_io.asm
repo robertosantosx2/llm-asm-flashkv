@@ -7,6 +7,7 @@ GLOBAL _start
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
 %include "asm/session_manifest.asm"
+%include "asm/restart_enumeration.asm"
 %define FLASHKV_TEST_MANIFEST_HOOKS 1
 %include "asm/session_manifest_io.asm"
 
@@ -92,6 +93,26 @@ _start:
     mov ecx, 4096
     call flashkv_manifest_load_at
     cmp rax, 152
+    jne .fail_cleanup
+
+    ; Canonical filename loader validates bytes and enforces filename/header identity.
+    mov rdi, r12
+    lea rsi, [abs final_name]
+    mov rdx, r13
+    mov ecx, 4096
+    lea r8, [abs filename_identity]
+    call flashkv_manifest_load_named_at
+    cmp rax, 152
+    jne .fail_cleanup
+
+    ; Same valid bytes under a different generation filename must be stale.
+    mov rdi, r12
+    lea rsi, [abs wrong_generation_name]
+    mov rdx, r13
+    mov ecx, 4096
+    lea r8, [abs filename_identity]
+    call flashkv_manifest_load_named_at
+    cmp rax, -116
     jne .fail_cleanup
 
     ; A caller buffer smaller than the fixed header must be rejected.
@@ -244,7 +265,8 @@ SECTION .rodata
 tmp_directory: db "/tmp", 0
 temp_name: db "flashkv-session-manifest-tmp-v1.tmp", 0
 temp_name2: db "flashkv-session-manifest-tmp-v1b.tmp", 0
-final_name: db "flashkv-session-manifest-final-v1.bin", 0
+final_name: db "s-464c4153484b562d53455353494f4e31-g-0000000000002329.mf1", 0
+wrong_generation_name: db "s-464c4153484b562d53455353494f4e31-g-000000000000232a.mf1", 0
 final_name2: db "flashkv-session-manifest-final-v1b.bin", 0
 temp_name3: db "flashkv-session-manifest-tmp-v1c.tmp", 0
 traversal_name: db "../flashkv-invalid.tmp", 0
@@ -259,6 +281,7 @@ metadata:
     dq 17
 align 8
 inject_dir_fsync: dq 0
+filename_identity: times 24 db 0
 entries:
     dq 0
     dq 3
