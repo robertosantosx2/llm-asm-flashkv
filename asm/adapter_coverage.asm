@@ -145,7 +145,8 @@ flashkv_adapter_coverage_validate:
     jbe     .bad
 .tensor_first:
     mov     r10d, eax
-    cmp     dword [rdi + 4], [rbx + 76]
+    mov     edx, [rdi + 4]
+    cmp     edx, [rbx + 76]
     jne     .stale
     mov     rax, [rdi + 8]
     test    rax, rax
@@ -170,7 +171,7 @@ flashkv_adapter_coverage_validate:
     mov     r10d, [rdi]              ; current tensor id
     mov     r11, [rdi + 8]           ; exact tensor extent
     xor     r14d, r14d               ; expected next byte offset
-    xor     r15d, r15d               ; ranges consumed for this tensor
+    mov     qword [rsp + 112], 0     ; ranges consumed for this tensor
 
 .range_loop:
     cmp     r9, [rsp + 48]
@@ -207,13 +208,11 @@ flashkv_adapter_coverage_validate:
     mov     eax, [rsi + 0]
     cmp     eax, ebp
     jae     .bad
-    mov     rax, rax
     mov     rcx, rax
     shr     rcx, 3
     cmp     rcx, [rsp + 64]
     jae     .bad
-    lea     rdi, [r14 + rcx]         ; bitmap base is restored below
-    ; r14 currently holds end offset, so use saved bitmap pointer.
+    ; Use the saved caller-owned bitmap pointer; r14 is the coverage end.
     mov     rdi, [rsp + 56]
     add     rdi, rcx
     mov     eax, [rsi + 0]
@@ -238,12 +237,12 @@ flashkv_adapter_coverage_validate:
 
     mov     r14, rdx                 ; advance exact coverage end
     inc     r9
-    inc     r15
+    inc     qword [rsp + 112]
     jmp     .range_loop
 
 .tensor_ranges_done:
-    test    r15, r15
-    jz      .bad                     ; empty tensor is not permitted
+    cmp     qword [rsp + 112], 0
+    je      .bad                     ; empty tensor is not permitted
     cmp     r14, r11
     jne     .bad                     ; final extent must match exactly
     inc     r8
