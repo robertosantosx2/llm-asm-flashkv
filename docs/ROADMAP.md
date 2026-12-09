@@ -37,7 +37,7 @@ The standalone repository now has the following CI-backed milestones:
 | Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
 | Async overlap | Kernel async I/O and measured compute/I/O overlap | Pending |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
-| MSI validation | Real filesystem/SSD and end-to-end inference measurements | Pending |
+| MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **Partial PASS** — see [MSI validation report](MSI_VALIDATION.md); filesystem/SSD and end-to-end inference measurements remain pending |
 
 “Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. No MSI result is claimed.
 
