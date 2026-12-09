@@ -1,6 +1,6 @@
 # Session parking and restoration contract
 
-Status: design contract only. The standalone storage core does not yet implement a session manager, session manifest, model adapter, or end-to-end park/restore operation.
+Status: lifecycle design contract. The standalone core now implements the canonical in-memory session-manifest v1 codec (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md)); atomic publication, session manager, model adapter, and end-to-end park/restore remain unimplemented.
 
 ## 1. Purpose and non-goals
 
@@ -28,7 +28,7 @@ Parking is transactional from the inference engine's perspective:
 2. **Freeze identity:** capture session ID, unique generation, model/layout fingerprint, KV representation, tensor geometry, and complete block inventory.
 3. **Persist blocks:** write every block through the existing bounded record API. Each record must pass structural checks and match session, model, logical ID, and generation. A block write is not a session commit.
 4. **Verify completeness:** read back and validate every expected block; verify exact lengths and that the persisted set equals the inventory. Missing, duplicate, stale, corrupt, or unexpected records fail the operation.
-5. **Commit session metadata:** publish a durable session-level completion record/manifest that identifies the exact generation and complete inventory. Its on-disk encoding and atomic publication mechanism are a separate implementation gate; a directory scan alone is never proof of completeness.
+5. **Commit session metadata:** publish a durable session-level completion record/manifest that identifies the exact generation and complete inventory. Its on-disk encoding is specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md). Atomic publication and restart recovery remain implementation gates; a directory scan alone is never proof of completeness.
 6. **Release RAM:** only after the session-level commit is durable may the engine release the original KV allocation and report the session as PARKED.
 7. **Abort:** on any error before step 6, retain the original in-memory KV and report the precise failure. Partially written records are unreachable garbage and may be reclaimed only by bounded, explicit cleanup.
 
@@ -72,7 +72,7 @@ A session generation is unique and never reused for a different snapshot. Re-par
 
 ## 6. Required session metadata
 
-The future session-level manifest must bind at least:
+The session-level manifest v1 binds the following fields:
 
 - manifest magic, format version, and committed state;
 - session ID and unique generation;
@@ -83,7 +83,7 @@ The future session-level manifest must bind at least:
 - per-block logical ID, valid length, and record generation;
 - integrity digest over the canonical inventory.
 
-The manifest must be bounded, checksummed, and committed only after all referenced records are durable. Its exact encoding, maximum inventory size, and crash-safe publication mechanism must be specified and tested before implementation. The current v1 block record format is not silently extended to carry session-level semantics.
+The manifest codec is bounded to 16 MiB and 699,045 entries, checksummed, and rejects malformed or non-canonical inventories. The exact encoding is specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md). The crash-safe publication protocol is specified but not yet implemented or tested. The current v1 block record format is not silently extended to carry session-level semantics.
 
 ## 7. Dense-attention correctness
 
