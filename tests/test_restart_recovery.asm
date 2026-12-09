@@ -3,6 +3,8 @@ BITS 64
 DEFAULT REL
 GLOBAL _start
 
+%define FLASHKV_TEST_FILE_BACKEND_HOOKS 1
+%define FLASHKV_TEST_SYSCALL_HOOKS 1
 %include "asm/file_backend.asm"
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
@@ -362,6 +364,68 @@ _start:
     mov qword [abs scan_config + 96], 4
     lea rax, [abs candidate_count]
     mov [abs scan_config + 104], rax
+    ; Inject openat, fstat and pread failures through compile-time-only hooks.
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov dword [abs file_hook_mode], 1
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -13                    ; EACCES from openat
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_count], 0
+    jne .fail_cleanup_file
+    mov dword [abs file_hook_mode], 0
+
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov dword [abs file_hook_mode], 2
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -5                     ; EIO from fstat
+    jne .fail_cleanup_file
+    mov dword [abs file_hook_mode], 0
+
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov dword [abs io_hook_mode], 3
+    mov dword [abs io_hook_pread_count], 0
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -5                     ; EIO from manifest pread
+    jne .fail_cleanup_file
+    mov dword [abs io_hook_mode], 0
+
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
+    mov dword [abs io_hook_mode], 4
+    mov dword [abs io_hook_pread_count], 0
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, -5                     ; EIO from record pread after manifest read
+    jne .fail_cleanup_file
+    mov dword [abs io_hook_mode], 0
+
+    mov eax, 8
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx
+    syscall
     mov rdi, r12
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
@@ -480,6 +544,49 @@ _start:
     syscall
     ud2
 
+%ifdef FLASHKV_TEST_FILE_BACKEND_HOOKS
+; mode 1 injects openat EACCES; mode 2 injects fstat EIO.
+flashkv_file_backend_test_syscall:
+    cmp dword [abs file_hook_mode], 1
+    jne .fb_check_fstat
+    cmp eax, 257
+    jne .fb_real
+    mov rax, -13
+    ret
+.fb_check_fstat:
+    cmp dword [abs file_hook_mode], 2
+    jne .fb_real
+    cmp eax, 5
+    jne .fb_real
+    mov rax, -5
+    ret
+.fb_real:
+    syscall
+    ret
+%endif
+
+%ifdef FLASHKV_TEST_SYSCALL_HOOKS
+; mode 3 fails first pread (manifest); mode 4 fails second (record).
+flashkv_test_syscall:
+    cmp eax, 17
+    jne .io_real
+    inc dword [abs io_hook_pread_count]
+    cmp dword [abs io_hook_mode], 3
+    jne .io_check_record
+    mov rax, -5
+    ret
+.io_check_record:
+    cmp dword [abs io_hook_mode], 4
+    jne .io_real
+    cmp dword [abs io_hook_pread_count], 2
+    jne .io_real
+    mov rax, -5
+    ret
+.io_real:
+    syscall
+    ret
+%endif
+
 %ifdef FLASHKV_TEST_RECOVERY_HOOKS
 ; Mode 1 injects one EINTR then executes the real syscall; mode 2 injects EIO.
 flashkv_recovery_test_syscall:
@@ -572,6 +679,9 @@ entry_out_of_range:
 align 8
 recovery_hook_mode: dd 0
 recovery_hook_attempts: dd 0
+file_hook_mode: dd 0
+io_hook_mode: dd 0
+io_hook_pread_count: dd 0
 identity: times 24 db 0
 valid_dirent:
     dq 1
