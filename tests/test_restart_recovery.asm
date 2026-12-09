@@ -342,7 +342,9 @@ _start:
     lea rdx, [abs manifest_metadata]
     lea rcx, [abs entries_duplicate_slot]
     mov r8d, 2
+    mov dword [abs flashkv_test_stage], 171
     call flashkv_manifest_build
+    mov dword [abs flashkv_test_stage], 172
     cmp rax, 176
     je .duplicate_manifest_built
     mov r15d, eax
