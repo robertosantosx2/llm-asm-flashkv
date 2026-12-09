@@ -196,3 +196,105 @@ flashkv_record_load:
 .load_invalid:
     mov     rax, -EINVAL
     ret
+
+; Bounded recovery lookup. Scan at most max_records fixed-size slots and return
+; the first structurally valid record whose full identity matches expected.
+; Invalid/corrupt/truncated slots are skipped; unexpected I/O errors propagate.
+; flashkv_record_scan_next(rdi=fd, rsi=scratch_record, rdx=start_offset,
+;                           rcx=file_limit, r8=expected_metadata,
+;                           r9=max_records) -> rax=found offset or negative errno.
+%define ENOENT 2
+%define E2BIG 7
+GLOBAL flashkv_record_scan_next
+flashkv_record_scan_next:
+    test    rdi, rdi
+    js      .scan_invalid
+    test    rsi, rsi
+    jz      .scan_invalid
+    test    r8, r8
+    jz      .scan_invalid
+    test    r9, r9
+    jz      .scan_invalid
+    test    rcx, rcx
+    jz      .scan_invalid
+
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 16
+    mov     r12, rdi                 ; fd
+    mov     r13, rsi                 ; scratch record
+    mov     r14, rdx                 ; current offset
+    mov     r15, rcx                 ; configured file extent
+    mov     [rsp], r8                ; expected metadata
+    mov     rbx, r9                  ; remaining scan budget
+
+    test    r15, r15
+    js      .scan_invalid_stack
+    test    r14, r14
+    js      .scan_invalid_stack
+    test    r14, RECORD_BYTES - 1
+    jnz     .scan_invalid_stack
+
+.scan_loop:
+    ; Stop cleanly when no complete record remains inside the configured extent.
+    mov     rax, r14
+    add     rax, RECORD_BYTES
+    jc      .scan_no_entry
+    test    rax, rax
+    js      .scan_no_entry
+    cmp     rax, r15
+    ja      .scan_no_entry
+
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, r14
+    mov     rcx, r15
+    call    flashkv_record_load
+    test    rax, rax
+    jz      .scan_match
+    cmp     rax, -EBADMSG
+    je      .scan_advance
+    cmp     rax, -ENODATA
+    je      .scan_advance
+    jmp     .scan_return
+
+.scan_match:
+    mov     rdi, r13
+    mov     rsi, [rsp]
+    call    flashkv_record_matches
+    test    rax, rax
+    jz      .scan_found
+    cmp     rax, -ESTALE
+    jne     .scan_return
+
+.scan_advance:
+    add     r14, RECORD_BYTES
+    jc      .scan_no_entry
+    dec     rbx
+    jnz     .scan_loop
+    ; The configured extent may contain more slots than this bounded scan budget.
+    mov     rax, -E2BIG
+    jmp     .scan_return
+
+.scan_found:
+    mov     rax, r14
+    jmp     .scan_return
+.scan_no_entry:
+    mov     rax, -ENOENT
+    jmp     .scan_return
+.scan_invalid_stack:
+    mov     rax, -EINVAL
+.scan_return:
+    add     rsp, 16
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.scan_invalid:
+    mov     rax, -EINVAL
+    ret
