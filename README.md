@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, and a bounded session-manifest v1 codec with durable publication and bounded loading. Low-level restart-recovery primitives are implemented and pass GitHub CI (bounded `getdents64`, directory-record validation, canonical filename decoding, safe candidate loading with filename/header identity binding, and read-only manifest-to-record verification). End-to-end directory scanning, full record-set fault-injection coverage, MSI validation of recovery, model-aware KV integration, transactional park/restore, and async I/O remain pending.
+**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, and a bounded session-manifest v1 codec with durable publication and bounded loading. Low-level restart-recovery primitives are implemented and pass GitHub CI (bounded `getdents64` with `EINTR` retry and injected hard-error coverage, directory-record validation, canonical filename decoding, safe candidate loading with filename/header identity binding, and read-only manifest-to-record verification). End-to-end directory scanning, full record-set fault-injection coverage, MSI validation of recovery, model-aware KV integration, transactional park/restore, and async I/O remain pending.
 
 Implemented and covered by GitHub Actions:
 
