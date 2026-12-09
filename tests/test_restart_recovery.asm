@@ -576,6 +576,7 @@ _start:
     mov r15d, 32
 
     ; A canonical-name symlink must be rejected by O_NOFOLLOW.
+    mov r15d, 33
     mov eax, SYS_symlinkat
     lea rdi, [abs manifest_final_name]
     mov esi, r12d
@@ -583,6 +584,7 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r15d, 34
     mov eax, 8
     mov edi, r12d
     xor esi, esi
@@ -592,7 +594,17 @@ _start:
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
     cmp rax, -40                    ; ELOOP
-    jne .fail_cleanup_file
+    je .symlink_rejected
+    test rax, rax
+    js .symlink_errno
+    mov r15d, 35
+    jmp .fail_cleanup_file
+.symlink_errno:
+    neg eax
+    mov r15d, eax
+    jmp .fail_cleanup_file
+.symlink_rejected:
+    mov r15d, 36
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_symlink_name]
