@@ -151,7 +151,25 @@ test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 6; jmp test_exit
 test_fail7: mov edi, 7; jmp test_exit
 test_fail8: mov edi, 8; jmp test_exit
- test_fail9: mov edi, 9; jmp test_exit
+ test_fail9:
+    neg eax
+    mov ebx, eax
+    shr eax, 4
+    and eax, 15
+    lea rsi, [rel hex_digits]
+    mov al, [rsi + rax]
+    mov [rel failure_code], al
+    mov eax, ebx
+    and eax, 15
+    mov al, [rsi + rax]
+    mov [rel failure_code + 1], al
+    mov eax, 1
+    mov edi, 1
+    lea rsi, [rel failure_code]
+    mov edx, 2
+    syscall
+    mov edi, 9
+    jmp test_exit_now
 test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
@@ -178,7 +196,8 @@ session_id: db "FLASHKV-SESSION1"
 
 SECTION .data
 expected_model: times 32 db 0x5a
-failure_code: db 0
+failure_code: times 2 db 0
+hex_digits: db '0123456789ABCDEF'
 
 SECTION .bss
 align 8
