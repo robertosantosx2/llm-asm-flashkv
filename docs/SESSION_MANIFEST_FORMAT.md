@@ -51,7 +51,7 @@ Entries are sorted by strictly increasing logical block ID. This gives a canonic
 | 16 | 4 | valid_bytes | 1..3968; exact unpadded bytes for this block |
 | 20 | 4 | reserved | zero |
 
-The sum of every `valid_bytes` must equal `total_kv_bytes`. Each referenced record must independently match the manifest's session ID, model fingerprint, generation, and logical block ID, and its payload length must equal the entry's `valid_bytes`.
+The sum of every `valid_bytes` must equal `total_kv_bytes`. Each referenced record must independently match the manifest's session ID, model fingerprint, generation, and logical block ID, and its payload length must equal the entry's `valid_bytes`. The adapter must supply a composite model/layout fingerprint that changes when tensor geometry, KV packing, element representation, quantization, or scale metadata changes; the same fingerprint must be written into every referenced block record. The manifest's `kv_element_type` and `adapter_contract_version` are additional explicit compatibility gates, not substitutes for that composite fingerprint.
 
 The codec enforces canonical ordering, entry lengths, reserved bytes, total byte sum, exact length, header CRC and inventory CRC. The session manager must additionally enforce physical-slot uniqueness, slot bounds, full record readback, and adapter-provided tensor-range coverage (no gaps, overlaps, or omitted KV bytes). The codec does not infer model geometry.
 
