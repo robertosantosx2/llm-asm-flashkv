@@ -1089,7 +1089,8 @@ expected_session:
 expected_dirent_name: db "abc",0
 unrelated_name: db "notes.txt",0
 
-SECTION .bss
+SECTION .bss align=4096
+record_buffer: resb 4096
 align 4
 flashkv_manifest_test_phase: resd 1
 flashkv_test_stage: resd 1
@@ -1097,8 +1098,6 @@ flashkv_test_vr_bitmap_ptr: resq 1
 flashkv_test_vr_last_slot: resq 1
 flashkv_test_vr_last_bitmap: resd 1
 flashkv_test_publish_errno: resq 1
-alignb 4096
-record_buffer: resb 4096
 record_scratch: resb 4096
 manifest_buffer: resb 4096
 bitmap_buffer: resb 8
