@@ -799,7 +799,9 @@ _start:
     jmp .fail_cleanup_file
 .directory_errno:
     mov [abs flashkv_test_diag_value], rax
-    mov dword [abs flashkv_test_stage], 95
+    neg eax
+    add eax, 128                 ; expose errno in process exit status
+    mov [abs flashkv_test_stage], eax
     jmp .fail_cleanup_file
 .directory_rejected:
     mov r15d, 40
