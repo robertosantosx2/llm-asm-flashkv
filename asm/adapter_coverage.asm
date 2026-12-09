@@ -52,14 +52,15 @@ flashkv_adapter_coverage_validate:
     sub     rsp, 80
     mov     r12, rdi                ; manifest
     mov     r13, rdx                ; expected model fingerprint
-    mov     [rsp + 72], ecx         ; expected adapter version
+    mov     r15d, ecx               ; expected adapter version (callee-saved)
     mov     [rsp + 76], r8d         ; expected element type
     mov     [rsp + 24], r9          ; expected total bytes
     mov     [rsp + 32], rsi         ; manifest serialized bytes
     mov     r14, [rsp + 136]        ; tensor table
     mov     rax, [rsp + 144]        ; tensor count
     mov     [rsp], rax
-    mov     r15, [rsp + 152]        ; range table
+    mov     rax, [rsp + 152]        ; range table
+    mov     [rsp + 48], rax
     mov     rax, [rsp + 160]        ; range count
     mov     [rsp + 8], rax
     mov     rbp, [rsp + 168]        ; entry bitmap
@@ -98,7 +99,7 @@ flashkv_adapter_coverage_validate:
     repe cmpsb
     jne     .stale
     mov     eax, [r12 + 72]
-    cmp     eax, [rsp + 72]
+    cmp     eax, r15d
     jne     .stale
     mov     eax, [r12 + 76]
     cmp     eax, [rsp + 76]
@@ -166,7 +167,8 @@ flashkv_adapter_coverage_validate:
     jae     .ranges_done
     mov     rax, rbx
     imul    rax, 40
-    lea     rsi, [r15 + rax]
+    mov     rdx, [rsp + 48]
+    lea     rsi, [rdx + rax]
     mov     eax, [rsi]              ; manifest entry index
     cmp     rax, [rsp + 56]
     jae     .bad
