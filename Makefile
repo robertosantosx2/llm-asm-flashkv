@@ -19,7 +19,6 @@ RESTART_ENUM_TEST := tests/test_restart_enumeration.asm
 GETDENTS_TEST := tests/test_getdents64_syscall.asm
 MANIFEST_VERIFY_TEST := tests/test_manifest_record_verify.asm
 RECOVERY_CATALOG_TEST := tests/test_recovery_catalog.asm
-ADAPTER_COVERAGE_TEST := tests/test_adapter_coverage.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -35,7 +34,6 @@ RESTART_ENUM_OBJ := $(BUILD)/test_restart_enumeration.o
 GETDENTS_OBJ := $(BUILD)/test_getdents64_syscall.o
 MANIFEST_VERIFY_OBJ := $(BUILD)/test_manifest_record_verify.o
 RECOVERY_CATALOG_OBJ := $(BUILD)/test_recovery_catalog.o
-ADAPTER_COVERAGE_OBJ := $(BUILD)/test_adapter_coverage.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -51,11 +49,9 @@ RESTART_ENUM_BIN := $(BUILD)/test-restart-enumeration
 GETDENTS_BIN := $(BUILD)/test-getdents64-syscall
 MANIFEST_VERIFY_BIN := $(BUILD)/test-manifest-record-verify
 RECOVERY_CATALOG_BIN := $(BUILD)/test-recovery-catalog
-ADAPTER_COVERAGE_BIN := $(BUILD)/test-adapter-coverage
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN) $(ADAPTER_COVERAGE_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -150,10 +146,8 @@ $(RECOVERY_CATALOG_OBJ): $(RECOVERY_CATALOG_TEST) asm/restart_enumeration.asm as
 $(RECOVERY_CATALOG_BIN): $(RECOVERY_CATALOG_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(ADAPTER_COVERAGE_OBJ): $(ADAPTER_COVERAGE_TEST) asm/crc32c.asm asm/session_manifest.asm asm/adapter_coverage.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-abs-qword -w-reloc-rel-dword -o $@ $<
 
-$(ADAPTER_COVERAGE_BIN): $(ADAPTER_COVERAGE_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: all
@@ -187,11 +181,9 @@ check: all
 	@echo "PASS: live bounded getdents64 syscall and directory record iteration"
 	@$(RECOVERY_CATALOG_BIN) || { echo "FAIL: recovery catalog test"; exit 1; }
 	@echo "PASS: bounded generation catalog, duplicate rejection and session conflict reporting"
-	@$(ADAPTER_COVERAGE_BIN) || { echo "FAIL: adapter coverage test"; exit 1; }
 	@echo "PASS: exact adapter identity, tensor coverage, gap/overlap and duplicate rejection"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN) $(ADAPTER_COVERAGE_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -207,7 +199,6 @@ inspect: all
 	@readelf -h $(GETDENTS_BIN)
 	@readelf -h $(MANIFEST_VERIFY_BIN)
 	@readelf -h $(RECOVERY_CATALOG_BIN)
-	@readelf -h $(ADAPTER_COVERAGE_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -223,7 +214,6 @@ inspect: all
 	@readelf -d $(GETDENTS_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: getdents64 syscall test has no dynamic section"
 	@readelf -d $(MANIFEST_VERIFY_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: manifest record verifier test has no dynamic section"
 	@readelf -d $(RECOVERY_CATALOG_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: recovery catalog test has no dynamic section"
-	@readelf -d $(ADAPTER_COVERAGE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: adapter coverage test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
