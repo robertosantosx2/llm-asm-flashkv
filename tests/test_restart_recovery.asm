@@ -263,17 +263,20 @@ _start:
     ; Publish a generation-specific manifest, then load it through the
     ; safe candidate path which binds filename identity to the header.
     mov dword [abs flashkv_manifest_test_phase], 0
+    mov dword [abs flashkv_test_stage], 130
     mov rdi, r12
     lea rsi, [abs manifest_temp_name]
     lea rdx, [abs manifest_final_name]
     lea rcx, [abs manifest_buffer]
     mov r8d, 152
     call flashkv_manifest_publish_at
+    mov dword [abs flashkv_test_stage], 131
     test rax, rax
     jz .first_manifest_published
+    mov [abs flashkv_test_publish_errno], rax
     mov r15d, [abs flashkv_manifest_test_phase]
-    mov [abs flashkv_test_stage], r15d
     add r15d, 100
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .first_manifest_published:
     mov r15d, 14
