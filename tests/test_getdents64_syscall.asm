@@ -58,7 +58,7 @@ _start:
     xor r15d, r15d
 
 .parse_loop:
-    mov rdi, r12                 ; parser buffer base
+    lea rdi, [abs dir_buffer]    ; parser buffer base
     mov rsi, r13                 ; returned byte count
     mov rdx, r14                 ; current cursor
     lea rcx, [abs entry_out]
