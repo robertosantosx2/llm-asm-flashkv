@@ -44,12 +44,12 @@ The standalone repository now has the following CI-backed milestones:
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `d65f704`; nine executables, nine correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. The nine-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `d65f704`. The manifest codec and publisher were added afterward; they are GitHub-CI-tested and still await MSI validation. No filesystem/SSD performance or end-to-end inference result is claimed.
+“Complete” here means the standalone NASM component and its current deterministic CI checks are implemented; it does not mean production qualification or upstream integration. The nine-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `d65f704`. The newer manifest codec and durable publisher pass GitHub CI (eleven executable tests) and still await MSI validation. No filesystem/SSD performance or end-to-end inference result is claimed.
 
 ## Priority order
 
 1. Correctness and safety.
-2. Implement atomic durable manifest publication and restart recovery; the canonical manifest codec and format are now specified and CI-tested.
+2. Implement bounded restart/recovery enumeration and crash-consistency tests for committed generation manifests; codec and durable publisher are CI-tested.
 3. Exact compatibility with the current KV representation.
 4. Transactional park/restore with staged publication and exact byte parity.
 5. Useful memory-capacity/session lifecycle behavior.
