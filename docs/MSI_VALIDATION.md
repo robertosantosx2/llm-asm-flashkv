@@ -4,7 +4,7 @@
 
 **PASS — standalone NASM build, deterministic correctness suite, and static ELF inspection.**
 
-This report records the first successful local validation on the MSI at commit `f50e98f`. It covered seven test executables. Two deterministic fault-injection executables were added later and pass GitHub Actions CI, but are not yet included in a new MSI run. This report does not qualify end-to-end KV-cache integration or storage performance.
+This report records two successful local validations on the MSI. The initial seven-test run at `f50e98f` was followed by a nine-test run at `d65f704`, which includes deterministic I/O and record-commit fault injection. The session-manifest codec was added after that MSI run and is currently GitHub-CI-tested only. This report does not qualify end-to-end KV-cache integration or storage performance.
 
 ## Reproducibility
 
@@ -19,7 +19,19 @@ This report records the first successful local validation on the MSI at commit `
 | Linker | `GNU ld 2.46` |
 | Local log | `~/logs/flashkv-msi/20261209T002953Z/validation.log` |
 
-## Checks passed
+## Latest MSI run: nine-test suite
+
+| Field | Value |
+|---|---|
+| Validated commit | `d65f704885ff766391e1d179dd7919bac4c7da60` |
+| Validation time (UTC) | `2026-12-09 00:49:08` |
+| Kernel / architecture | `Linux 7.0.0-44-generic` / `x86_64` |
+| NASM / linker | `NASM 3.01` / `GNU ld 2.46` |
+| Local log | `~/logs/flashkv-msi/20261209T004908Z/validation.log` |
+
+Results: nine NASM executables built; all nine correctness tests passed, including `EINTR`, short I/O, `ENOSPC`, and all three record-commit durability barriers; all nine ELF executables were statically linked with no dynamic section. Runner result: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
+
+## Earlier seven-test run
 
 - Clean build of all seven NASM test executables present at the validated commit.
 - Checked arithmetic and CRC-32C primitives.
@@ -51,7 +63,7 @@ No raw NVMe device, controller unbind, mount manipulation, swap manipulation, CU
 
 ## Next qualification gates
 
-1. Re-run the current nine-test suite on the MSI, including the GitHub-CI-validated short-I/O, `EINTR`, and commit-barrier fault-injection tests; then add permission-error injection.
+1. Re-run the current ten-test suite on the MSI after the session-manifest codec is merged; add atomic manifest-publication and restart-recovery tests before treating sessions as parkable.
 2. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
 3. Validate the managed regular-file backend only inside a dedicated temporary directory on the normal mounted filesystem.
 4. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
