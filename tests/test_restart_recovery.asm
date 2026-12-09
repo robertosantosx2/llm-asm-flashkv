@@ -36,6 +36,7 @@ GLOBAL _start
 SECTION .text
 _start:
     mov r15d, 1
+    mov [abs flashkv_test_stage], r15d
     ; Canonical filename: generation 42, session bytes 00..ff pattern.
     lea rdi, [abs canonical_name]
     mov esi, 57
@@ -73,6 +74,7 @@ _start:
     jne .fail
 
     mov r15d, 2
+    mov [abs flashkv_test_stage], r15d
     ; Uppercase hex is not canonical.
     lea rdi, [abs uppercase_name]
     mov esi, 57
@@ -82,6 +84,7 @@ _start:
     jne .fail
 
     mov r15d, 3
+    mov [abs flashkv_test_stage], r15d
     ; Zero generation is forbidden.
     lea rdi, [abs zero_generation_name]
     mov esi, 57
@@ -91,6 +94,7 @@ _start:
     jne .fail
 
     mov r15d, 4
+    mov [abs flashkv_test_stage], r15d
     ; Wrong length and wrong suffix are rejected.
     lea rdi, [abs canonical_name]
     mov esi, 56
@@ -106,6 +110,7 @@ _start:
     jne .fail
 
     mov r15d, 5
+    mov [abs flashkv_test_stage], r15d
     ; A valid linux_dirent64 record has reclen=24 and a bounded NUL name.
     lea rdi, [abs valid_dirent]
     mov esi, 24
@@ -122,6 +127,7 @@ _start:
     jne .fail
 
     mov r15d, 6
+    mov [abs flashkv_test_stage], r15d
     ; Reject too-short record, reclen beyond returned bytes and missing NUL.
     lea rdi, [abs valid_dirent]
     mov esi, 19
@@ -146,6 +152,7 @@ _start:
     jne .fail
 
     mov r15d, 7
+    mov [abs flashkv_test_stage], r15d
     ; Invalid getdents arguments fail before entering the kernel.
     mov rdi, -1
     lea rsi, [abs valid_dirent]
@@ -156,7 +163,9 @@ _start:
 
     ; Exercise record-set verification against a real managed test file.
     mov r15d, 8
+    mov [abs flashkv_test_stage], r15d
     mov r15d, 80
+    mov [abs flashkv_test_stage], r15d
     mov eax, SYS_openat
     mov edi, AT_FDCWD
     lea rsi, [abs tmp_directory]
@@ -167,6 +176,7 @@ _start:
     js .fail
     mov r12, rax
     mov r15d, 81
+    mov [abs flashkv_test_stage], r15d
 
     ; getdents64 must retry EINTR and surface a subsequent hard error.
     mov dword [abs recovery_hook_mode], 1
@@ -176,12 +186,15 @@ _start:
     mov edx, 4096
     call flashkv_recovery_getdents
     mov r15d, 82
+    mov [abs flashkv_test_stage], r15d
     test rax, rax
     jle .fail_close_dir
     mov r15d, 83
+    mov [abs flashkv_test_stage], r15d
     cmp dword [abs recovery_hook_attempts], 1
     jne .fail_close_dir
     mov r15d, 84
+    mov [abs flashkv_test_stage], r15d
     mov dword [abs recovery_hook_mode], 2
     mov rdi, r12
     lea rsi, [abs getdents_buffer]
@@ -192,13 +205,16 @@ _start:
     test rax, rax
     js .getdents_unexpected_errno
     mov r15d, 86
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_close_dir
 .getdents_unexpected_errno:
     neg eax
     mov r15d, eax
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_close_dir
 .getdents_eio_ok:
     mov r15d, 9
+    mov [abs flashkv_test_stage], r15d
     mov dword [abs recovery_hook_mode], 0
 
     mov rdi, r12
@@ -210,6 +226,7 @@ _start:
     js .fail_close_dir
     mov r13, rax
     mov r15d, 10
+    mov [abs flashkv_test_stage], r15d
 
     ; Persist one valid record at physical slot 1.
     lea rdi, [abs record_buffer]
@@ -220,6 +237,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov r15d, 11
+    mov [abs flashkv_test_stage], r15d
     mov rdi, r13
     lea rsi, [abs record_buffer]
     mov edx, 4096
@@ -228,6 +246,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov r15d, 12
+    mov [abs flashkv_test_stage], r15d
 
     ; One-entry manifest must verify and reserve physical slot 1 in the bitmap.
     lea rdi, [abs manifest_buffer]
@@ -239,6 +258,7 @@ _start:
     cmp rax, 152
     jne .fail_cleanup_file
     mov r15d, 13
+    mov [abs flashkv_test_stage], r15d
 
     ; Publish a generation-specific manifest, then load it through the
     ; safe candidate path which binds filename identity to the header.
@@ -251,10 +271,12 @@ _start:
     test rax, rax
     jz .first_manifest_published
     mov r15d, [abs flashkv_manifest_test_phase]
+    mov [abs flashkv_test_stage], r15d
     add r15d, 100
     jmp .fail_cleanup_file
 .first_manifest_published:
     mov r15d, 14
+    mov [abs flashkv_test_stage], r15d
     mov rdi, r12
     lea rsi, [abs manifest_final_name]
     mov edx, 57
@@ -265,6 +287,7 @@ _start:
     cmp rax, 152
     jne .fail_cleanup_file
     mov r15d, 15
+    mov [abs flashkv_test_stage], r15d
 
     ; A valid manifest under a different generation filename is corruption.
     mov rdi, r12
@@ -285,6 +308,7 @@ _start:
     cmp rax, -116
     jne .fail_cleanup_file
     mov r15d, 16
+    mov [abs flashkv_test_stage], r15d
 
     sub rsp, 16
     lea rax, [abs bitmap_buffer]
@@ -301,6 +325,7 @@ _start:
     cmp rax, 1
     jne .fail_cleanup_file
     mov r15d, 17
+    mov [abs flashkv_test_stage], r15d
     test byte [abs bitmap_buffer], 2
     jz .fail_cleanup_file
 
@@ -330,6 +355,7 @@ _start:
     cmp rax, -17
     jne .fail_cleanup_file
     mov r15d, 18
+    mov [abs flashkv_test_stage], r15d
 
     ; A slot outside the configured data-file extent is rejected.
     mov rax, 4
@@ -343,6 +369,7 @@ _start:
     cmp rax, 152
     jne .fail_cleanup_file
     mov r15d, 19
+    mov [abs flashkv_test_stage], r15d
     sub rsp, 16
     lea rax, [abs bitmap_buffer]
     mov [rsp], rax
@@ -360,13 +387,16 @@ _start:
     test rax, rax
     js .out_of_range_errno
     mov r15d, 90
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .out_of_range_errno:
     neg eax
     mov r15d, eax
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .out_of_range_ok:
     mov r15d, 20
+    mov [abs flashkv_test_stage], r15d
 
     ; Remove the deliberately mismatched candidate; a full scan must fail
     ; closed while it exists, then return the one fully verified manifest.
@@ -378,6 +408,7 @@ _start:
     test rax, rax
     js .fail_cleanup_file
     mov r15d, 201
+    mov [abs flashkv_test_stage], r15d
 
     ; Reopen the directory to reset enumeration without relying on
     ; filesystem-specific directory lseek support.
@@ -395,9 +426,11 @@ _start:
     js .fail_cleanup_file
     mov r12, rax
     mov r15d, 202
+    mov [abs flashkv_test_stage], r15d
 
     ; Create a second, fully valid immutable generation (43) at physical slot 0.
     mov r15d, 203
+    mov [abs flashkv_test_stage], r15d
     mov qword [abs record_metadata], 43
     mov qword [abs record_metadata + 56], 8
     lea rdi, [abs record_buffer]
@@ -408,6 +441,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov r15d, 204
+    mov [abs flashkv_test_stage], r15d
     mov rdi, r13
     lea rsi, [abs record_buffer]
     xor edx, edx                    ; physical slot 0
@@ -416,6 +450,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov r15d, 205
+    mov [abs flashkv_test_stage], r15d
     mov qword [abs manifest_metadata], 43
     lea rdi, [abs manifest_buffer]
     mov esi, 4096
@@ -426,6 +461,7 @@ _start:
     cmp rax, 152
     jne .fail_cleanup_file
     mov r15d, 206
+    mov [abs flashkv_test_stage], r15d
     mov rdi, r12
     lea rsi, [abs manifest_temp_name2]
     lea rdx, [abs manifest_mismatch_name]
@@ -435,6 +471,7 @@ _start:
     test rax, rax
     jnz .fail_cleanup_file
     mov r15d, 22
+    mov [abs flashkv_test_stage], r15d
 
     ; Build the explicit caller-owned scanner workspace.
     mov qword [abs scan_config + 0], 0
@@ -473,6 +510,7 @@ _start:
     cmp qword [abs candidate_count], 0
     jne .fail_cleanup_file
     mov r15d, 23
+    mov [abs flashkv_test_stage], r15d
     mov qword [abs scan_config + 96], 4
 
     ; Inject openat, fstat and pread failures through compile-time-only hooks.
@@ -490,6 +528,7 @@ _start:
     cmp qword [abs candidate_count], 0
     jne .fail_cleanup_file
     mov r15d, 24
+    mov [abs flashkv_test_stage], r15d
     mov dword [abs file_hook_mode], 0
 
     mov eax, 8
@@ -504,6 +543,7 @@ _start:
     cmp rax, -5                     ; EIO from fstat
     jne .fail_cleanup_file
     mov r15d, 25
+    mov [abs flashkv_test_stage], r15d
     mov dword [abs file_hook_mode], 0
 
     mov eax, 8
@@ -519,6 +559,7 @@ _start:
     cmp rax, -5                     ; EIO from manifest pread
     jne .fail_cleanup_file
     mov r15d, 26
+    mov [abs flashkv_test_stage], r15d
     mov dword [abs io_hook_mode], 0
 
     mov eax, 8
@@ -534,6 +575,7 @@ _start:
     cmp rax, -5                     ; EIO from record pread after manifest read
     jne .fail_cleanup_file
     mov r15d, 27
+    mov [abs flashkv_test_stage], r15d
     mov dword [abs io_hook_mode], 0
 
     mov eax, 8
@@ -549,6 +591,7 @@ _start:
     cmp qword [abs candidate_count], 2
     jne .fail_cleanup_file
     mov r15d, 28
+    mov [abs flashkv_test_stage], r15d
     lea rdi, [abs candidate_buffer]
     mov esi, 2
     mov edx, 4
@@ -558,13 +601,16 @@ _start:
     cmp qword [abs candidate_buffer + 64], 43
     jne .fail_cleanup_file
     mov r15d, 29
+    mov [abs flashkv_test_stage], r15d
     mov rax, [abs candidate_buffer + 160]
     cmp rax, 42
     je .second_generation_ok
     mov r15d, eax                 ; expose unexpected generation in exit status
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .second_generation_ok:
     mov r15d, 30
+    mov [abs flashkv_test_stage], r15d
     lea rsi, [abs expected_session]
     lea rdi, [abs candidate_buffer + 72]
     mov ecx, 16
@@ -572,6 +618,7 @@ _start:
     repe cmpsb
     jne .fail_cleanup_file
     mov r15d, 31
+    mov [abs flashkv_test_stage], r15d
     lea rsi, [abs manifest_final_name]
     lea rdi, [abs candidate_buffer + 96]
     mov ecx, 58
@@ -579,9 +626,11 @@ _start:
     repe cmpsb
     jne .fail_cleanup_file
     mov r15d, 32
+    mov [abs flashkv_test_stage], r15d
 
     ; A canonical-name symlink must be rejected by O_NOFOLLOW.
     mov r15d, 33
+    mov [abs flashkv_test_stage], r15d
     mov eax, SYS_symlinkat
     lea rdi, [abs manifest_final_name]
     mov esi, r12d
@@ -590,6 +639,7 @@ _start:
     test rax, rax
     js .fail_cleanup_file
     mov r15d, 34
+    mov [abs flashkv_test_stage], r15d
     mov eax, 8
     mov edi, r12d
     xor esi, esi
@@ -603,13 +653,16 @@ _start:
     test rax, rax
     js .symlink_errno
     mov r15d, 35
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .symlink_errno:
     neg eax
     mov r15d, eax
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .symlink_rejected:
     mov r15d, 45
+    mov [abs flashkv_test_stage], r15d
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_symlink_name]
@@ -619,12 +672,15 @@ _start:
     jns .symlink_unlinked
     neg eax
     mov r15d, eax
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .symlink_unlinked:
     mov r15d, 46
+    mov [abs flashkv_test_stage], r15d
 
     ; A directory occupying a canonical manifest name is non-regular.
     mov r15d, 37
+    mov [abs flashkv_test_stage], r15d
     mov eax, SYS_mkdirat
     mov edi, r12d
     lea rsi, [abs manifest_directory_name]
@@ -633,6 +689,7 @@ _start:
     test rax, rax
     js .fail_cleanup_file
     mov r15d, 38
+    mov [abs flashkv_test_stage], r15d
     mov eax, 8
     mov edi, r12d
     xor esi, esi
@@ -646,13 +703,16 @@ _start:
     test rax, rax
     js .directory_errno
     mov r15d, 39
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .directory_errno:
     neg eax
     mov r15d, eax
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_cleanup_file
 .directory_rejected:
     mov r15d, 40
+    mov [abs flashkv_test_stage], r15d
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_directory_name]
@@ -661,6 +721,7 @@ _start:
     test rax, rax
     js .fail_cleanup_file
     mov r15d, 41
+    mov [abs flashkv_test_stage], r15d
 
     ; An empty directory is a successful scan with zero candidates.
     mov eax, SYS_mkdirat
@@ -671,6 +732,7 @@ _start:
     test rax, rax
     js .fail_cleanup_file
     mov r15d, 42
+    mov [abs flashkv_test_stage], r15d
     mov eax, SYS_openat
     mov edi, AT_FDCWD
     lea rsi, [abs empty_dir_path]
@@ -681,6 +743,7 @@ _start:
     js .fail_cleanup_file
     mov rbx, rax
     mov r15d, 43
+    mov [abs flashkv_test_stage], r15d
     mov rdi, rbx
     lea rsi, [abs scan_config]
     call flashkv_recovery_scan
@@ -688,9 +751,11 @@ _start:
     jz .empty_scan_ok
     neg eax
     mov r15d, eax
+    mov [abs flashkv_test_stage], r15d
     jmp .fail_empty_dir
 .empty_scan_ok:
     mov r15d, 44
+    mov [abs flashkv_test_stage], r15d
     cmp qword [abs candidate_count], 0
     jne .fail_empty_dir
     mov rdi, rbx
@@ -873,7 +938,7 @@ _start:
     call flashkv_close
     jmp .fail
 .fail:
-    mov edi, r15d
+    mov edi, [abs flashkv_test_stage]
 .exit:
     mov eax, SYS_exit
     syscall
@@ -970,6 +1035,7 @@ unrelated_name: db "notes.txt",0
 SECTION .bss
 align 4
 flashkv_manifest_test_phase: resd 1
+flashkv_test_stage: resd 1
 resb (4096 - (($ - $) % 4096)) % 4096
 record_buffer: resb 4096
 record_scratch: resb 4096
