@@ -60,7 +60,7 @@ _start:
     mov r8d, 2
     call flashkv_manifest_build
     cmp rax, 176
-    jne .fail
+    jne .fail1
 
     ; Tensor 7 consists of [block 10: 4 bytes][block 20: 5 bytes].
     mov dword [rel tensors], 7
@@ -85,13 +85,13 @@ _start:
 
     RUN_VALIDATOR
     test rax, rax
-    jnz .fail
+    jnz .fail2
 
     ; A gap between adjacent ranges is rejected.
     mov qword [rel ranges + 56], 5
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail
+    jne .fail543
     mov qword [rel ranges + 56], 4
 
     ; An overlap is rejected.
@@ -112,7 +112,7 @@ _start:
     mov qword [rel ranges + 48], 21
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail
+    jne .fail9876
     mov qword [rel ranges + 48], 20
 
     ; Wrong element type is rejected.
@@ -160,8 +160,17 @@ _start:
 
     xor edi, edi
     jmp .exit
+.fail1: mov edi, 1; jmp .exit
+.fail2: mov edi, 2; jmp .exit
+.fail3: mov edi, 3; jmp .exit
+.fail4: mov edi, 4; jmp .exit
+.fail5: mov edi, 5; jmp .exit
+.fail6: mov edi, 6; jmp .exit
+.fail7: mov edi, 7; jmp .exit
+.fail8: mov edi, 8; jmp .exit
+.fail9: mov edi, 9; jmp .exit
 .fail:
-    mov edi, 1
+    mov edi, 10
 .exit:
     mov eax, 60
     syscall
