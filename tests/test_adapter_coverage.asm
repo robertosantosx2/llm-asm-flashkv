@@ -126,7 +126,7 @@ _start:
 
 .validate:
     ; Three stack arguments: range_count, bitmap pointer, bitmap byte capacity.
-    sub rsp, 32
+    sub rsp, 40
     mov rax, [abs range_count]
     mov [rsp + 0], rax
     lea rax, [abs bitmap]
@@ -139,7 +139,7 @@ _start:
     mov r8, [abs tensor_count]
     lea r9, [abs ranges]
     call flashkv_adapter_coverage_validate
-    add rsp, 32
+    add rsp, 40
     ret
 
 SECTION .data
