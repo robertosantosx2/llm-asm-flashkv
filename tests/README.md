@@ -25,6 +25,7 @@ Tests are split into deterministic correctness checks and hardware performance e
 - Session slotmap rebuild marks only valid matching persisted records as occupied; mismatched model fingerprints leave slots free.
 - Fixed-capacity logical-block index insert/lookup, idempotent duplicate, conflicting mapping rejection, exhaustion, missing-key and invalid-geometry handling.
 - Session-scoped index rebuild from persisted records; validates the logical ID/slot/generation mapping and excludes a mismatched model fingerprint.
+- Request-pool lifecycle: reserve, publish, claim, complete/error, result retrieval, recycle, exhaustion, invalid ranges, and stale-generation rejection.
 - Static ELF / no dynamic section inspection in CI.
 
 Run with:
