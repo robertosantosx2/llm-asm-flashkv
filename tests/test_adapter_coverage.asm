@@ -172,6 +172,18 @@ _start:
 .fail:
     mov edi, 11
 .exit:
+    test edi, edi
+    jz .exit_now
+    mov ebx, edi
+    add al, 0x30
+    mov byte [rel failure_code], al
+    mov eax, 1
+    mov edi, 1
+    lea rsi, [rel failure_code]
+    mov edx, 1
+    syscall
+    mov edi, ebx
+.exit_now:
     mov eax, 60
     syscall
     ud2
@@ -181,6 +193,7 @@ session_id: db "FLASHKV-SESSION1"
 
 SECTION .data
 expected_model: times 32 db 0x5a
+failure_code: db 0
 
 SECTION .bss
 align 8
