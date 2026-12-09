@@ -34,7 +34,8 @@ The standalone repository now has the following CI-backed milestones:
 | Logical block index | Fixed-capacity insert/lookup, idempotence, duplicate conflict rejection | Complete |
 | Index recovery rebuild | Rebuild session/model logical-ID index from validated records | Complete |
 | Request descriptor pool | Bounded atomic lifecycle and generation-safe completion | Complete |
-| Batch dispatcher / async overlap | Submission/finish loops, backpressure, measured overlap | Pending |
+| Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
+| Async overlap | Kernel async I/O and measured compute/I/O overlap | Pending |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Real filesystem/SSD and end-to-end inference measurements | Pending |
 
