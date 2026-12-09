@@ -94,11 +94,18 @@ flashkv_adapter_coverage_validate:
     js      .return
 
     ; Adapter identity must exactly match the validated manifest.
-    lea     rdi, [r12 + 40]         ; model fingerprint
-    mov     rsi, r13
-    mov     ecx, 32
-    cld
-    repe cmpsb
+    ; Compare the 32-byte model fingerprint as four fixed qwords.
+    mov     rax, [r12 + 40]
+    cmp     rax, [r13]
+    jne     .stale
+    mov     rax, [r12 + 48]
+    cmp     rax, [r13 + 8]
+    jne     .stale
+    mov     rax, [r12 + 56]
+    cmp     rax, [r13 + 16]
+    jne     .stale
+    mov     rax, [r12 + 64]
+    cmp     rax, [r13 + 24]
     jne     .stale
     ; This implementation accepts contract v1 only; both manifest and
     ; adapter expectation must name v1. Future versions need a new validator.
