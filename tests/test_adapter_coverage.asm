@@ -60,7 +60,7 @@ _start:
     mov r8d, 2
     call flashkv_manifest_build
     cmp rax, 176
-    jne .fail1
+    jne test_fail1
 
     ; Tensor 7 consists of [block 10: 4 bytes][block 20: 5 bytes].
     mov dword [rel tensors], 7
@@ -85,48 +85,48 @@ _start:
 
     RUN_VALIDATOR
     test rax, rax
-    jnz .fail2
+    jnz test_fail2
 
     ; A gap between adjacent ranges is rejected.
     mov qword [rel ranges + 56], 5
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail3
+    jne test_fail3
     mov qword [rel ranges + 56], 4
 
     ; An overlap is rejected.
     mov qword [rel ranges + 56], 3
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail4
+    jne test_fail4
     mov qword [rel ranges + 56], 4
 
     ; Duplicate manifest entry index is rejected by the bitmap.
     mov dword [rel ranges + 40], 0
     RUN_VALIDATOR
     cmp rax, -EBADMSG
-    jne .fail5
+    jne test_fail5
     mov dword [rel ranges + 40], 1
 
     ; Wrong logical block identity is stale adapter metadata.
     mov qword [rel ranges + 48], 21
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail6
+    jne test_fail6
     mov qword [rel ranges + 48], 20
 
     ; Wrong element type is rejected.
     mov dword [rel ranges + 68], 2
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail7
+    jne test_fail7
     mov dword [rel ranges + 68], 1
 
     ; A model fingerprint mismatch is rejected before range validation.
     mov byte [rel expected_model], 0
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail8
+    jne test_fail8
     mov byte [rel expected_model], 0x5a
 
     ; Adapter contract version mismatch is rejected.
@@ -148,32 +148,32 @@ _start:
     call flashkv_adapter_coverage_validate
     add rsp, 48
     cmp rax, -ESTALE
-    jne .fail9
+    jne test_fail9
 
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
     RUN_VALIDATOR
     cmp rax, -ESTALE
-    jne .fail10
+    jne test_fail10
     mov qword [rel tensors + 8], 9
 
     xor edi, edi
-    jmp .exit
-.fail1: mov edi, 1; jmp .exit
-.fail2: mov edi, 2; jmp .exit
-.fail3: mov edi, 3; jmp .exit
-.fail4: mov edi, 4; jmp .exit
-.fail5: mov edi, 5; jmp .exit
-.fail6: mov edi, 6; jmp .exit
-.fail7: mov edi, 7; jmp .exit
-.fail8: mov edi, 8; jmp .exit
- .fail9: mov edi, 9; jmp .exit
-.fail10: mov edi, 10; jmp .exit
-.fail:
-    mov edi, 11
-.exit:
+    jmp test_exit
+test_fail1: mov edi, 1; jmp test_exit
+test_fail2: mov edi, 2; jmp test_exit
+test_fail3: mov edi, 3; jmp test_exit
+test_fail4: mov edi, 4; jmp test_exit
+test_fail5: mov edi, 5; jmp test_exit
+test_fail6: mov edi, 6; jmp test_exit
+test_fail7: mov edi, 7; jmp test_exit
+test_fail8: mov edi, 8; jmp test_exit
+ test_fail9: mov edi, 9; jmp test_exit
+test_fail10: mov edi, 10; jmp test_exit
+test_unused_fail:
+    ud2
+test_exit:
     test edi, edi
-    jz .exit_now
+    jz test_exit_now
     mov ebx, edi
     mov eax, edi
     add al, 0x30
@@ -184,7 +184,7 @@ _start:
     mov edx, 1
     syscall
     mov edi, ebx
-.exit_now:
+test_exit_now:
     mov eax, 60
     syscall
     ud2
