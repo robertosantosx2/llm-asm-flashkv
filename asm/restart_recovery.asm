@@ -25,6 +25,7 @@ DEFAULT REL
 GLOBAL flashkv_recovery_getdents
 GLOBAL flashkv_recovery_next_dirent
 GLOBAL flashkv_recovery_parse_name
+GLOBAL flashkv_recovery_load_candidate
 GLOBAL flashkv_manifest_verify_records
 
 %define SYS_getdents64 217
@@ -185,6 +186,85 @@ flashkv_recovery_parse_name:
     pop     rbx
     ret
 .pn_invalid:
+    mov     rax, -EINVAL
+    ret
+
+
+
+; Safely load one canonical candidate and bind filename identity to manifest.
+; flashkv_recovery_load_candidate(rdi=dirfd,rsi=NUL_name,rdx=name_length,
+;   rcx=manifest_buffer,r8=capacity,r9=identity_scratch[24])
+; -> exact manifest length or negative errno. Uses the existing O_NOFOLLOW,
+; regular-file, bounded loader; rejects filename/header identity mismatch.
+flashkv_recovery_load_candidate:
+    test    rdi, rdi
+    js      .lc_invalid
+    test    rsi, rsi
+    jz      .lc_invalid
+    test    rdx, rdx
+    jz      .lc_invalid
+    test    rcx, rcx
+    jz      .lc_invalid
+    test    r8, r8
+    jz      .lc_invalid
+    test    r9, r9
+    jz      .lc_invalid
+    push    rbp
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 8
+    mov     r12, rdi                ; trusted directory fd
+    mov     r13, rsi                ; canonical basename
+    mov     r14, rdx                ; exact dirent name length
+    mov     r15, rcx                ; caller manifest buffer
+    mov     rbx, r8                 ; capacity
+    mov     [rsp], r9               ; identity scratch
+
+    mov     rdi, r13
+    mov     rsi, r14
+    mov     rdx, [rsp]
+    call    flashkv_recovery_parse_name
+    test    rax, rax
+    js      .lc_return
+
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, r15
+    mov     rcx, rbx
+    call    flashkv_manifest_load_at
+    test    rax, rax
+    js      .lc_return
+    mov     rbp, rax                ; preserve exact manifest length
+
+    ; Generation in filename must match validated header generation.
+    mov     rax, [r15 + 16]
+    mov     rdx, [rsp]
+    cmp     rax, [rdx]
+    jne     .lc_stale
+    ; Session ID in filename must match validated header session ID.
+    lea     rdi, [r15 + 24]
+    lea     rsi, [rdx + 8]
+    mov     ecx, 16
+    cld
+    repe cmpsb
+    jne     .lc_stale
+    mov     rax, rbp
+    jmp     .lc_return
+.lc_stale:
+    mov     rax, -ESTALE
+.lc_return:
+    add     rsp, 8
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    pop     rbp
+    ret
+.lc_invalid:
     mov     rax, -EINVAL
     ret
 
