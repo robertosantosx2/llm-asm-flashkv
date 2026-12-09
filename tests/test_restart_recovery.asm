@@ -372,6 +372,7 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r15d, 201
 
     ; Rewind the directory stream after the getdents EINTR test.
     mov eax, 8                       ; lseek
@@ -381,6 +382,7 @@ _start:
     syscall
     test rax, rax
     js .fail_cleanup_file
+    mov r15d, 202
 
     ; Create a second, fully valid immutable generation (43) at physical slot 0.
     mov qword [abs record_metadata], 43
