@@ -308,6 +308,9 @@ flashkv_manifest_matches:
     cld
     repe cmpsb
     jne     .matches_stale
+    mov     rax, [r12 + 80]
+    cmp     rax, [r13 + 64]
+    jne     .matches_stale
     xor     eax, eax
     jmp     .matches_return
 .matches_stale:
