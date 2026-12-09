@@ -7,22 +7,25 @@ RECORD_TEST := tests/test_block_record.asm
 SLOT_TEST := tests/test_slotmap.asm
 SLOT_CONCURRENCY_TEST := tests/test_slotmap_concurrency.asm
 INDEX_TEST := tests/test_block_index.asm
+REQUEST_TEST := tests/test_request_pool.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
 SLOT_OBJ := $(BUILD)/test_slotmap.o
 SLOT_CONCURRENCY_OBJ := $(BUILD)/test_slotmap_concurrency.o
 INDEX_OBJ := $(BUILD)/test_block_index.o
+REQUEST_OBJ := $(BUILD)/test_request_pool.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
 SLOT_BIN := $(BUILD)/test-slotmap
 SLOT_CONCURRENCY_BIN := $(BUILD)/test-slotmap-concurrency
 INDEX_BIN := $(BUILD)/test-block-index
+REQUEST_BIN := $(BUILD)/test-request-pool
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -45,6 +48,9 @@ $(SLOT_CONCURRENCY_OBJ): $(SLOT_CONCURRENCY_TEST) asm/slotmap.asm | $(BUILD)
 $(INDEX_OBJ): $(INDEX_TEST) asm/block_index.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
+$(REQUEST_OBJ): $(REQUEST_TEST) asm/request_pool.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
 $(MATH_BIN): $(MATH_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
@@ -63,6 +69,9 @@ $(SLOT_CONCURRENCY_BIN): $(SLOT_CONCURRENCY_OBJ)
 $(INDEX_BIN): $(INDEX_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(REQUEST_BIN): $(REQUEST_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -74,23 +83,27 @@ check: all
 	@echo "PASS: bounded atomic slotmap allocation and release"
 	@$(SLOT_CONCURRENCY_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: concurrent slot allocation across forked workers"
-	@$(INDEX_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: index test exit=$rc"; exit $rc; fi
+	@$(INDEX_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: index test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: bounded logical-block index insert and lookup"
+	@$(REQUEST_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: request-pool test exit=$$rc"; exit $$rc; fi
+	@echo "PASS: generation-safe bounded request descriptor lifecycle"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
 	@readelf -h $(SLOT_BIN)
 	@readelf -h $(SLOT_CONCURRENCY_BIN)
 	@readelf -h $(INDEX_BIN)
+	@readelf -h $(REQUEST_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
 	@readelf -d $(SLOT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: slotmap test has no dynamic section"
 	@readelf -d $(SLOT_CONCURRENCY_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: slotmap concurrency test has no dynamic section"
 	@readelf -d $(INDEX_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: index test has no dynamic section"
+	@readelf -d $(REQUEST_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: request pool test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
