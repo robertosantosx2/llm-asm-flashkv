@@ -52,7 +52,7 @@ The conservative v1 durable replacement sequence is:
 3. Construct the final header with COMMITTED set and valid checksums, write all 128 bytes, then call fdatasync.
 4. Report durable success only after the final sync succeeds.
 
-A crash at any earlier stage leaves the record invalid, never partially valid. This protocol intentionally prioritizes recoverability over write throughput. A future relaxed durability mode would require a separately specified and tested contract; it must not be silently substituted for v1.
+No partially written record may be accepted: structural checks and both CRCs reject torn or corrupt contents. If the first invalidation barrier fails while replacing an existing record, recovery may still find the previous complete generation or a cache miss; callers must match the requested generation and identity. If the payload barrier fails after invalidation is durable, recovery must see a cache miss. If the final header barrier fails, the commit result is indeterminate: recovery may find the new complete CRC-valid record or a cache miss, but must never accept a torn record. The caller must not report durable success unless the final sync succeeds. This protocol intentionally prioritizes recoverability over write throughput. A future relaxed durability mode would require a separately specified and tested contract; it must not be silently substituted for v1.
 
 For a new record, the same protocol applies. The implementation must not claim that a 128-byte regular-file write is atomic. Checksums and the ordering protocol are the validity mechanism.
 
