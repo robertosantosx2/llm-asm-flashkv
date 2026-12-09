@@ -12,7 +12,7 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 | 5 | llm.asm adapter and opt-in feature gate | 1–2 weeks | Default path unchanged; unsupported models reject/fallback safely |
 | 6 | MSI validation and performance characterization | 3–5 days | Reproducible CPU/RAM/SSD baseline and token parity |
 | 7a | Canonical session manifest codec | Complete | Bounded inventory, identity binding, exact byte accounting and CRC-32C validation |
-| 7b | Atomic manifest publication and restart recovery | Partial | Publisher and success/conflict tests implemented; restart recovery and post-rename directory-sync fault injection pending |
+| 7b | Atomic manifest publication and restart recovery | Partial | Durable publisher/loader, no-replace semantics, exact-size checks and post-rename directory-sync fault injection implemented; directory-wide restart enumeration/recovery pending |
 | 7c | Transactional park/restore and residency policy | Pending | Complete inventory, staged restore, exact KV/token parity; prefetch only if beneficial |
 | 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
 
