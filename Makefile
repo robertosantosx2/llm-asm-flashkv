@@ -52,6 +52,7 @@ RECOVERY_CATALOG_BIN := $(BUILD)/test-recovery-catalog
 
 .PHONY: all check clean inspect
 
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -146,10 +147,6 @@ $(RECOVERY_CATALOG_OBJ): $(RECOVERY_CATALOG_TEST) asm/restart_enumeration.asm as
 $(RECOVERY_CATALOG_BIN): $(RECOVERY_CATALOG_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-abs-qword -w-reloc-rel-dword -o $@ $<
-
-	$(LD) -static -nostdlib -z noexecstack -o $@ $^
-
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -181,9 +178,9 @@ check: all
 	@echo "PASS: live bounded getdents64 syscall and directory record iteration"
 	@$(RECOVERY_CATALOG_BIN) || { echo "FAIL: recovery catalog test"; exit 1; }
 	@echo "PASS: bounded generation catalog, duplicate rejection and session conflict reporting"
-	@echo "PASS: exact adapter identity, tensor coverage, gap/overlap and duplicate rejection"
 
 inspect: all
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RESTART_ENUM_BIN) $(GETDENTS_BIN) $(MANIFEST_VERIFY_BIN) $(RECOVERY_CATALOG_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
