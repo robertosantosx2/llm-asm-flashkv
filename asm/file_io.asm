@@ -30,23 +30,39 @@ SECTION .text
 flashkv_pread64:
     mov     r10, rcx
     mov     eax, SYS_pread64
+    %ifdef FLASHKV_TEST_SYSCALL_HOOKS
+    call    flashkv_test_syscall
+    %else
     syscall
+    %endif
     ret
 
 flashkv_pwrite64:
     mov     r10, rcx
     mov     eax, SYS_pwrite64
+    %ifdef FLASHKV_TEST_SYSCALL_HOOKS
+    call    flashkv_test_syscall
+    %else
     syscall
+    %endif
     ret
 
 flashkv_fdatasync:
     mov     eax, SYS_fdatasync
+    %ifdef FLASHKV_TEST_SYSCALL_HOOKS
+    call    flashkv_test_syscall
+    %else
     syscall
+    %endif
     ret
 
 flashkv_ftruncate:
     mov     eax, SYS_ftruncate
+    %ifdef FLASHKV_TEST_SYSCALL_HOOKS
+    call    flashkv_test_syscall
+    %else
     syscall
+    %endif
     ret
 
 ; Exact-transfer helpers. Return the original byte count on success, otherwise
