@@ -204,6 +204,9 @@ flashkv_manifest_publish_at:
     mov     r14, rdx                ; final basename
     mov     r15, rcx                ; serialized manifest
     mov     rbx, r8                 ; exact length
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 1
+    %endif
     mov     qword [rsp], -1         ; fd not opened yet
     mov     qword [rsp + 8], 0      ; renamed flag
 
@@ -234,6 +237,9 @@ flashkv_manifest_publish_at:
     call    flashkv_manifest_validate
     test    rax, rax
     js      .publish_return
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 2
+    %endif
 
     ; Exclusive, no-follow creation relative to the trusted directory fd.
     mov     rdi, r12
@@ -244,6 +250,9 @@ flashkv_manifest_publish_at:
     test    rax, rax
     js      .publish_return
     mov     [rsp], rax
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 3
+    %endif
 
     ; Exact write, then persist file contents and metadata.
     mov     rdi, rax
@@ -258,10 +267,16 @@ flashkv_manifest_publish_at:
     mov     rax, -EIO
     jmp     .write_failed
 .write_complete:
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 4
+    %endif
     mov     rdi, [rsp]
     call    flashkv_fdatasync
     test    rax, rax
     js      .write_failed
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 5
+    %endif
 
     ; Close before publication; any close error aborts the transaction.
     mov     rdi, [rsp]
@@ -269,6 +284,9 @@ flashkv_manifest_publish_at:
     test    rax, rax
     js      .close_failed
     mov     qword [rsp], -1
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 6
+    %endif
 
     ; Atomic no-replace publication. Existing generation files are immutable.
     mov     eax, SYS_renameat2
@@ -285,6 +303,9 @@ flashkv_manifest_publish_at:
     test    rax, rax
     js      .rename_failed
     mov     qword [rsp + 8], 1
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 7
+    %endif
 
     ; Persist the directory entry. Failure after rename is indeterminate.
     mov     eax, SYS_fsync
@@ -296,6 +317,9 @@ flashkv_manifest_publish_at:
     %endif
     test    rax, rax
     js      .directory_sync_indeterminate
+    %ifdef FLASHKV_TEST_MANIFEST_DIAGNOSTICS
+    mov dword [abs flashkv_manifest_test_phase], 8
+    %endif
     xor     eax, eax
     jmp     .publish_return
 
