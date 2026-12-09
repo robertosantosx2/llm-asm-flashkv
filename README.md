@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** standalone NASM storage core with v1 block records, durable commit/recovery, deterministic fault injection, and a bounded session-manifest v1 codec. Atomic manifest publication, model-aware KV integration, transactional park/restore, and async I/O remain pending.
+**Status:** standalone NASM storage core with v1 block records, durable commit/recovery, deterministic fault injection, and a bounded session-manifest v1 codec. Restart recovery, model-aware KV integration, transactional park/restore, and async I/O remain pending.
 
 Implemented and covered by GitHub Actions:
 
