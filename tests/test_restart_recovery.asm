@@ -358,7 +358,14 @@ _start:
     call flashkv_manifest_verify_records
     add rsp, 16
     cmp rax, -17
-    jne .fail_cleanup_file
+    je .duplicate_slot_rejected
+    mov r15d, eax
+    neg r15d
+    and r15d, 0xff
+    or r15d, 0x200              ; expose unexpected verifier errno/value
+    mov [abs flashkv_test_stage], r15d
+    jmp .fail_cleanup_file
+.duplicate_slot_rejected:
     mov r15d, 18
     mov [abs flashkv_test_stage], r15d
 
