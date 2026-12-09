@@ -254,3 +254,22 @@ flashkv_request_recycle:
 .req_recycle_invalid:
     mov     rax, -EINVAL
     ret
+
+; Release a reservation when request publication fails before QUEUED.
+; flashkv_request_cancel_reserved(rdi=descriptor) -> 0 / -EAGAIN.
+GLOBAL flashkv_request_cancel_reserved
+flashkv_request_cancel_reserved:
+    test    rdi, rdi
+    jz      .req_cancel_invalid
+    mov     eax, REQ_RESERVED
+    xor     edx, edx
+    lock cmpxchg qword [rdi], rdx
+    jnz     .req_cancel_again
+    xor     eax, eax
+    ret
+.req_cancel_again:
+    mov     rax, -EAGAIN
+    ret
+.req_cancel_invalid:
+    mov     rax, -EINVAL
+    ret
