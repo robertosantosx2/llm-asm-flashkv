@@ -642,6 +642,9 @@ flashkv_manifest_verify_records:
     mov     rbx, r9                 ; scratch record
     mov     r10, [rsp + 144]        ; bitmap pointer
     mov     r11, [rsp + 152]        ; bitmap bytes
+%ifdef FLASHKV_TEST_RECOVERY_HOOKS
+    mov     [abs flashkv_test_vr_bitmap_ptr], r10
+%endif
     mov     [rsp + 64], r10
     mov     [rsp + 72], r11
 
@@ -692,6 +695,9 @@ flashkv_manifest_verify_records:
     imul    rax, MANIFEST_ENTRY
     lea     rsi, [r13 + MANIFEST_HEADER + rax]
     mov     rax, [rsi + 8]          ; physical slot
+%ifdef FLASHKV_TEST_RECOVERY_HOOKS
+    mov     [abs flashkv_test_vr_last_slot], rax
+%endif
     cmp     rax, r15
     jae     .vr_invalid_stack
     mov     rdx, rax
@@ -705,6 +711,10 @@ flashkv_manifest_verify_records:
     test    byte [rdi], al
     jnz     .vr_duplicate_slot
     or      byte [rdi], al
+%ifdef FLASHKV_TEST_RECOVERY_HOOKS
+    movzx   eax, byte [rdi]
+    mov     [abs flashkv_test_vr_last_bitmap], eax
+%endif
 
     ; Checked slot*4096 and bounded exact record load.
     mov     rax, [rsi + 8]
