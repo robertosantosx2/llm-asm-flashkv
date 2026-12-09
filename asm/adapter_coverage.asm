@@ -52,7 +52,7 @@ flashkv_adapter_coverage_validate:
     sub     rsp, 88
     mov     r12, rdi                ; manifest
     mov     r13, rdx                ; expected model fingerprint
-    mov     r15d, ecx               ; expected adapter version (callee-saved)
+    mov     ebx, ecx                 ; expected adapter version (callee-saved)
     mov     [rsp + 76], r8d         ; expected element type
     mov     [rsp + 24], r9          ; expected total bytes
     mov     [rsp + 32], rsi         ; manifest serialized bytes
@@ -69,7 +69,7 @@ flashkv_adapter_coverage_validate:
 
     test    r14, r14
     jz      .invalid_stack
-    test    r15, r15
+    test    ebx, ebx
     jz      .invalid_stack
     cmp     qword [rsp + 48], 0
     je      .invalid_stack
@@ -101,7 +101,7 @@ flashkv_adapter_coverage_validate:
     repe cmpsb
     jne     .stale
     mov     eax, [r12 + 72]
-    cmp     eax, r15d
+    cmp     eax, ebx
     jne     .stale
     mov     eax, [r12 + 76]
     cmp     eax, [rsp + 76]
