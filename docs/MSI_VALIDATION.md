@@ -51,7 +51,7 @@ No raw NVMe device, controller unbind, mount manipulation, swap manipulation, CU
 
 ## Next qualification gates
 
-1. Add deterministic syscall fault-injection coverage for short I/O, `EINTR`, `ENOSPC`, and sync failures.
+1. Re-run the current nine-test suite on the MSI, including the GitHub-CI-validated short-I/O, `EINTR`, and commit-barrier fault-injection tests; then add `ENOSPC` injection.
 2. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
 3. Validate the managed regular-file backend only inside a dedicated temporary directory on the normal mounted filesystem.
 4. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
