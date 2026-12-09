@@ -337,6 +337,7 @@ _start:
     call flashkv_manifest_build
     cmp rax, 152
     jne .fail_cleanup_file
+    mov r15d, 19
     sub rsp, 16
     lea rax, [abs bitmap_buffer]
     mov [rsp], rax
@@ -350,7 +351,17 @@ _start:
     call flashkv_manifest_verify_records
     add rsp, 16
     cmp rax, -22
-    jne .fail_cleanup_file
+    je .out_of_range_ok
+    test rax, rax
+    js .out_of_range_errno
+    mov r15d, 90
+    jmp .fail_cleanup_file
+.out_of_range_errno:
+    neg eax
+    mov r15d, eax
+    jmp .fail_cleanup_file
+.out_of_range_ok:
+    mov r15d, 20
 
     ; Remove the deliberately mismatched candidate; a full scan must fail
     ; closed while it exists, then return the one fully verified manifest.
