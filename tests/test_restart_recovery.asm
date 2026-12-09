@@ -320,6 +320,70 @@ _start:
     cmp rax, -22
     jne .fail_cleanup_file
 
+    ; Remove the deliberately mismatched candidate; a full scan must fail
+    ; closed while it exists, then return the one fully verified manifest.
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_mismatch_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+
+    ; Rewind the directory stream after the getdents EINTR test.
+    mov eax, 8                       ; lseek
+    mov edi, r12d
+    xor esi, esi
+    xor edx, edx                     ; SEEK_SET
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+
+    ; Build the explicit caller-owned scanner workspace.
+    mov qword [abs scan_config + 0], 0
+    mov [abs scan_config + 0], r13
+    mov qword [abs scan_config + 8], 2
+    mov qword [abs scan_config + 16], 8192
+    lea rax, [abs getdents_buffer]
+    mov [abs scan_config + 24], rax
+    mov qword [abs scan_config + 32], 4096
+    lea rax, [abs manifest_buffer]
+    mov [abs scan_config + 40], rax
+    mov qword [abs scan_config + 48], 4096
+    lea rax, [abs identity]
+    mov [abs scan_config + 56], rax
+    lea rax, [abs record_scratch]
+    mov [abs scan_config + 64], rax
+    lea rax, [abs bitmap_buffer]
+    mov [abs scan_config + 72], rax
+    mov qword [abs scan_config + 80], 8
+    lea rax, [abs candidate_buffer]
+    mov [abs scan_config + 88], rax
+    mov qword [abs scan_config + 96], 4
+    lea rax, [abs candidate_count]
+    mov [abs scan_config + 104], rax
+    mov rdi, r12
+    lea rsi, [abs scan_config]
+    call flashkv_recovery_scan
+    cmp rax, 1
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_count], 1
+    jne .fail_cleanup_file
+    cmp qword [abs candidate_buffer + 64], 42
+    jne .fail_cleanup_file
+    lea rsi, [abs expected_session]
+    lea rdi, [abs candidate_buffer + 72]
+    mov ecx, 16
+    cld
+    repe cmpsb
+    jne .fail_cleanup_file
+    lea rsi, [abs manifest_final_name]
+    lea rdi, [abs candidate_buffer]
+    mov ecx, 58
+    cld
+    repe cmpsb
+    jne .fail_cleanup_file
+
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_final_name]
@@ -430,6 +494,9 @@ record_scratch: resb 4096
 manifest_buffer: resb 4096
 bitmap_buffer: resb 8
 getdents_buffer: resb 4096
+candidate_buffer: resb 4 * 96
+scan_config: resq 14
+candidate_count: resq 1
 
 SECTION .data
 align 8
