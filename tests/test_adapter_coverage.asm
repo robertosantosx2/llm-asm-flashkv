@@ -10,11 +10,11 @@ GLOBAL _start
 %define EBADMSG 74
 %define ESTALE 116
 
-%macro RUN_VALIDATOR 0
+%macro RUN_VALIDATOR 1
     lea rdi, [rel manifest]
     mov esi, 176
     lea rdx, [rel expected_model]
-    mov ecx, 1
+    mov ecx, %1
     mov r8d, 1
     mov r9d, 9
     push qword 1
@@ -83,76 +83,60 @@ _start:
     mov dword [rel ranges + 68], 1
     mov qword [rel ranges + 72], 0
 
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     test rax, rax
     jnz test_fail2
 
     ; A gap between adjacent ranges is rejected.
     mov qword [rel ranges + 56], 5
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -EBADMSG
     jne test_fail3
     mov qword [rel ranges + 56], 4
 
     ; An overlap is rejected.
     mov qword [rel ranges + 56], 3
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -EBADMSG
     jne test_fail4
     mov qword [rel ranges + 56], 4
 
     ; Duplicate manifest entry index is rejected by the bitmap.
     mov dword [rel ranges + 40], 0
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -EBADMSG
     jne test_fail5
     mov dword [rel ranges + 40], 1
 
     ; Wrong logical block identity is stale adapter metadata.
     mov qword [rel ranges + 48], 21
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -ESTALE
     jne test_fail6
     mov qword [rel ranges + 48], 20
 
     ; Wrong element type is rejected.
     mov dword [rel ranges + 68], 2
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -ESTALE
     jne test_fail7
     mov dword [rel ranges + 68], 1
 
     ; A model fingerprint mismatch is rejected before range validation.
     mov byte [rel expected_model], 0
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -ESTALE
     jne test_fail8
     mov byte [rel expected_model], 0x5a
 
-    ; Adapter contract version mismatch is rejected.
-    lea rdi, [rel manifest]
-    mov esi, 176
-    lea rdx, [rel expected_model]
-    mov ecx, 2
-    mov r8d, 1
-    mov r9d, 9
-    push qword 1
-    lea rax, [rel entry_bitmap]
-    push rax
-    push qword 2
-    lea rax, [rel ranges]
-    push rax
-    push qword 1
-    lea rax, [rel tensors]
-    push rax
-    call flashkv_adapter_coverage_validate
-    add rsp, 48
+    ; Adapter contract version mismatch is rejected through the same ABI path.
+    RUN_VALIDATOR 2
     cmp rax, -ESTALE
     jne test_fail9
 
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
-    RUN_VALIDATOR
+    RUN_VALIDATOR 1
     cmp rax, -ESTALE
     jne test_fail10
     mov qword [rel tensors + 8], 9
@@ -167,7 +151,7 @@ test_fail5: mov edi, 5; jmp test_exit
 test_fail6: mov edi, 6; jmp test_exit
 test_fail7: mov edi, 7; jmp test_exit
 test_fail8: mov edi, 8; jmp test_exit
- test_fail9: neg eax; and eax, 15; mov edi, eax; jmp test_exit
+ test_fail9: mov edi, 9; jmp test_exit
 test_fail10: neg eax; and eax, 15; mov edi, eax; jmp test_exit
 test_unused_fail:
     nop
