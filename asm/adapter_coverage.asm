@@ -49,22 +49,22 @@ flashkv_adapter_coverage_validate:
     push    r13
     push    r14
     push    r15
-    sub     rsp, 80
+    sub     rsp, 88
     mov     r12, rdi                ; manifest
     mov     r13, rdx                ; expected model fingerprint
     mov     r15d, ecx               ; expected adapter version (callee-saved)
     mov     [rsp + 76], r8d         ; expected element type
     mov     [rsp + 24], r9          ; expected total bytes
     mov     [rsp + 32], rsi         ; manifest serialized bytes
-    mov     r14, [rsp + 136]        ; tensor table
-    mov     rax, [rsp + 144]        ; tensor count
+    mov     r14, [rsp + 144]        ; tensor table
+    mov     rax, [rsp + 152]        ; tensor count
     mov     [rsp], rax
-    mov     rax, [rsp + 152]        ; range table
+    mov     rax, [rsp + 160]        ; range table
     mov     [rsp + 48], rax
-    mov     rax, [rsp + 160]        ; range count
+    mov     rax, [rsp + 168]        ; range count
     mov     [rsp + 8], rax
-    mov     rbp, [rsp + 168]        ; entry bitmap
-    mov     rax, [rsp + 176]        ; bitmap capacity bytes
+    mov     rbp, [rsp + 176]        ; entry bitmap
+    mov     rax, [rsp + 184]        ; bitmap capacity bytes
     mov     [rsp + 16], rax
 
     test    r14, r14
@@ -262,7 +262,7 @@ flashkv_adapter_coverage_validate:
 .invalid_stack:
     mov     rax, -EINVAL
 .return:
-    add     rsp, 80
+    add     rsp, 88
     pop     r15
     pop     r14
     pop     r13
