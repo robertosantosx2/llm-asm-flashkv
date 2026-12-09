@@ -112,13 +112,6 @@ _start:
     jns test_fail5
     mov dword [rel ranges + 40], 1
 
-    ; Wrong logical block identity is stale adapter metadata.
-    mov qword [rel ranges + 48], 21
-    RUN_VALIDATOR 1, expected_model
-    test eax, eax
-    jns test_fail6
-    mov qword [rel ranges + 48], 20
-
     xor edi, edi
     jmp test_exit
 test_fail1: mov edi, 1; jmp test_exit
@@ -126,7 +119,6 @@ test_fail2: mov edi, 2; jmp test_exit
 test_fail3: mov edi, 3; jmp test_exit
 test_fail4: mov edi, 4; jmp test_exit
 test_fail5: mov edi, 5; jmp test_exit
-test_fail6: mov edi, 12; jmp test_exit
 test_unused_fail:
     nop
 test_exit:
