@@ -604,14 +604,19 @@ _start:
     mov r15d, eax
     jmp .fail_cleanup_file
 .symlink_rejected:
-    mov r15d, 36
+    mov r15d, 45
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs manifest_symlink_name]
     xor edx, edx
     syscall
     test rax, rax
-    js .fail_cleanup_file
+    jns .symlink_unlinked
+    neg eax
+    mov r15d, eax
+    jmp .fail_cleanup_file
+.symlink_unlinked:
+    mov r15d, 46
 
     ; A directory occupying a canonical manifest name is non-regular.
     mov r15d, 37
