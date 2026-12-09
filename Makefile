@@ -79,7 +79,7 @@ $(REQUEST_BIN): $(REQUEST_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(IO_FAULT_OBJ): $(IO_FAULT_TEST) asm/file_io.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-no-error=reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(IO_FAULT_BIN): $(IO_FAULT_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
