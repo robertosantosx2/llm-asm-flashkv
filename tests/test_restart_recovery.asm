@@ -11,6 +11,7 @@ GLOBAL _start
 %include "asm/slotmap.asm"
 %include "asm/block_index.asm"
 %include "asm/record_store.asm"
+%include "asm/session_manifest_io.asm"
 %include "asm/restart_recovery.asm"
 
 %define SYS_exit 60
@@ -162,6 +163,46 @@ _start:
     call flashkv_manifest_build
     cmp rax, 152
     jne .fail_cleanup_file
+
+    ; Publish a generation-specific manifest, then load it through the
+    ; safe candidate path which binds filename identity to the header.
+    mov rdi, r12
+    lea rsi, [abs manifest_temp_name]
+    lea rdx, [abs manifest_final_name]
+    lea rcx, [abs manifest_buffer]
+    mov r8d, 152
+    call flashkv_manifest_publish_at
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov rdi, r12
+    lea rsi, [abs manifest_final_name]
+    mov edx, 57
+    lea rcx, [abs manifest_buffer]
+    mov r8d, 4096
+    lea r9, [abs identity]
+    call flashkv_recovery_load_candidate
+    cmp rax, 152
+    jne .fail_cleanup_file
+
+    ; A valid manifest under a different generation filename is corruption.
+    mov rdi, r12
+    lea rsi, [abs manifest_temp_name2]
+    lea rdx, [abs manifest_mismatch_name]
+    lea rcx, [abs manifest_buffer]
+    mov r8d, 152
+    call flashkv_manifest_publish_at
+    test rax, rax
+    jnz .fail_cleanup_file
+    mov rdi, r12
+    lea rsi, [abs manifest_mismatch_name]
+    mov edx, 57
+    lea rcx, [abs manifest_buffer]
+    mov r8d, 4096
+    lea r9, [abs identity]
+    call flashkv_recovery_load_candidate
+    cmp rax, -116
+    jne .fail_cleanup_file
+
     sub rsp, 16
     lea rax, [abs bitmap_buffer]
     mov [rsp], rax
@@ -231,6 +272,20 @@ _start:
     cmp rax, -22
     jne .fail_cleanup_file
 
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_final_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_mismatch_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_cleanup_file
     mov rdi, r13
     call flashkv_close
     test rax, rax
@@ -250,6 +305,16 @@ _start:
     jmp .exit
 
 .fail_cleanup_file:
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_final_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs manifest_mismatch_name]
+    xor edx, edx
+    syscall
     mov rdi, r13
     call flashkv_close
     mov eax, SYS_unlinkat
@@ -271,6 +336,10 @@ _start:
 SECTION .rodata
 tmp_directory: db "/tmp", 0
 recovery_file_name: db "flashkv-recovery-verify-test.bin", 0
+manifest_temp_name: db "flashkv-recovery-manifest-a.tmp", 0
+manifest_temp_name2: db "flashkv-recovery-manifest-b.tmp", 0
+manifest_final_name: db "s-00112233445566778899aabbccddeeff-g-000000000000002a.mf1", 0
+manifest_mismatch_name: db "s-00112233445566778899aabbccddeeff-g-000000000000002b.mf1", 0
 recovery_payload: db "KV!!"
 canonical_name:
     db "s-00112233445566778899aabbccddeeff-g-000000000000002a.mf1"
