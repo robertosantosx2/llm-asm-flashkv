@@ -17,7 +17,6 @@ GLOBAL _start
     mov ecx, 1
     mov r8d, 1
     mov r9d, 9
-    push qword 176
     push qword 1
     lea rax, [rel entry_bitmap]
     push rax
@@ -28,7 +27,7 @@ GLOBAL _start
     lea rax, [rel tensors]
     push rax
     call flashkv_adapter_coverage_validate
-    add rsp, 56
+    add rsp, 48
 %endmacro
 
 SECTION .text
