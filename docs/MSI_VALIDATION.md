@@ -4,7 +4,7 @@
 
 **PASS — standalone NASM build, deterministic correctness suite, and static ELF inspection.**
 
-This report records two successful local validations on the MSI. The initial seven-test run at `f50e98f` was followed by a nine-test run at `d65f704`, which includes deterministic I/O and record-commit fault injection. The session-manifest codec was added after that MSI run and is currently GitHub-CI-tested only. This report does not qualify end-to-end KV-cache integration or storage performance.
+This report records two successful local validations on the MSI. The initial seven-test run at `f50e98f` was followed by a nine-test run at `d65f704`, which includes deterministic I/O and record-commit fault injection. The session-manifest codec, durable publisher and bounded loader were added after that MSI run and are currently GitHub-CI-tested only (eleven executable tests). This report does not qualify end-to-end KV-cache integration or storage performance.
 
 ## Reproducibility
 
@@ -63,7 +63,7 @@ No raw NVMe device, controller unbind, mount manipulation, swap manipulation, CU
 
 ## Next qualification gates
 
-1. Re-run the current ten-test suite on the MSI after the session-manifest codec is merged; add atomic manifest-publication and restart-recovery tests before treating sessions as parkable.
+1. Run the current eleven-test suite on the MSI after the session-manifest publisher/loader merge; add directory-wide restart enumeration and recovery tests before treating sessions as parkable.
 2. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
 3. Validate the managed regular-file backend only inside a dedicated temporary directory on the normal mounted filesystem.
 4. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
