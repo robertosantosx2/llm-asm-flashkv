@@ -109,7 +109,7 @@ check: all
 	@$(REQUEST_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: request-pool test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: generation-safe bounded request descriptor lifecycle"
 	@$(IO_FAULT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: I/O fault injection test exit=$$rc"; exit $$rc; fi
-	@echo "PASS: injected EINTR, short I/O, and fdatasync error handling"
+	@echo "PASS: injected EINTR, short I/O, ENOSPC, and fdatasync error handling"
 	@$(COMMIT_FAULT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: commit fault test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: commit failure at each durability barrier; no torn record accepted"
 
