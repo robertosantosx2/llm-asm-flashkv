@@ -327,7 +327,12 @@ _start:
     mov r15d, 17
     mov [abs flashkv_test_stage], r15d
     test byte [abs bitmap_buffer], 2
-    jz .fail_cleanup_file
+    jnz .bitmap_slot_one_ok
+    movzx eax, byte [abs bitmap_buffer]
+    or eax, 0x100                 ; expose actual bitmap byte in CI exit status
+    mov [abs flashkv_test_stage], eax
+    jmp .fail_cleanup_file
+.bitmap_slot_one_ok:
 
     ; Two logical IDs mapped to the same physical slot must be rejected.
     mov rax, 8
