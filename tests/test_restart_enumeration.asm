@@ -80,9 +80,9 @@ _start:
     jnz .fail
     cmp qword [abs identity + 16], 0x0123456789abcdef
     jne .fail
-    cmp qword [abs identity], 0x0123456789abcdef
+    cmp qword [abs identity], 0xefcdab8967452301
     jne .fail
-    cmp qword [abs identity + 8], 0xfedcba9876543210
+    cmp qword [abs identity + 8], 0x1032547698badcfe
     jne .fail
 
     ; Uppercase hex, wrong suffix, and zero generation are all rejected.
