@@ -33,7 +33,7 @@ $(BUILD):
 $(MATH_OBJ): $(MATH_TEST) asm/checked_math.asm asm/crc32c.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
-$(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm asm/file_io.asm asm/block_record.asm asm/crc32c.asm asm/record_store.asm asm/slotmap.asm asm/block_index.asm | $(BUILD)
+$(FILE_OBJ): $(FILE_TEST) asm/file_backend.asm asm/file_io.asm asm/block_record.asm asm/crc32c.asm asm/record_store.asm asm/slotmap.asm asm/block_index.asm asm/request_pool.asm asm/batch_dispatch.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(RECORD_OBJ): $(RECORD_TEST) asm/block_record.asm asm/crc32c.asm | $(BUILD)
