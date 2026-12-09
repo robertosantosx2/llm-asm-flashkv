@@ -61,6 +61,10 @@ _start:
     call flashkv_manifest_build
     cmp rax, 176
     jne test_fail1
+    cmp dword [rel manifest + 72], 1
+    jne test_fail1
+    cmp dword [rel manifest + 76], 1
+    jne test_fail1
 
     ; Tensor 7 consists of [block 10: 4 bytes][block 20: 5 bytes].
     mov dword [rel tensors], 7
