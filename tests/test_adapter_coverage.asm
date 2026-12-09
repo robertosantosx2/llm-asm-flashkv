@@ -10,10 +10,10 @@ GLOBAL _start
 %define EBADMSG 74
 %define ESTALE 116
 
-%macro RUN_VALIDATOR 1
+%macro RUN_VALIDATOR 2
     lea rdi, [rel manifest]
     mov esi, 176
-    lea rdx, [rel expected_model]
+    lea rdx, [rel %2]
     mov ecx, %1
     mov r8d, 1
     mov r9d, 9
@@ -87,55 +87,53 @@ _start:
     mov dword [rel ranges + 68], 1
     mov qword [rel ranges + 72], 0
 
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test rax, rax
     jnz test_fail2
 
     ; A gap between adjacent ranges is rejected.
     mov qword [rel ranges + 56], 5
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test eax, eax
     jns test_fail3
     mov qword [rel ranges + 56], 4
 
     ; An overlap is rejected.
     mov qword [rel ranges + 56], 3
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test eax, eax
     jns test_fail4
     mov qword [rel ranges + 56], 4
 
     ; Duplicate manifest entry index is rejected by the bitmap.
     mov dword [rel ranges + 40], 0
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test eax, eax
     jns test_fail5
     mov dword [rel ranges + 40], 1
 
     ; Wrong logical block identity is stale adapter metadata.
     mov qword [rel ranges + 48], 21
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test eax, eax
     jns test_fail6
     mov qword [rel ranges + 48], 20
 
     ; Wrong element type is rejected.
     mov dword [rel ranges + 68], 2
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test eax, eax
     jns test_fail7
     mov dword [rel ranges + 68], 1
 
     ; A model fingerprint mismatch is rejected before range validation.
-    mov byte [rel expected_model], 0
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, wrong_model
     test eax, eax
     jns test_fail8
-    mov byte [rel expected_model], 0x5a
 
     ; Tensor extent that disagrees with total bytes is rejected.
     mov qword [rel tensors + 8], 8
-    RUN_VALIDATOR 1
+    RUN_VALIDATOR 1, expected_model
     test eax, eax
     jns test_fail10
     mov qword [rel tensors + 8], 9
@@ -176,6 +174,7 @@ session_id: db "FLASHKV-SESSION1"
 
 SECTION .data
 expected_model: times 32 db 0x5a
+wrong_model: times 32 db 0
 failure_code: times 2 db 0
 hex_digits: db '0123456789ABCDEF'
 
