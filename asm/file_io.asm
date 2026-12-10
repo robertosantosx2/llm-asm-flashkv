@@ -154,10 +154,10 @@ flashkv_io_full_worker:
 .negative:
     cmp     rax, -EINTR
     je      .full_loop
-    call    flashkv_io_count_error
+    call    .count_error
     jmp     .full_return
 .zero_transfer:
-    call    flashkv_io_count_error
+    call    .count_error
     cmp     dword [rsp + 8], 0
     jne     .write_zero
     mov     rax, -ENODATA
@@ -176,7 +176,7 @@ flashkv_io_full_worker:
     pop     rbx
     ret
 ; r10 is the optional counter pointer. Increment errors with saturation.
-flashkv_io_count_error:
+.count_error:
     mov     r10, [rsp]
     test    r10, r10
     jz      .count_error_done
