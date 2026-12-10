@@ -1,6 +1,6 @@
 # ASM-FlashKV storage I/O counters RFC
 
-**Status:** research design; no assembly ABI or runtime behavior changed  
+**Status:** initial implementation in a separate feature branch; review and CI pending  
 **Scope:** storage-core I/O accounting only; not attention/GQA instrumentation  
 **Must remain separate from:** restart/recovery PR #4
 
@@ -20,7 +20,7 @@ This is sufficient to count completed storage requests and bytes at the syscall-
 
 ## 3. Proposed caller-owned counter block
 
-Design a versioned, fixed-size counter block passed explicitly by the caller. The exact register/argument ABI and offsets must be frozen in a follow-up implementation PR only after checking all existing public NASM entry-point contracts.
+Initial implementation: the optional fifth SysV argument (`r8`) to `flashkv_pread_full_counted` / `flashkv_pwrite_full_counted` points to two caller-owned qwords: `bytes` at +0 and `errors` at +8. The caller initializes and synchronizes the block; the routines allocate nothing and saturate each counter at UINT64_MAX. A null pointer disables accounting. Existing four-argument `flashkv_pread_full` / `flashkv_pwrite_full` entry points and descriptor layout remain unchanged. This is a per-call/per-worker block, not a shared concurrent counter.
 
 Minimum fields:
 - structure version and structure size;
@@ -43,9 +43,9 @@ All fields are bounded integer counters. Updates must use checked arithmetic or 
 - **Attempted request:** a valid read descriptor is claimed for execution.
 - **Completed request:** the exact-transfer operation returns success.
 - **Requested bytes:** validated descriptor length.
-- **Transferred bytes:** positive bytes actually returned by the exact-transfer loop, accumulated without double-counting retries.
+- **Transferred bytes:** positive bytes actually returned by each syscall, accumulated immediately, including short progress before a later failure. EINTR contributes zero.
 - **Short read:** terminal EOF/short-transfer outcome according to the existing exact-read contract; EINTR retries are not separate requests.
-- **Error:** negative errno result after the wrapper's documented retry behavior.
+- **Error:** terminal negative errno or zero-progress EOF/error after the wrapper's documented retry behavior. The counted exact-transfer routines increment the error qword once per failed call; argument-validation failures before I/O are not included.
 - **Cancelled:** count only if a real cancellation state and ownership transition exist; do not infer cancellation from an unclaimed descriptor.
 - **Per-block multiplicity:** count only after validating the full logical identity (generation, session, model/layout, block ID); block index alone is insufficient.
 
@@ -88,10 +88,10 @@ A future model adapter and attention consumer may add a separate end-to-end expe
 
 ## 8. Implementation sequence
 
-1. Freeze the caller-owned counter ABI and document register/structure ownership.
-2. Add counters at the narrowest exact-transfer completion boundary, preserving descriptor state semantics.
-3. Add deterministic NASM tests and overflow/error/fault-injection coverage.
-4. Run GitHub CI and static ELF inspection.
+1. Review the initial caller-owned two-qword API and its compatibility guarantees.
+2. Extend deterministic NASM fault-injection tests for short-progress-then-error and successful reads.
+3. Run GitHub CI and static ELF inspection; fix any failures before merging.
+4. Expand to dispatcher-level request/attempt/completion counters only if a real consumer needs them.
 5. Publish a storage-only baseline.
 6. Defer MSI validation until CI is green and a specific hardware-dependent question remains.
 
