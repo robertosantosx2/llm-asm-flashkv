@@ -22,6 +22,8 @@ This is sufficient to count completed storage requests and bytes at the syscall-
 
 Initial implementation: the optional fifth SysV argument (`r8`) to `flashkv_pread_full_counted` / `flashkv_pwrite_full_counted` points to two caller-owned qwords: `bytes` at +0 and `errors` at +8. The caller initializes and synchronizes the block; the routines allocate nothing and saturate each counter at UINT64_MAX. A null pointer disables accounting. Existing four-argument `flashkv_pread_full` / `flashkv_pwrite_full` entry points and descriptor layout remain unchanged. This is a per-call/per-worker block, not a shared concurrent counter.
 
+The batch dispatcher now exposes `flashkv_batch_execute_counted` with an optional fourth SysV argument (`rcx`) pointing to eight caller-owned qwords: read attempts, read terminal completions, read bytes, read errors, write attempts, write terminal completions, write bytes, write errors. Attempts count descriptors claimed for a valid read/write operation; terminal completions count successful generation-checked descriptor state transitions, even when the I/O result is an error (the error counter distinguishes that case). Byte/error pairs are passed to the exact-transfer helpers. The legacy `flashkv_batch_execute` remains unchanged and takes no metrics block.
+
 Future dispatcher-level extension fields (not part of the initial two-qword helper ABI):
 - structure version and structure size;
 - read request attempts and completed read requests;
@@ -41,7 +43,7 @@ The initial helper exposes only the `bytes` and `errors` qwords described above;
 ## 4. Accounting semantics
 
 - **Attempted request:** a valid read descriptor is claimed for execution.
-- **Completed request:** the exact-transfer operation returns success.
+- **Terminal completion:** the dispatcher successfully publishes the generation-checked terminal result to the descriptor. This includes terminal I/O errors; inspect the separate error counter/result to distinguish success.
 - **Requested bytes:** validated descriptor length.
 - **Transferred bytes:** positive bytes actually returned by each syscall, accumulated immediately, including short progress before a later failure. EINTR contributes zero.
 - **Short read:** terminal EOF/short-transfer outcome according to the existing exact-read contract; EINTR retries are not separate requests.
@@ -88,11 +90,10 @@ A future model adapter and attention consumer may add a separate end-to-end expe
 
 ## 8. Implementation sequence
 
-1. Review the initial caller-owned two-qword API and its compatibility guarantees.
-2. Extend deterministic NASM fault-injection tests for short-progress-then-error and successful reads.
+1. Review the caller-owned exact-transfer and batch-dispatch counter APIs and compatibility guarantees.
+2. Deterministically test short-progress-then-error, successful reads, read EOF, and mixed read/write batch accounting.
 3. Run GitHub CI and static ELF inspection; fix any failures before merging.
-4. Expand to dispatcher-level request/attempt/completion counters only if a real consumer needs them.
-5. Publish a storage-only baseline.
-6. Defer MSI validation until CI is green and a specific hardware-dependent question remains.
+4. Publish a storage-only baseline.
+5. Defer MSI validation until CI is green and a specific hardware-dependent question remains.
 
 This work must be a separate branch/PR from restart enumeration and recovery. No code change in PR #4 is proposed by this RFC.
