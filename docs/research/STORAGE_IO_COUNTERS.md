@@ -22,7 +22,7 @@ This is sufficient to count completed storage requests and bytes at the syscall-
 
 Initial implementation: the optional fifth SysV argument (`r8`) to `flashkv_pread_full_counted` / `flashkv_pwrite_full_counted` points to two caller-owned qwords: `bytes` at +0 and `errors` at +8. The caller initializes and synchronizes the block; the routines allocate nothing and saturate each counter at UINT64_MAX. A null pointer disables accounting. Existing four-argument `flashkv_pread_full` / `flashkv_pwrite_full` entry points and descriptor layout remain unchanged. This is a per-call/per-worker block, not a shared concurrent counter.
 
-Minimum fields:
+Future dispatcher-level extension fields (not part of the initial two-qword helper ABI):
 - structure version and structure size;
 - read request attempts and completed read requests;
 - requested read bytes and successfully transferred read bytes;
@@ -36,7 +36,7 @@ Optional fields:
 - logical block read multiplicity, only if the request descriptor carries a validated generation/session/model/block identity;
 - per-tier/source counters only when the source is explicit and authoritative.
 
-All fields are bounded integer counters. Updates must use checked arithmetic or saturate with an overflow flag. No silent wraparound, heap allocation, global unbounded maps, hidden background workers, or implicit shared state. A null/disabled counter pointer must preserve the existing fast path.
+The initial helper exposes only the `bytes` and `errors` qwords described above; request attempts, completions, requested bytes, short counts, last errno, cancellation, and identity-aware block multiplicity remain future dispatcher-level extensions. All fields are bounded integer counters. Updates saturate rather than wrap. No heap allocation, global unbounded maps, hidden background workers, or implicit shared state. A null/disabled counter pointer preserves the existing behavior.
 
 ## 4. Accounting semantics
 
