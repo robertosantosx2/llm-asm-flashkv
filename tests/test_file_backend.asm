@@ -409,7 +409,7 @@ _start:
     jne     .fail_cleanup
     cmp     qword [rsp + 256], 2       ; read attempts
     jne     .fail_cleanup
-    cmp     qword [rsp + 264], 1       ; completed reads (EOF is an error)
+    cmp     qword [rsp + 264], 2       ; terminally finished reads, including EOF
     jne     .fail_cleanup
     cmp     qword [rsp + 272], 4       ; successful read bytes
     jne     .fail_cleanup
