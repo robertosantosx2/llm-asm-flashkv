@@ -159,13 +159,15 @@ _start:
 
 ; Syscall ABI: rax=number, args in rdi/rsi/rdx/r10/r8/r9.
 ; fault_kind: 1 => one EINTR; 2 => one 2-byte short transfer;
-; 3 => -EIO; 4 => -ENOSPC.
+; 3 => -EIO; 4 => -ENOSPC; 5 => 2-byte progress then -ENOSPC.
 flashkv_test_syscall:
     cmp rax, [abs fault_syscall]
     jne .real
     mov r11, [abs fault_kind]
     test r11, r11
     jz .real
+    cmp r11, 5
+    je .short_then_enospc
     mov qword [abs fault_kind], 0
     cmp r11, 1
     je .eintr
@@ -173,8 +175,6 @@ flashkv_test_syscall:
     je .short
     cmp r11, 4
     je .enospc
-    cmp r11, 5
-    je .short_then_enospc
     mov rax, -EIO
     ret
 .short_then_enospc:
@@ -187,6 +187,7 @@ flashkv_test_syscall:
     syscall
     ret
  .enospc:
+    mov qword [abs fault_kind], 0
     mov rax, -ENOSPC
     ret
 .eintr:
