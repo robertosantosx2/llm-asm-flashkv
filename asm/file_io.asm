@@ -15,6 +15,8 @@ GLOBAL flashkv_fdatasync
 GLOBAL flashkv_ftruncate
 GLOBAL flashkv_pread_full
 GLOBAL flashkv_pwrite_full
+GLOBAL flashkv_pread_full_counted
+GLOBAL flashkv_pwrite_full_counted
 
 %define SYS_pread64    17
 %define SYS_pwrite64   18
@@ -65,6 +67,13 @@ flashkv_ftruncate:
     %endif
     ret
 
+; Counted variants accept r8=pointer to caller-owned {bytes, errors} qwords.
+; The caller initializes both fields and owns synchronization/lifetime. Counters
+; saturate at UINT64_MAX. Bytes include successful short syscalls even if a later
+; syscall fails. Existing entry points retain their original four-argument ABI.
+; flashkv_pread_full_counted(rdi=fd, rsi=buffer, rdx=count, rcx=offset, r8=counter)
+; flashkv_pwrite_full_counted(rdi=fd, rsi=buffer, rdx=count, rcx=offset, r8=counter)
+;
 ; Exact-transfer helpers. Return the original byte count on success, otherwise
 ; a negative errno. Retry EINTR and short positive transfers. A zero-byte
 ; transfer before completion is -EIO for writes and -ENODATA for reads.
@@ -72,10 +81,18 @@ flashkv_ftruncate:
 ; flashkv_pwrite_full(rdi=fd, rsi=buffer, rdx=count, rcx=offset)
 flashkv_pread_full:
     xor     r8d, r8d
+    xor     r9d, r9d
     jmp     flashkv_io_full_worker
 flashkv_pwrite_full:
     ; Shared worker: r8d=1 selects pwrite, 0 selects pread.
     mov     r8d, 1
+    xor     r9d, r9d
+    jmp     flashkv_io_full_worker
+flashkv_pread_full_counted:
+    xor     r9d, r9d
+    jmp     flashkv_io_full_worker
+flashkv_pwrite_full_counted:
+    mov     r9d, 1
     jmp     flashkv_io_full_worker
 
 flashkv_io_full_worker:
@@ -95,13 +112,14 @@ flashkv_io_full_worker:
     mov     rbx, rcx                ; current offset
     ; r8d is caller-saved and cannot survive calls: save operation in stack.
     sub     rsp, 16
-    mov     [rsp], r8d
+    mov     [rsp], r9                 ; optional caller-owned counter
+    mov     [rsp + 8], r8d             ; operation selector
 .full_loop:
     mov     rdi, r12
     mov     rsi, r13
     mov     rdx, r14
     mov     rcx, rbx
-    cmp     dword [rsp], 0
+    cmp     dword [rsp + 8], 0
     jne     .do_pwrite
     call    flashkv_pread64
     jmp     .io_result
@@ -111,6 +129,15 @@ flashkv_io_full_worker:
     test    rax, rax
     js      .negative
     jz      .zero_transfer
+    ; Account each successful syscall immediately, including short transfers.
+    ; Saturation avoids wrapping caller-owned observability state.
+    mov     r10, [rsp]
+    test    r10, r10
+    jz      .counted_bytes_done
+    add     qword [r10], rax
+    jnc     .counted_bytes_done
+    mov     qword [r10], -1
+.counted_bytes_done:
     cmp     rax, r14
     ja      .overflow
     add     r13, rax
@@ -125,9 +152,11 @@ flashkv_io_full_worker:
 .negative:
     cmp     rax, -EINTR
     je      .full_loop
+    call    flashkv_io_count_error
     jmp     .full_return
 .zero_transfer:
-    cmp     dword [rsp], 0
+    call    flashkv_io_count_error
+    cmp     dword [rsp + 8], 0
     jne     .write_zero
     mov     rax, -ENODATA
     jmp     .full_return
@@ -143,6 +172,16 @@ flashkv_io_full_worker:
     pop     r13
     pop     r12
     pop     rbx
+    ret
+; r10 is the optional counter pointer. Increment errors with saturation.
+flashkv_io_count_error:
+    mov     r10, [rsp]
+    test    r10, r10
+    jz      .count_error_done
+    add     qword [r10 + 8], 1
+    jnc     .count_error_done
+    mov     qword [r10 + 8], -1
+.count_error_done:
     ret
 .full_invalid:
     mov     rax, -EINVAL
