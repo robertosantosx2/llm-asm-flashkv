@@ -177,7 +177,8 @@ flashkv_io_full_worker:
     ret
 ; r10 is the optional counter pointer. Increment errors with saturation.
 .count_error:
-    mov     r10, [rsp]
+    ; CALL pushed a return address; worker-local counter is at [rsp + 8].
+    mov     r10, [rsp + 8]
     test    r10, r10
     jz      .count_error_done
     add     qword [r10 + 8], 1
