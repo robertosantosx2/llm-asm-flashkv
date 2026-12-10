@@ -390,11 +390,38 @@ _start:
     test    rax, rax
     jnz     .fail_cleanup
 
+    ; Opt-in dispatcher counters: 8 caller-owned qwords at rsp+256.
+    ; read: attempts/completed/bytes/errors; write: attempts/completed/bytes/errors.
+    mov     qword [rsp + 256], 0
+    mov     qword [rsp + 264], 0
+    mov     qword [rsp + 272], 0
+    mov     qword [rsp + 280], 0
+    mov     qword [rsp + 288], 0
+    mov     qword [rsp + 296], 0
+    mov     qword [rsp + 304], 0
+    mov     qword [rsp + 312], 0
     mov     rdi, r12
     mov     rsi, rsp
     mov     edx, 3
-    call    flashkv_batch_execute
+    lea     rcx, [rsp + 256]
+    call    flashkv_batch_execute_counted
     cmp     rax, 3
+    jne     .fail_cleanup
+    cmp     qword [rsp + 256], 2       ; read attempts
+    jne     .fail_cleanup
+    cmp     qword [rsp + 264], 1       ; completed reads (EOF is an error)
+    jne     .fail_cleanup
+    cmp     qword [rsp + 272], 4       ; successful read bytes
+    jne     .fail_cleanup
+    cmp     qword [rsp + 280], 1       ; read errors
+    jne     .fail_cleanup
+    cmp     qword [rsp + 288], 1       ; write attempts
+    jne     .fail_cleanup
+    cmp     qword [rsp + 296], 1       ; completed writes
+    jne     .fail_cleanup
+    cmp     qword [rsp + 304], 4       ; successful write bytes
+    jne     .fail_cleanup
+    cmp     qword [rsp + 312], 0       ; write errors
     jne     .fail_cleanup
 
     lea     rdi, [rsp]
