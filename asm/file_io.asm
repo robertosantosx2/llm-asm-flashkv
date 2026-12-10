@@ -89,10 +89,12 @@ flashkv_pwrite_full:
     xor     r9d, r9d
     jmp     flashkv_io_full_worker
 flashkv_pread_full_counted:
-    xor     r9d, r9d
+    mov     r9, r8                 ; fifth argument: counter pointer
+    xor     r8d, r8d               ; operation: pread
     jmp     flashkv_io_full_worker
 flashkv_pwrite_full_counted:
-    mov     r9d, 1
+    mov     r9, r8                 ; fifth argument: counter pointer
+    mov     r8d, 1                 ; operation: pwrite
     jmp     flashkv_io_full_worker
 
 flashkv_io_full_worker:
