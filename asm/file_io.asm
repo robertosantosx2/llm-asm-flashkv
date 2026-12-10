@@ -166,6 +166,7 @@ flashkv_io_full_worker:
     mov     rax, -EIO
     jmp     .full_return
 .overflow:
+    call    .count_error
     mov     rax, -EOVERFLOW
 .full_return:
     add     rsp, 16
