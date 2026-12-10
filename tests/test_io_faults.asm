@@ -101,6 +101,43 @@ _start:
     cmp rax, 8
     jne .fail_close
 
+    ; Counted exact I/O records short positive progress before completion.
+    mov qword [abs io_counters], 0
+    mov qword [abs io_counters + 8], 0
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 5
+    mov qword [abs fault_stage], 0
+    mov rdi, r12
+    lea rsi, [abs source_data]
+    mov edx, 8
+    mov ecx, 24
+    lea r8, [abs io_counters]
+    call flashkv_pwrite_full_counted
+    cmp rax, -ENOSPC
+    jne .fail_close
+    cmp qword [abs io_counters], 2
+    jne .fail_close
+    cmp qword [abs io_counters + 8], 1
+    jne .fail_close
+
+    ; A successful counted read records the requested bytes and no errors.
+    mov qword [abs io_counters], 0
+    mov qword [abs io_counters + 8], 0
+    mov qword [abs fault_syscall], 17
+    mov qword [abs fault_kind], 2
+    mov rdi, r12
+    lea rsi, [abs read_data]
+    mov edx, 8
+    xor ecx, ecx
+    lea r8, [abs io_counters]
+    call flashkv_pread_full_counted
+    cmp rax, 8
+    jne .fail_close
+    cmp qword [abs io_counters], 8
+    jne .fail_close
+    cmp qword [abs io_counters + 8], 0
+    jne .fail_close
+
     mov eax, SYS_close
     mov edi, r12d
     syscall
@@ -136,7 +173,18 @@ flashkv_test_syscall:
     je .short
     cmp r11, 4
     je .enospc
+    cmp r11, 5
+    je .short_then_enospc
     mov rax, -EIO
+    ret
+.short_then_enospc:
+    cmp qword [abs fault_stage], 0
+    jne .enospc
+    mov qword [abs fault_stage], 1
+    cmp rdx, 2
+    jbe .real
+    mov edx, 2
+    syscall
     ret
  .enospc:
     mov rax, -ENOSPC
@@ -160,4 +208,6 @@ SECTION .bss
 align 8
 fault_syscall: resq 1
 fault_kind: resq 1
+fault_stage: resq 1
+io_counters: resq 2
 read_data: resq 1
