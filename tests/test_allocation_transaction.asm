@@ -280,6 +280,8 @@ _start:
     call flashkv_record_load
     cmp rax, -EBADMSG
     jne .fail_data
+    ; Slot 5 is the next high-water slot, not yet inside the file extent:
+    ; an exact read therefore reports EOF (-ENODATA), also a cache miss.
     mov dword [abs test_stage], 149
     mov rdi, r14
     lea rsi, [abs record_scratch]
@@ -287,7 +289,10 @@ _start:
     mov ecx, FILE_LIMIT
     call flashkv_record_load
     cmp rax, -EBADMSG
+    je .slot5_invalid
+    cmp rax, -ENODATA
     jne .fail_data
+.slot5_invalid:
     mov dword [abs test_stage], 14
 
     mov dword [abs test_stage], 15
