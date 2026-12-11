@@ -442,6 +442,18 @@ flashkv_slotmap_rebuild:
 ; Corrupt/truncated/stale records are skipped. Duplicate logical IDs with
 ; conflicting physical locations/generations and index exhaustion are errors.
 GLOBAL flashkv_index_rebuild
+%ifdef FLASHKV_STANDALONE_OBJECT
+EXTERN flashkv_record_validate
+EXTERN flashkv_pwrite_full
+EXTERN flashkv_fdatasync
+EXTERN flashkv_pread_full
+EXTERN flashkv_slotmap_init
+EXTERN flashkv_slot_mark_used
+EXTERN flashkv_index_init
+EXTERN flashkv_record_session_matches
+EXTERN flashkv_index_insert
+%endif
+
 flashkv_index_rebuild:
     test    rdi, rdi
     js      .index_rebuild_invalid
