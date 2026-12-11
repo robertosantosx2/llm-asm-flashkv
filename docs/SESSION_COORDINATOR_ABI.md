@@ -1,6 +1,6 @@
 # Session coordinator v1 — ABI and ownership contract (draft)
 
-Status: **design/ABI draft; no coordinator implementation or adapter exists yet**. This branch is stacked on allocation-ledger implementation PR #14 at `ec9ef16748dd10eaf8385308c09f369d237df6b0`. PR #14 remains draft and unmerged. This document does not claim that its prerequisite has been accepted or integrated.
+Status: **design/ABI draft; a pure state-transition validator is implemented, but no park/restore coordinator or adapter exists yet**. This branch is stacked on allocation-ledger implementation PR #14 at `ec9ef16748dd10eaf8385308c09f369d237df6b0`. PR #14 remains draft and unmerged. This document does not claim that its prerequisite has been accepted or integrated.
 
 Tracking: [issue #8](https://github.com/robertosantosx2/llm-asm-flashkv/issues/8). Storage prerequisites: record/manifest/recovery APIs plus [allocation ledger ABI](ALLOCATION_LEDGER_ABI.md).
 
@@ -51,6 +51,12 @@ Allowed transitions:
 - No direct transition from a blocked/indeterminate state to ACTIVE or PARKED is allowed without an explicit reconciliation operation in a later ABI revision.
 
 The implementation must reject illegal transitions, repeated terminal events, and stale transaction generations without changing the state/output sentinel.
+
+### Pure transition-validator ABI (implemented)
+
+`flashkv_session_transition(rdi=current_state, rsi=requested_next_state, rdx=transaction_generation, rcx=expected_generation, r8=out_state)` returns 0 only for an allowed edge. It returns `-EINVAL` for an invalid state, illegal edge, null output pointer, or zero generation, and `-ESTALE` when the two nonzero generation values differ. The caller-owned 32-bit output state is written only on success; every error preserves its prior value.
+
+The validator is a pure, synchronous SysV function: no allocation, syscalls, callbacks, global mutable state, context offsets, or storage access. Its 11×11 transition matrix is covered exhaustively by `tests/test_session_transition.asm`, including all legal/illegal state pairs, stale/zero generations, invalid state values, and output-sentinel preservation. This is only the state-edge gate; it does not perform adapter actions or own/update a coordinator context.
 
 ## 3. Caller-owned transaction context
 
@@ -133,10 +139,10 @@ Required negative fixtures:
 
 Acceptance sequence:
 1. Freeze exact context/callback offsets after fixture review.
-2. Implement pure state transition validator and its exhaustive legal/illegal transition tests.
+2. Implement pure state transition validator and its exhaustive legal/illegal transition tests. **Complete:** see `asm/session_transition.asm` and `tests/test_session_transition.asm`.
 3. Implement park with deterministic syscall/adapter fault injection.
 4. Implement restore staging and atomic publication outcome handling.
 5. Prove exact byte-for-byte round-trip and read-only recovery.
 6. Run GitHub CI; request targeted MSI validation only after all standalone tests stabilize.
 
-No coordinator assembly, adapter, session manager, or runtime integration is claimed by this document.
+No park/restore coordinator, adapter, session manager, or runtime integration is claimed by this document. The standalone transition validator is not a coordinator implementation.
