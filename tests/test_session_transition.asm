@@ -151,10 +151,6 @@ _start:
     lea     rsi, [rel fail_messages]
     add     rsi, r10
     mov     edx, 8
-    cmp     r12d, 12
-    jb      .write_message
-    sub     edx, 1
-.write_message:
     mov     edi, 2
     mov     eax, 1
     syscall
@@ -178,9 +174,9 @@ fail_messages:
     db "FAIL 09", 10
     db "FAIL 10", 10
     db "FAIL 11", 10
-    db "RET EINVAL", 10
-    db "RET ESTALE", 10
-    db "RET OTHER ", 10
+    db "E_INVAL", 10
+    db "E_STALE", 10
+    db "E_OTHER", 10
 expected_matrix:
     db 0,1,0,0,0,0,0,0,0,0,0
     db 1,0,1,0,0,0,0,0,1,0,0
