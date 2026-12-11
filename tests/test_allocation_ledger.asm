@@ -491,7 +491,7 @@ flashkv_file_backend_test_syscall:
 
 SECTION .rodata
 tmp_dir:       db "/tmp", 0
-lock_name:     db ".flashkv-allocation-ledger-v1.lock", 0
+lock_name:     db ".flashkv-writer.lock", 0
 journal_name:  db "g-000102030405060708090a0b0c0d0e0f.log", 0
 corrupt_name:  db "g-11111111111111111111111111111111.log", 0
 memfd_name:    db "flashkv-allocation-test", 0
