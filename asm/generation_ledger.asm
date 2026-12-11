@@ -21,7 +21,7 @@ GLOBAL flashkv_generation_validate_at
 %define O_RDWR          2
 %define O_CREAT         64
 %define O_EXCL          128
-%define FILE_MODE       0600
+%define FILE_MODE       0x180
 %define EEXIST          17
 %define EINVAL          22
 %define ENOENT          2
