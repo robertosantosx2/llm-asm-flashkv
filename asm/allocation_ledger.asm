@@ -41,6 +41,8 @@ GLOBAL flashkv_generation_reserve_at
 %define EINTR           4
 %define RECORD_BYTES 4096
 %define GEN_BYTES      64
+%define S_IFMT       0xf000
+%define S_IFREG      0x8000
 
 SECTION .text
 
@@ -190,6 +192,10 @@ flashkv_slot_reserve_append:
     je      .slot_fstat
     jmp     .slot_return
 .slot_fstat_ok:
+    mov     eax, [rsp + 24]         ; require regular data file
+    and     eax, S_IFMT
+    cmp     eax, S_IFREG
+    jne     .slot_bad_file
     mov     rbx, [rsp + 48]         ; signed st_size
     test    rbx, rbx
     js      .slot_bad_file
