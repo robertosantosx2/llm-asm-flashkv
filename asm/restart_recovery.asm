@@ -25,6 +25,13 @@
 
 BITS 64
 DEFAULT REL
+%ifdef FLASHKV_MODULAR_BUILD
+EXTERN flashkv_manifest_load_at
+EXTERN flashkv_manifest_validate
+EXTERN flashkv_record_load
+EXTERN flashkv_record_matches
+%endif
+
 GLOBAL flashkv_recovery_getdents
 GLOBAL flashkv_recovery_next_dirent
 GLOBAL flashkv_recovery_parse_name
