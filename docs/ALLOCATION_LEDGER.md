@@ -58,7 +58,7 @@ The journal is a sequence of fixed-size, versioned reservation records. Each rec
 - canonical reserved fields;
 - CRC-32C over the canonical record.
 
-The allocator validates the complete journal before choosing the next generation. Generation values increase monotonically per session and are never reused. The global writer lock serializes journal reads and appends.
+The allocator validates the complete journal before choosing the next generation. Each per-session journal is bounded to 16 MiB (262,144 records); at or above the cap, reservation returns `-E2BIG` without changing the output parameter. V1 deliberately has no journal compaction; reaching the cap requires a future checkpoint/compaction design and fails closed. Generation values increase monotonically per session and are never reused. The global writer lock serializes journal reads and appends.
 
 Reservation protocol:
 
@@ -72,7 +72,7 @@ A short write or fdatasync error returns no generation to the caller and prohibi
 
 A generation is consumed even if later slot reservation, record persistence, readback, or manifest publication fails. Retrying the same logical park requires a new generation.
 
-The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are implemented and specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). Current tests cover monotonic reservations, partial-tail repair, complete-record magic corruption, and CRC corruption. Version/size, identity, reserved-field, generation-order, and syscall-failure cases remain outstanding. The journal must be protected by the same global writer lock.
+The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are implemented and specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). Current tests cover monotonic reservations, partial-tail repair, complete-record magic corruption, CRC corruption, and rejection of a full 16 MiB journal with output-sentinel preservation. Version/size, identity, reserved-field, generation-order, and syscall-failure cases remain outstanding. The journal must be protected by the same global writer lock.
 
 ## 5. Transaction ordering
 
