@@ -137,37 +137,37 @@ $(ALLOC_TXN_OBJ): $(ALLOC_TXN_TEST) | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_file_backend.o: asm/file_backend.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
 
 $(BUILD)/txn_file_io.o: asm/file_io.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -D FLASHKV_TEST_SYSCALL_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -D FLASHKV_TEST_SYSCALL_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
 
 $(BUILD)/txn_crc32c.o: asm/crc32c.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_block_record.o: asm/block_record.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_record_store.o: asm/record_store.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_slotmap.o: asm/slotmap.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_block_index.o: asm/block_index.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_session_manifest.o: asm/session_manifest.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_session_manifest_io.o: asm/session_manifest_io.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
 
 $(BUILD)/txn_allocation_ledger.o: asm/allocation_ledger.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -D FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -D FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
 
 $(BUILD)/txn_restart_recovery.o: asm/restart_recovery.asm | $(BUILD)
-	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
 
 $(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ) $(ALLOC_TXN_MOD_OBJS)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
