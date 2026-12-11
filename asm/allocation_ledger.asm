@@ -31,6 +31,7 @@ GLOBAL flashkv_generation_reserve_at
 %define O_EXCL        0x80
 %define MODE_0600     384
 %define EIO             5
+%define E2BIG           7
 %define EAGAIN         11
 %define EBUSY          16
 %define EEXIST         17
@@ -163,8 +164,8 @@ flashkv_slot_reserve_append:
     jz      .slot_invalid
     test    rcx, 0xfff
     jnz     .slot_invalid
-    test    rcx, 0x8000000000000000
-    jnz     .slot_invalid
+    test    rcx, rcx
+    js      .slot_invalid
     push    rbx
     push    r12
     push    r13
@@ -210,8 +211,8 @@ flashkv_slot_reserve_append:
     shl     rax, 12                 ; end byte offset
     cmp     rax, r15
     ja      .slot_too_big
-    cmp     rax, 0x7fffffffffffffff
-    ja      .slot_too_big
+    test    rax, rax
+    js      .slot_too_big
     cmp     rax, [rsp + 48]
     jbe     .slot_corrupt
     mov     rsi, rax
@@ -277,14 +278,16 @@ flashkv_generation_reserve_at:
     lea     r15, [rsp + 224]        ; basename buffer
     lea     rbx, [rsp + 160]        ; record buffer
     mov     qword [rsp + 288], 0    ; max generation
-    mov     qword [rsp + 296], 0    ; created flag
+    mov     qword [rsp + 296], 0    ; reserved
 
     ; Construct g-<32 lowercase hex>.log
     mov     byte [r15], 'g'
     mov     byte [r15 + 1], '-'
     xor     ecx, ecx
 .gen_name_loop:
-    movzx   eax, byte [r13 + rcx / 2]
+    mov     rdx, rcx
+    shr     rdx, 1
+    movzx   eax, byte [r13 + rdx]
     test    cl, 1
     jnz     .gen_low_nibble
     shr     al, 4
@@ -320,11 +323,11 @@ flashkv_generation_reserve_at:
     test    rax, rax
     js      .gen_return
     mov     rbx, rax
-    jmp     .gen_stat
+    jmp     .gen_sync_dir
 .gen_created:
     mov     rbx, rax
-    mov     qword [rsp + 296], 1
-    ; Persist the new directory entry before using the journal.
+.gen_sync_dir:
+    ; Every opener confirms the journal directory entry is durable.
     mov     eax, SYS_fsync
     mov     edi, r12d
     syscall
@@ -361,7 +364,8 @@ flashkv_generation_reserve_at:
     cmp     rax, GEN_BYTES
     jne     .gen_io_error
     ; magic, version, record size
-    cmp     qword [rsp + 160], 0x00314e4547564b46
+    mov     rax, 0x00314e4547564b46
+    cmp     [rsp + 160], rax
     jne     .gen_bad_journal
     cmp     dword [rsp + 168], 1
     jne     .gen_bad_journal
@@ -377,16 +381,17 @@ flashkv_generation_reserve_at:
     ; reserved fields
     mov     rax, [rsp + 200]
     or      rax, [rsp + 208]
-    or      rax, [rsp + 216]
     test    rax, rax
     jnz     .gen_bad_journal
-    mov     eax, [rsp + 216]        ; CRC is at 216? (offset 56)
-    mov     [rsp + 216], dword 0
-    mov     rdi, rsp
-    add     rdi, 160
+    cmp     dword [rsp + 220], 0
+    jne     .gen_bad_journal
+    mov     eax, [rsp + 216]
+    mov     [rsp + 280], eax       ; preserve stored CRC
+    mov     dword [rsp + 216], 0
+    lea     rdi, [rsp + 160]
     mov     esi, GEN_BYTES
     call    flashkv_crc32c
-    cmp     eax, [rsp + 216]        ; fixed below: CRC saved separately
+    cmp     eax, [rsp + 280]
     jne     .gen_bad_journal
     ; generation must be nonzero and strictly increasing.
     mov     rax, [rsp + 192]
@@ -444,11 +449,13 @@ flashkv_generation_reserve_at:
     test    rax, rax
     js      .gen_close_error
     mov     rax, [rsp + 192]
-    mov     [r14], rax
+    mov     [rsp + 272], rax       ; generation remains consumed if close fails
     mov     rdi, rbx
     call    flashkv_close
     test    rax, rax
     js      .gen_return
+    mov     rax, [rsp + 272]
+    mov     [r14], rax
     xor     eax, eax
     jmp     .gen_return
 
