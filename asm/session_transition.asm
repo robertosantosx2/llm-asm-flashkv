@@ -76,7 +76,7 @@ flashkv_session_transition:
     mov     rax, -34
     ret
 .invalid_edge:
-    mov     rax, -1
+    mov     rax, -EINVAL
     ret
 
 SECTION .rodata
