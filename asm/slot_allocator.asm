@@ -50,7 +50,8 @@ flashkv_slot_reserve_append:
     jc      .invalid
     test    r15, SLOT_MASK
     jnz     .invalid
-    cmp     r15, 0x7ffffffffffff000
+    mov     rax, 0x7ffffffffffff000
+    cmp     r15, rax
     ja      .invalid
     cmp     qword [rsp + 144], 0
     je      .invalid
@@ -92,7 +93,8 @@ flashkv_slot_reserve_append:
     cmp     rax, r14
     ja      .no_space
     ; end_bytes must fit signed off_t and configured maximum.
-    cmp     rax, MAX_SIGNED_SIZE
+    mov     rcx, MAX_SIGNED_SIZE
+    cmp     rax, rcx
     ja      .overflow
     shl     rax, SLOT_SHIFT
     jc      .overflow
