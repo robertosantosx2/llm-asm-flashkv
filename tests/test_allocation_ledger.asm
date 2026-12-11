@@ -470,6 +470,16 @@ _start:
     cmp qword [abs generation], 4
     jne .fail_data
 
+    ; Existing-session reserve validates first, then consumes generation 5.
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_existing_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 5
+    jne .fail_data
+
     ; A missing journal for a known existing session must not be interpreted
     ; as generation zero or silently created by the read-only validator.
     mov rax, 0xeeeeeeeeeeeeeeee
@@ -478,6 +488,15 @@ _start:
     lea rsi, [abs session_id_limit]
     lea rdx, [abs generation]
     call flashkv_generation_validate_at
+    cmp rax, -ENOENT
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+    mov rdi, r12
+    lea rsi, [abs session_id_limit]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_existing_at
     cmp rax, -ENOENT
     jne .fail_data
     mov rax, 0xeeeeeeeeeeeeeeee
@@ -498,7 +517,7 @@ _start:
     mov rdi, r15
     lea rsi, [abs journal_work]
     mov edx, 64
-    mov ecx, 192
+    mov ecx, 256
     call flashkv_pread_full
     cmp rax, 64
     jne .fail_fault_journal
@@ -511,7 +530,7 @@ _start:
     mov rdi, r15
     lea rsi, [abs journal_work]
     mov edx, 64
-    mov ecx, 192
+    mov ecx, 256
     call flashkv_pwrite_full
     cmp rax, 64
     jne .fail_fault_journal
@@ -1125,6 +1144,18 @@ test_corrupt_record:
     lea rsi, [abs session_id]
     lea rdx, [abs generation]
     call flashkv_generation_validate_at
+    cmp rax, -EUCLEAN
+    jne .tcr_fail
+    mov rax, 0xeeeeeeee
+    cmp [abs generation], rax
+    jne .tcr_fail
+
+    mov rax, 0xeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_existing_at
     cmp rax, -EUCLEAN
     jne .tcr_fail
     mov rax, 0xeeeeeeee
