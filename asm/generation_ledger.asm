@@ -137,6 +137,7 @@ flashkv_generation_worker:
     ; failed fsync on a previous attempt. No record may be appended otherwise.
     cmp     dword [rsp + 44], 0
     je      .stat_journal
+ .sync_directory:
     mov     eax, SYS_fsync
     mov     edi, r12d
 %ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
@@ -144,10 +145,13 @@ flashkv_generation_worker:
 %else
     syscall
 %endif
+    cmp     rax, -4
+    je      .sync_directory
     test    rax, rax
     js      .fail_close
 .stat_journal:
     ; fstat and bound the journal before reading.
+ .stat_retry:
     mov     eax, SYS_fstat
     mov     edi, r15d
     lea     rsi, [rsp + 48]
@@ -156,6 +160,8 @@ flashkv_generation_worker:
 %else
     syscall
 %endif
+    cmp     rax, -4
+    je      .stat_retry
     test    rax, rax
     js      .fail_close
     mov     eax, dword [rsp + 48 + STAT_MODE_OFF]
@@ -245,6 +251,7 @@ flashkv_generation_worker:
     ; Construct a canonical zero-filled 64-byte reservation record.
     lea     rdi, [rsp + 192]
     xor     eax, eax
+    cld
     mov     ecx, 8
     rep     stosq
     mov     rax, REC_MAGIC
@@ -271,8 +278,11 @@ flashkv_generation_worker:
     call    flashkv_pwrite_full
     cmp     rax, REC_SIZE
     jne     .fail_close
+ .sync_journal:
     mov     rdi, r15
     call    flashkv_fdatasync
+    cmp     rax, -4
+    je      .sync_journal
     test    rax, rax
     js      .fail_close
 
