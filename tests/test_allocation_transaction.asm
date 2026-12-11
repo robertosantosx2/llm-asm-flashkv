@@ -887,7 +887,7 @@ flashkv_test_syscall:
     ret
 
 SECTION .rodata
-tmp_dir: db "/tmp", 0
+tmp_dir: db ".", 0
 lock_name: db "flashkv-writer.lock", 0
 data_name: db "kv.data", 0
 journal_a: db "g-000102030405060708090a0b0c0d0e0f.log", 0
