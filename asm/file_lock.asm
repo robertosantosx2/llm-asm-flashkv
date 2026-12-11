@@ -78,11 +78,19 @@ flashkv_writer_lock_at:
 %endif
     cmp     rax, -EINTR
     je      .acquire
+    cmp     rax, -EAGAIN
+    je      .busy_error
     test    rax, rax
     js      .close_error
     mov     eax, ebx
     jmp     .return
 
+.busy_error:
+    mov     r12, -EBUSY
+    mov     rdi, rbx
+    call    flashkv_close
+    mov     rax, r12
+    jmp     .return
 .close_error:
     mov     r12, rax
     mov     rdi, rbx
