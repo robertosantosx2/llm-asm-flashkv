@@ -94,10 +94,12 @@ flashkv_allocator_reserve_slots:
     cmp     rax, r15
     ja      .invalid_stack
 
+    ; Preserve extent across EINTR retries; syscall overwrites rax.
+    mov     [rsp + 136], rax
     ; Extend first, then force metadata/data extent before exposing the range.
 .ftruncate_retry:
     mov     rdi, r12
-    mov     rsi, rax
+    mov     rsi, [rsp + 136]
     mov     eax, SYS_ftruncate
     syscall
     cmp     rax, -EINTR
