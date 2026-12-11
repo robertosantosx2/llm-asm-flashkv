@@ -128,6 +128,7 @@ _start:
     test rax, rax
     js .fail_data
 
+    mov dword [abs test_stage], 10
     ; Commit session A generation 1 into slot 0.
     lea rax, [abs session_a]
     mov [abs txn_session_ptr], rax
@@ -149,6 +150,7 @@ _start:
     mov rax, [abs txn_slot]
     mov [abs slot_a1], rax
 
+    mov dword [abs test_stage], 11
     ; Commit independent session B generation 1 into slot 1.
     lea rax, [abs session_b]
     mov [abs txn_session_ptr], rax
@@ -170,6 +172,7 @@ _start:
     mov rax, [abs txn_slot]
     mov [abs slot_b1], rax
 
+    mov dword [abs test_stage], 12
     ; Commit session A generation 2 into slot 2.
     lea rax, [abs session_a]
     mov [abs txn_session_ptr], rax
@@ -191,6 +194,7 @@ _start:
     mov rax, [abs txn_slot]
     mov [abs slot_a2], rax
 
+    mov dword [abs test_stage], 13
     ; An aborted park consumes session A generation 3 and physical slot 3.
     mov rdi, r12
     lea rsi, [abs session_a]
@@ -215,6 +219,7 @@ _start:
     mov [abs aborted_slot], rax
     ; Deliberately do not build/write a record or publish a manifest.
 
+    mov dword [abs test_stage], 14
     ; A second aborted park consumes generation 4, but its slot reservation
     ; fails after ftruncate. The output sentinels must remain untouched.
     mov rdi, r12
@@ -271,6 +276,7 @@ _start:
     cmp rax, -EBADMSG
     jne .fail_data
 
+    mov dword [abs test_stage], 15
     ; A later retry consumes generation 5 and slot 5, never reusing 3 or 4.
     mov rdi, r12
     lea rsi, [abs session_a]
@@ -323,6 +329,7 @@ _start:
     test rax, rax
     jnz .fail_data
 
+    mov dword [abs test_stage], 16
     ; Save the data-file extent, then run the read-only scanner.
     mov eax, SYS_fstat
     mov edi, r14d
@@ -363,6 +370,7 @@ _start:
     cmp qword [abs candidate_count], 3
     jne .fail_data
 
+    mov dword [abs test_stage], 17
     ; Sort by session then unsigned generation descending: A2, A1, B1.
     lea rdi, [abs candidate_array]
     mov esi, 3
@@ -401,6 +409,7 @@ _start:
     cmp qword [abs candidate_array + 192 + 88], MANIFEST_BYTES
     jne .fail_data
 
+    mov dword [abs test_stage], 18
     ; No manifest was published for aborted A generations 3, 4 or 5.
     mov rdi, r12
     lea rsi, [abs final_a3]
@@ -410,6 +419,7 @@ _start:
     cmp rax, -ENOENT
     jne .fail_data
 
+    mov dword [abs test_stage], 19
     ; The scanner did not mutate the data-file extent; journal state is checked below.
     mov eax, SYS_fstat
     mov edi, r14d
@@ -481,6 +491,7 @@ _start:
     cmp qword [abs generation_out], 1
     jne .fail_data
 
+    mov dword [abs test_stage], 20
     ; Re-read the three committed records after scanning.
     mov qword [abs verify_generation], 1
     mov qword [abs verify_slot], 0
@@ -510,6 +521,7 @@ _start:
     test rax, rax
     jnz .fail_data
 
+    mov dword [abs test_stage], 21
     ; Release the lock before unlinking its permanent test fixture inode.
     mov rdi, r13
     call flashkv_writer_unlock
@@ -633,6 +645,12 @@ _start:
     js .fail
     call flashkv_close
 .fail:
+    mov edi, [abs test_stage]
+    test edi, edi
+    jz .fail_default
+    add edi, 40
+    jmp .exit
+.fail_default:
     mov edi, 1
 .exit:
     mov eax, SYS_exit
@@ -908,6 +926,7 @@ verify_session_ptr: resq 1
 verify_payload_ptr: resq 1
 extent_before_scan: resq 1
 candidate_count: resq 1
+test_stage: resd 1
 stat_buf: resb 144
 record_buffer: resb 4096
 record_scratch: resb 4096
