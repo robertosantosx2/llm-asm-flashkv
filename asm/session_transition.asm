@@ -32,20 +32,20 @@ GLOBAL flashkv_session_transition
 SECTION .text
 flashkv_session_transition:
     test    r8, r8
-    jz      .invalid
+    jz      .invalid_output
     test    rdx, rdx
-    jz      .invalid
+    jz      .invalid_generation
     cmp     rdx, rcx
     jne     .stale
 
     cmp     edi, SESSION_STATE_MIN
-    jb      .invalid
+    jb      .invalid_state
     cmp     edi, SESSION_STATE_MAX
-    ja      .invalid
+    ja      .invalid_state
     cmp     esi, SESSION_STATE_MIN
-    jb      .invalid
+    jb      .invalid_state
     cmp     esi, SESSION_STATE_MAX
-    ja      .invalid
+    ja      .invalid_state
 
     ; Row-major 11x11 matrix indexed by (current - 1, next - 1).
     mov     eax, edi
@@ -56,7 +56,7 @@ flashkv_session_transition:
     add     eax, r10d
     lea     r9, [rel flashkv_session_transition_matrix]
     cmp     byte [r9 + rax], 1
-    jne     .invalid
+    jne     .invalid_edge
 
     mov     [r8], esi
     xor     eax, eax
@@ -65,8 +65,18 @@ flashkv_session_transition:
 .stale:
     mov     rax, -ESTALE
     ret
-.invalid:
-    mov     rax, -EINVAL
+; Temporary distinct negative values identify which validation gate rejects.
+.invalid_output:
+    mov     rax, -14
+    ret
+.invalid_generation:
+    mov     rax, -61
+    ret
+.invalid_state:
+    mov     rax, -34
+    ret
+.invalid_edge:
+    mov     rax, -1
     ret
 
 SECTION .rodata
