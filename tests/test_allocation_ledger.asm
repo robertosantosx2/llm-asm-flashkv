@@ -442,6 +442,40 @@ _start:
     cmp [abs generation], rax
     jne .fail_data
 
+    ; A full 16 MiB generation journal is rejected before an unbounded
+    ; scan; output generation must remain untouched.
+    mov rdi, r12
+    lea rsi, [abs limit_journal_name]
+    mov edx, O_RDWR | O_CREAT | O_EXCL
+    mov ecx, 0o600
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    mov esi, GEN_JOURNAL_MAX_BYTES
+    call flashkv_ftruncate
+    test rax, rax
+    jnz .fail_journal
+    mov rdi, r15
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+    mov qword [abs generation], 0xeeeeeeeeeeeeeeee
+    mov rdi, r12
+    lea rsi, [abs session_id_limit]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -E2BIG
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+
     ; Cleanup only files owned by this test; release lock first.
     mov rdi, r14
     call flashkv_close
@@ -453,6 +487,11 @@ _start:
     jnz .fail_dir
     mov eax, SYS_unlinkat
     mov edi, r12d
+    lea rsi, [abs limit_journal_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
     lea rsi, [abs data_name]
     xor edx, edx
     syscall
@@ -461,6 +500,13 @@ _start:
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs journal_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs limit_journal_name]
     xor edx, edx
     syscall
     test rax, rax
@@ -541,8 +587,11 @@ SECTION .rodata
 lock_name: db "flashkv-allocation-ledger-test.lock", 0
 data_name: db "flashkv-allocation-ledger-test.data", 0
 journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
+limit_journal_name: db "g-ffeeddccbbaa99887766554433221100.log", 0
 session_id: db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
             db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
+session_id_limit: db 0xff,0xee,0xdd,0xcc,0xbb,0xaa,0x99,0x88
+                  db 0x77,0x66,0x55,0x44,0x33,0x22,0x11,0x00
 torn_tail: db 0xa5,0x5a
 bad_magic: db 0
 good_magic: db 'F'
