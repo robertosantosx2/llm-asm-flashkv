@@ -1,0 +1,300 @@
+; No-libc deterministic tests for allocation ledger v1.
+BITS 64
+DEFAULT REL
+GLOBAL _start
+
+%include "asm/file_backend.asm"
+%include "asm/file_io.asm"
+%include "asm/crc32c.asm"
+%include "asm/allocation_ledger.asm"
+
+%define SYS_openat   257
+%define SYS_unlinkat 263
+%define AT_FDCWD    -100
+%define O_RDONLY      0
+%define O_RDWR        2
+%define O_CREAT     0x40
+%define O_EXCL      0x80
+%define O_DIRECTORY 0x10000
+%define EBUSY         16
+%define E2BIG          7
+
+SECTION .text
+_start:
+    ; Open /tmp as trusted managed directory.
+    mov eax, SYS_openat
+    mov edi, AT_FDCWD
+    lea rsi, [abs tmp_dir]
+    mov edx, O_RDONLY | O_DIRECTORY
+    xor r10d, r10d
+    syscall
+    test rax, rax
+    js .fail
+    mov r12, rax
+
+    ; Global writer lock is exclusive even for two independent opens in one process.
+    mov rdi, r12
+    lea rsi, [abs lock_name]
+    call flashkv_writer_lock_at
+    test rax, rax
+    js .fail_dir
+    mov r13, rax
+    mov rdi, r12
+    lea rsi, [abs lock_name]
+    call flashkv_writer_lock_at
+    cmp rax, -EBUSY
+    jne .fail_unlock
+
+    mov rdi, r13
+    call flashkv_writer_unlock
+    test rax, rax
+    jnz .fail_dir
+    mov rdi, r12
+    lea rsi, [abs lock_name]
+    call flashkv_writer_lock_at
+    test rax, rax
+    js .fail_dir
+    mov r13, rax
+
+    ; Create managed append-only data file.
+    mov rdi, r12
+    lea rsi, [abs data_name]
+    mov edx, O_RDWR | O_CREAT | O_EXCL
+    mov ecx, 0o600
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_unlock
+    mov r14, rax
+
+    ; First reservation: slots [0,2), durable extent 8192.
+    mov rdi, r14
+    mov esi, 2
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs first_slot], 0
+    jne .fail_data
+    cmp qword [abs slot_count], 2
+    jne .fail_data
+
+    ; Second reservation begins after the prior durable extent.
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs first_slot], 2
+    jne .fail_data
+    cmp qword [abs slot_count], 1
+    jne .fail_data
+
+    ; Leave a partial trailing record; allocator must round up, never fill it.
+    mov rdi, r14
+    mov esi, 12289
+    call flashkv_ftruncate
+    test rax, rax
+    jnz .fail_data
+    mov rdi, r14
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_data
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs first_slot], 4
+    jne .fail_data
+    cmp qword [abs slot_count], 1
+    jne .fail_data
+
+    ; File-limit failure leaves both output sentinels untouched.
+    mov qword [abs first_slot], 0xaaaaaaaaaaaaaaaa
+    mov qword [abs slot_count], 0xbbbbbbbbbbbbbbbb
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 20480
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -E2BIG
+    jne .fail_data
+    cmp qword [abs first_slot], 0xaaaaaaaaaaaaaaaa
+    jne .fail_data
+    cmp qword [abs slot_count], 0xbbbbbbbbbbbbbbbb
+    jne .fail_data
+
+    ; Reserve generations 1 and 2 for one exact 16-byte session identity.
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 1
+    jne .fail_data
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 2
+    jne .fail_data
+
+    ; Append a deliberately torn two-byte tail to the 128-byte journal.
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    lea rsi, [abs torn_tail]
+    mov edx, 2
+    mov ecx, 128
+    call flashkv_pwrite_full
+    cmp rax, 2
+    jne .fail_journal
+    mov rdi, r15
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+
+    ; The incomplete final reservation is repaired in place; next gen is 3.
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 3
+    jne .fail_data
+
+    ; Journal is now exactly three complete 64-byte records.
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDONLY
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov eax, SYS_fstat
+    mov edi, r15d
+    lea rsi, [abs stat_buf]
+    syscall
+    test rax, rax
+    js .fail_journal
+    cmp qword [abs stat_buf + 48], 192
+    jne .fail_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+
+    ; Cleanup only files owned by this test; release lock first.
+    mov rdi, r14
+    call flashkv_close
+    test rax, rax
+    jnz .fail_unlock
+    mov rdi, r13
+    call flashkv_writer_unlock
+    test rax, rax
+    jnz .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs data_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs journal_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs lock_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_dir
+    mov rdi, r12
+    call flashkv_close
+    test rax, rax
+    jnz .fail
+    xor edi, edi
+    jmp .exit
+
+.fail_journal:
+    mov rdi, r15
+    call flashkv_close
+.fail_data:
+    mov rdi, r14
+    call flashkv_close
+.fail_unlock:
+    mov rdi, r13
+    call flashkv_writer_unlock
+.fail_dir:
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs journal_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs data_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs lock_name]
+    xor edx, edx
+    syscall
+    mov rdi, r12
+    call flashkv_close
+.fail:
+    mov edi, 1
+.exit:
+    mov eax, 60
+    syscall
+    ud2
+
+SECTION .rodata
+tmp_dir: db "/tmp", 0
+lock_name: db "flashkv-allocation-ledger-test.lock", 0
+data_name: db "flashkv-allocation-ledger-test.data", 0
+journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
+session_id: db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
+            db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
+torn_tail: db 0xa5,0x5a
+
+SECTION .bss
+align 8
+first_slot: resq 1
+slot_count: resq 1
+generation: resq 1
+stat_buf: resb 144
