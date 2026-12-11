@@ -37,9 +37,6 @@ The initial single-session state machine is:
 | PARK_COMMIT_INDETERMINATE | Manifest rename may have occurred but directory durability is unconfirmed; source KV is retained and the session is blocked pending reconciliation. |
 | PARK_ABORTED_FROZEN | Park aborted but adapter resume/quiescence ownership is not confirmed; source KV is retained and inference mutation is prohibited. |
 | RESTORE_PUBLISH_INDETERMINATE | Adapter cannot prove whether staging was atomically published; both allocations are quarantined pending reconciliation. |
-| PARK_COMMIT_INDETERMINATE | Manifest rename may have occurred but directory durability is unconfirmed; source KV is retained and the session is blocked pending reconciliation. |
-| PARK_ABORTED_FROZEN | Park aborted but adapter resume/quiescence ownership is not confirmed; source KV is retained and inference mutation is prohibited. |
-| RESTORE_PUBLISH_INDETERMINATE | Adapter cannot prove whether staging was atomically published; both allocations are quarantined pending reconciliation. |
 
 Legal successful transitions:
 - ACTIVE -> QUIESCING -> PARKING -> VERIFYING -> PARK_COMMITTING -> PARKED
