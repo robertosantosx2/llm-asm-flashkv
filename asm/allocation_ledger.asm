@@ -12,6 +12,7 @@
 ;
 BITS 64
 DEFAULT REL
+
 %ifdef FLASHKV_MODULAR_BUILD
 EXTERN flashkv_open_regular_at
 EXTERN flashkv_close
@@ -19,9 +20,10 @@ EXTERN flashkv_pread_full
 EXTERN flashkv_crc32c
 EXTERN flashkv_pwrite_full
 EXTERN flashkv_fdatasync
+%endif
+
 %ifdef FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS
 EXTERN flashkv_allocation_test_syscall
-%endif
 %endif
 
 GLOBAL flashkv_writer_lock_at
@@ -30,21 +32,6 @@ GLOBAL flashkv_slot_reserve_append
 GLOBAL flashkv_generation_reserve_at
 GLOBAL flashkv_generation_validate_at
 GLOBAL flashkv_generation_reserve_existing_at
-
-%ifdef FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS
-EXTERN flashkv_allocation_test_syscall
-%endif
-
-%define SYS_close%endif
-
-%ifdef FLASHKV_STANDALONE_OBJECT
-EXTERN flashkv_open_regular_at
-EXTERN flashkv_close
-EXTERN flashkv_pread_full
-EXTERN flashkv_crc32c
-EXTERN flashkv_pwrite_full
-EXTERN flashkv_fdatasync
-%endif
 
 %define SYS_close       3
 %define SYS_fstat       5
