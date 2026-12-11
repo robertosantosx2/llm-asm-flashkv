@@ -560,8 +560,8 @@ flashkv_recovery_sort_candidates:
     mov     ecx, 16
     cld
     repe cmpsb
-    ja      .so_swap
-    jb      .so_no_swap
+    jb      .so_swap
+    ja      .so_no_swap
     ; Same session: compare generation numerically, newest first.
     mov     rax, [rbx + 64]
     mov     rdx, [rbp + 64]
