@@ -176,7 +176,7 @@ $(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ) $(ALLOC_TXN_MOD_OBJS)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(SESSION_TRANSITION_OBJ): $(SESSION_TRANSITION_TEST) asm/session_transition.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(SESSION_TRANSITION_BIN): $(SESSION_TRANSITION_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
