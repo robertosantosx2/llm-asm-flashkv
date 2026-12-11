@@ -127,3 +127,53 @@ A process crash before durable manifest commit must not expose a resumable parke
 ## 9. Explicit non-goals
 
 No llm.asm integration, no Qwen-specific adapter, no active-decode SSD paging, no sparse attention, no asynchronous I/O/compute overlap, no GPU/DOCA path, no raw NVMe/controller takeover, no mount/swap changes, and no cleanup/garbage collection.
+
+
+## 10. Blocking design review — prerequisites before NASM implementation
+
+A source review of the existing storage primitives exposes the following constraints. These are implementation gates, not optional optimizations.
+
+### 10.1 Physical slots must be globally immutable
+
+flashkv_record_commit invalidates the existing 128-byte header before replacing a record in a physical slot. Therefore, a slot referenced by any committed manifest must never be passed to that function for another generation. Doing so would corrupt an older snapshot even though its manifest filename remains present.
+
+The current flashkv_slotmap_rebuild is scoped to one expected record identity/session, and the in-memory bitmap is not a durable global ownership ledger. It cannot by itself prove that a slot is unreferenced by every session and every committed generation.
+
+**v1 decision: append-only physical allocation.** A single global writer reserves new monotonically increasing slots beyond the data file's current high-water extent; no physical slot is reused. A crash or failed park may strand slots, which is safe and preferable to aliasing. The allocator must validate fstat size, round a partial tail up to the next 4096-byte boundary with checked arithmetic, enforce the configured file limit, and serialize reservation plus record writes under one global writer lock. The bitmap may be used as an in-process consistency check, but is not the authority for reuse. Reclamation/reuse requires a separate GC design that proves no committed manifest references the slot.
+
+### 10.2 Generation reservation must survive aborts and restarts
+
+RENAME_NOREPLACE prevents two committed manifests from occupying the same canonical name, but it does not prevent an aborted transaction from reusing a generation number before any manifest was published. The caller must reserve a non-zero, never-reused generation durably before writing records. A retry after any record write consumes a new generation. The generation allocator must be serialized per session and survive process restart; a scan of committed manifests alone is insufficient because it cannot see generations consumed by aborted attempts.
+
+### 10.3 Abort does not always return to ACTIVE
+
+A park failure can return to ACTIVE only after the adapter confirms that resume/unquiesce succeeded. If resume fails, the source KV remains retained but the session is not safely ACTIVE. The ABI must expose a distinct frozen/abort-failed outcome (or equivalent explicit state) and must not permit inference to mutate the source until the caller successfully recovers the quiescence contract. Preserve both the original transaction error and any resume error; do not overwrite one with the other.
+
+### 10.4 Restore publication needs three ownership outcomes
+
+The adapter's final publish hook must distinguish:
+- **NOT_PUBLISHED:** no pointer/state became visible; staging remains caller-owned and may be discarded.
+- **PUBLISHED:** the swap is atomic and complete; staging ownership transfers exactly once to the inference session.
+- **INDETERMINATE:** the caller cannot prove whether publication occurred; neither old nor staging memory may be freed or reused until an explicit reconciliation hook resolves ownership. Returning a generic error is insufficient.
+
+The callback ABI must define register clobbers, stack alignment, preserved registers, reentrancy, lifetime, and the exact result encoding before implementation.
+
+### 10.5 v1 coordinator scope is KV snapshot, not complete chat resumability
+
+Manifest v1 binds KV identity and block inventory but does not encode application chat state such as committed position, mode/options, sampling parameters, or PRNG state. The separate Qwen3 source audit identifies these as necessary to resume identical chat behavior. Consequently, this coordinator v1 may claim only a verified KV snapshot round-trip. It must not claim complete chat/session resumability until a versioned application-metadata envelope is durably bound to the same session and generation and is validated before restore publication. Do not silently place non-KV metadata into total_kv_bytes or disguise it as KV inventory entries.
+
+### 10.6 Concurrency contract
+
+The initial coordinator remains single-transaction-per-session, but append-only physical allocation also requires a single global writer (or a separately proven atomic reservation primitive) across sessions. This is stricter than the session-local exclusion rule. Readers/recovery may run concurrently only if the caller guarantees that the data file and committed records are immutable while they are being verified. The v1 implementation should reject a second writer rather than rely on the slot bitmap to arbitrate durable ownership.
+
+### 10.7 Required pre-code deliverables
+
+Before implementing the coordinator, freeze:
+1. A global append-only slot allocator ABI and crash-safe high-water rule.
+2. A durable per-session generation reservation ABI; consumed generations are never rolled back.
+3. Explicit park-abort/resume-failure outcomes and restore publish ownership outcomes.
+4. A callback ABI document, including x86-64 System V register/stack rules and pointer lifetimes.
+5. A synthetic fixture proving two generations never share a physical slot and that an older committed generation remains readable after a later park aborts.
+6. A statement in every API/documentation surface that v1 restores KV bytes only, not complete application/chat state.
+
+No MSI run is warranted for these design changes. Keep PR #3 and the Qwen3 audit PR #9 separate; this review does not authorize either PR to be merged.
