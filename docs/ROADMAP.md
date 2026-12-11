@@ -42,7 +42,7 @@ The standalone repository now has the following CI-backed milestones:
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
 | Session slotmap reconstruction | Rebuild occupancy bitmap from valid matching records | Complete |
 | Logical block index | Fixed-capacity insert/lookup, idempotence, duplicate conflict rejection | Complete |
-| Allocation ledger v1 | Global non-blocking writer lock, append-only physical extents, durable per-session generations, read-only existing-session validation, syscall fault matrix, and two-session record/manifest transaction with aborted-park isolation | **GitHub CI PASS** — draft PR #14, run [#48876985430](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48876985430); 14 executables and static ELF checks. Targeted MSI validation pending |
+| Allocation ledger v1 | Global non-blocking writer lock, append-only physical extents, durable per-session generations, read-only existing-session validation, syscall fault matrix, and two-session record/manifest transaction with aborted-park isolation | **GitHub CI PASS** — draft PR #14, run [#48877293879](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48877293879); 14 executables and static ELF checks. Targeted MSI validation pending |
 | Index recovery rebuild | Rebuild session/model logical-ID index from validated records | Complete |
 | Request descriptor pool | Bounded atomic lifecycle and generation-safe completion | Complete |
 | Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
@@ -51,7 +51,7 @@ The standalone repository now has the following CI-backed milestones:
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c`; 12 executables, 12 correctness suites, static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The 12-suite standalone build and static ELF inspection passed on the MSI at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c`; the newer 14-executable allocation-ledger transaction suite passes GitHub Actions run #48876985430, with targeted MSI validation pending. Read-only directory-wide restart enumeration and record verification are complete for this phase. Transactional park/restore coordinator integration, model adapter, filesystem/SSD performance, exact inference parity, and end-to-end llm.asm integration remain pending.
+“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The 12-suite standalone build and static ELF inspection passed on the MSI at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c`; the newer 14-executable allocation-ledger transaction suite passes GitHub Actions run #48877293879, with targeted MSI validation pending. Read-only directory-wide restart enumeration and record verification are complete for this phase. Transactional park/restore coordinator integration, model adapter, filesystem/SSD performance, exact inference parity, and end-to-end llm.asm integration remain pending.
 
 ## Priority order
 
