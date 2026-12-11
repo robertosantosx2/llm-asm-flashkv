@@ -79,7 +79,7 @@ flashkv_generation_worker:
     lea     r8, [r13]
     lea     r9, [rsp + 2]
     mov     r10, 16
-    mov     r11, hex_digits
+    lea     r11, [rel hex_digits]
 .hex_loop:
     movzx   eax, byte [r8]
     mov     edx, eax
@@ -318,5 +318,6 @@ flashkv_generation_worker:
     pop     rbx
     ret
 
-SECTION .rodata
+SECTION .text
+align 16
 hex_digits: db "0123456789abcdef"
