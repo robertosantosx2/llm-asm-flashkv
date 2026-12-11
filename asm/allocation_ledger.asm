@@ -693,6 +693,10 @@ flashkv_generation_validate_at:
     jmp     .validate_read_loop
 
 .validate_read_done:
+    ; An existing-session journal must contain at least one complete durable
+    ; generation. Empty or torn-first-record journals fail closed.
+    cmp     qword [rsp + 312], 0
+    je      .validate_corrupt
     mov     rdi, rbx
     call    flashkv_close
     test    rax, rax
