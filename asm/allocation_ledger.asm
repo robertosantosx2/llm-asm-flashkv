@@ -41,6 +41,7 @@ GLOBAL flashkv_generation_reserve_at
 %define EINTR           4
 %define RECORD_BYTES 4096
 %define GEN_BYTES      64
+%define GEN_JOURNAL_MAX_BYTES 0x01000000
 %define S_IFMT       0xf000
 %define S_IFREG      0x8000
 
@@ -385,6 +386,10 @@ flashkv_generation_reserve_at:
     mov     r15, [rsp + 48]         ; journal size
     test    r15, r15
     js      .gen_bad_journal
+    ; Bound per-session scan cost and journal growth. A partial tail at
+    ; MAX_BYTES-1 may still be repaired by replacing its final record.
+    cmp     r15, GEN_JOURNAL_MAX_BYTES
+    jae     .gen_too_big
 
     ; Read and validate every complete 64-byte record.
     mov     qword [rsp + 304], 0    ; current offset
@@ -509,6 +514,9 @@ flashkv_generation_reserve_at:
     xor     eax, eax
     jmp     .gen_return
 
+.gen_too_big:
+    mov     rax, -E2BIG
+    jmp     .gen_close_error
 .gen_overflow:
     mov     rax, -EOVERFLOW
     jmp     .gen_close_error
