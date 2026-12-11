@@ -379,7 +379,8 @@ _start:
     call flashkv_close
     test rax, rax
     jnz .fail_data
-    mov qword [abs generation], 0xcccccccccccccccc
+    mov rax, 0xcccccccccccccccc
+    mov [abs generation], rax
     mov rdi, r12
     lea rsi, [abs session_id]
     lea rdx, [abs generation]
@@ -429,7 +430,8 @@ _start:
     call flashkv_close
     test rax, rax
     jnz .fail_data
-    mov qword [abs generation], 0xdddddddddddddddd
+    mov rax, 0xdddddddddddddddd
+    mov [abs generation], rax
     mov rdi, r12
     lea rsi, [abs session_id]
     lea rdx, [abs generation]
