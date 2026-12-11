@@ -40,13 +40,6 @@ GLOBAL flashkv_recovery_scan
 GLOBAL flashkv_recovery_sort_candidates
 GLOBAL flashkv_recovery_load_candidate
 GLOBAL flashkv_manifest_verify_records
-%ifdef FLASHKV_STANDALONE_OBJECT
-EXTERN flashkv_manifest_load_at
-EXTERN flashkv_manifest_validate
-EXTERN flashkv_record_load
-EXTERN flashkv_record_matches
-%endif
-
 
 %define SYS_getdents64 217
 %define EINVAL 22
