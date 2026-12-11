@@ -182,8 +182,10 @@ _start:
 
     ; fdatasync failure returns no slot range. ftruncate may have extended the
     ; file, so the next attempt derives the high-water mark from fstat.
-    mov     qword [rel out_first], 0xaaaaaaaaaaaaaaaa
-    mov     qword [rel out_count], 0xbbbbbbbbbbbbbbbb
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    mov     [rel out_first], rax
+    mov     rax, 0xbbbbbbbbbbbbbbbb
+    mov     [rel out_count], rax
     mov     dword [rel fault_syscall], 75
     mov     dword [rel fault_kind], 3
     mov     rdi, r15
@@ -195,9 +197,11 @@ _start:
     call    flashkv_slot_reserve_append
     cmp     rax, -EIO
     jne     .fail
-    cmp     qword [rel out_first], 0xaaaaaaaaaaaaaaaa
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    cmp     [rel out_first], rax
     jne     .fail
-    cmp     qword [rel out_count], 0xbbbbbbbbbbbbbbbb
+    mov     rax, 0xbbbbbbbbbbbbbbbb
+    cmp     [rel out_count], rax
     jne     .fail
     mov     rdi, r15
     mov     esi, 1
@@ -212,8 +216,10 @@ _start:
     jne     .fail
 
     ; Configured exact file limit is enforced before publishing output.
-    mov     qword [rel out_first], 0xaaaaaaaaaaaaaaaa
-    mov     qword [rel out_count], 0xbbbbbbbbbbbbbbbb
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    mov     [rel out_first], rax
+    mov     rax, 0xbbbbbbbbbbbbbbbb
+    mov     [rel out_count], rax
     mov     rdi, r15
     mov     esi, 1
     mov     edx, 8
@@ -223,7 +229,8 @@ _start:
     call    flashkv_slot_reserve_append
     cmp     rax, -ENOSPC
     jne     .fail
-    cmp     qword [rel out_first], 0xaaaaaaaaaaaaaaaa
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    cmp     [rel out_first], rax
     jne     .fail
 
     ; Reserve generations 1 and 2, then validate the journal read-only.
@@ -283,7 +290,8 @@ _start:
 
     ; A short positive write followed by ENOSPC leaves a partial tail; retry
     ; overwrites only that tail and reserves generation 4.
-    mov     qword [rel out_generation], 0xaaaaaaaaaaaaaaaa
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    mov     [rel out_generation], rax
     mov     dword [rel fault_syscall], 18
     mov     dword [rel fault_kind], 5
     mov     rdi, r12
@@ -292,7 +300,8 @@ _start:
     call    flashkv_generation_reserve_at
     cmp     rax, -ENOSPC
     jne     .fail
-    cmp     qword [rel out_generation], 0xaaaaaaaaaaaaaaaa
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    cmp     [rel out_generation], rax
     jne     .fail
     mov     rdi, r12
     lea     rsi, [rel session_id]
