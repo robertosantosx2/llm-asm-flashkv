@@ -33,7 +33,7 @@ The initial single-session state machine is:
 | PARK_COMMITTING | The canonical manifest is being durably published. |
 | PARKED | Durable manifest commit was confirmed; caller may release source KV. |
 | RESTORING | A previously verified candidate has been selected and staging is being populated. |
-| RESTORE_VERIFYING | Every staged block and adapter-defined range is being checked. |
+| RESTORE_VERIFYING | Every staged block and adapter-defined range is being checked. |\n| PARK_COMMIT_INDETERMINATE | Manifest rename may have occurred but directory durability is unconfirmed; source KV is retained and the session is blocked pending reconciliation. |\n| PARK_ABORTED_FROZEN | Park aborted but adapter resume/quiescence ownership is not confirmed; source KV is retained and inference mutation is prohibited. |\n| RESTORE_PUBLISH_INDETERMINATE | Adapter cannot prove whether staging was atomically published; both allocations are quarantined pending reconciliation. |
 
 Legal successful transitions:
 - ACTIVE -> QUIESCING -> PARKING -> VERIFYING -> PARK_COMMITTING -> PARKED
@@ -56,7 +56,7 @@ The first version is single-transaction-per-session. Concurrent park/restore for
 | Session identity and generation | Caller/session manager | Immutable for one snapshot; generation must be unique and no-replace publication is mandatory. |
 | Inventory and manifest buffers | Caller | Fixed capacity supplied before transaction; no allocation based on untrusted file/directory contents. |
 | Record scratch and I/O buffers | Caller | Remain valid for the duration of synchronous operation; no pointer retained after return. |
-| Physical-slot reservations | Storage caller/session manager | Must not alias another live record; ownership and rollback rules must be explicit before implementation. |
+| Physical-slot reservations | Storage allocator | Append-only and globally unique; once durably reserved they are never rolled back or reused in v1, even after abort. |
 | Request descriptors | Request-pool owner | Existing generation-safe lifecycle; coordinator v1 uses synchronous dispatch and does not promise compute/I/O overlap. |
 | Directory/data-file descriptors | Caller | Trusted descriptors supplied by caller; coordinator does not open arbitrary paths or alter mounts. |
 
