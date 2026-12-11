@@ -1,6 +1,6 @@
 ; Allocation-ledger integration and crash/fault tests, no libc.
 BITS 64
-DEFAULT REL
+DEFAULT ABS
 GLOBAL _start
 
 %define FLASHKV_TEST_FILE_BACKEND_HOOKS 1
@@ -12,6 +12,8 @@ GLOBAL _start
 %include "asm/file_lock.asm"
 %include "asm/slot_allocator.asm"
 %include "asm/generation_ledger.asm"
+
+DEFAULT ABS
 
 %define AT_FDCWD       -100
 %define O_RDONLY       0
@@ -36,7 +38,7 @@ _start:
     ; Open /tmp as the trusted managed directory.
     mov     eax, SYS_openat
     mov     edi, AT_FDCWD
-    lea     rsi, [rel tmp_dir]
+    lea     rsi, [tmp_dir]
     mov     edx, O_RDONLY | O_DIRECTORY
     xor     r10d, r10d
     syscall
@@ -47,24 +49,24 @@ _start:
     ; Remove stale journals from an interrupted prior test run.
     mov     eax, SYS_unlinkat
     mov     edi, r12d
-    lea     rsi, [rel journal_name]
+    lea     rsi, [journal_name]
     xor     edx, edx
     syscall
     mov     eax, SYS_unlinkat
     mov     edi, r12d
-    lea     rsi, [rel corrupt_name]
+    lea     rsi, [corrupt_name]
     xor     edx, edx
     syscall
 
     ; The lock is permanent; it is deliberately not unlinked.
     mov     rdi, r12
-    lea     rsi, [rel lock_name]
+    lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
     test    rax, rax
     js      .fail
     mov     r13, rax
     mov     rdi, r12
-    lea     rsi, [rel lock_name]
+    lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
     cmp     rax, -EBUSY
     jne     .fail
@@ -75,7 +77,7 @@ _start:
 
     ; Acquire a lock in the parent; a forked process must observe EBUSY.
     mov     rdi, r12
-    lea     rsi, [rel lock_name]
+    lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
     test    rax, rax
     js      .fail
@@ -119,7 +121,7 @@ _start:
     cmp     dword [rsp + 400], 0
     jne     .fail
     mov     rdi, r12
-    lea     rsi, [rel lock_name]
+    lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
     test    rax, rax
     js      .fail
@@ -127,32 +129,32 @@ _start:
 
     ; Append-only slot allocator: first reservation starts at slot zero.
     mov     eax, SYS_memfd_create
-    lea     rdi, [rel memfd_name]
+    lea     rdi, [memfd_name]
     mov     esi, 1
     syscall
     test    rax, rax
     js      .fail
     mov     r15, rax
-    mov     qword [rel out_first], -1
-    mov     qword [rel out_count], -1
+    mov     qword [out_first], -1
+    mov     qword [out_count], -1
     mov     rdi, r15
     mov     esi, 2
     mov     edx, 8
     mov     ecx, 32768
-    lea     r8, [rel out_first]
-    lea     r9, [rel out_count]
+    lea     r8, [out_first]
+    lea     r9, [out_count]
     call    flashkv_slot_reserve_append
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_first], 0
+    cmp     qword [out_first], 0
     jne     .fail
-    cmp     qword [rel out_count], 2
+    cmp     qword [out_count], 2
     jne     .fail
 
     ; Simulate a committed record in session A / generation 1 at physical slot 0.
     ; Later reservations and aborted writes must never overwrite these bytes.
     mov     rdi, r15
-    lea     rsi, [rel old_slot_expected]
+    lea     rsi, [old_slot_expected]
     mov     edx, 4096
     xor     ecx, ecx
     call    flashkv_pwrite_full
@@ -168,12 +170,12 @@ _start:
     mov     esi, 1
     mov     edx, 8
     mov     ecx, 32768
-    lea     r8, [rel out_first]
-    lea     r9, [rel out_count]
+    lea     r8, [out_first]
+    lea     r9, [out_count]
     call    flashkv_slot_reserve_append
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_first], 2
+    cmp     qword [out_first], 2
     jne     .fail
 
     ; A partial data-file tail is skipped, never filled or reused.
@@ -186,98 +188,98 @@ _start:
     mov     esi, 1
     mov     edx, 8
     mov     ecx, 32768
-    lea     r8, [rel out_first]
-    lea     r9, [rel out_count]
+    lea     r8, [out_first]
+    lea     r9, [out_count]
     call    flashkv_slot_reserve_append
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_first], 3
+    cmp     qword [out_first], 3
     jne     .fail
 
     ; fdatasync failure returns no slot range. ftruncate may have extended the
     ; file, so the next attempt derives the high-water mark from fstat.
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    mov     [rel out_first], rax
+    mov     [out_first], rax
     mov     rax, 0xbbbbbbbbbbbbbbbb
-    mov     [rel out_count], rax
-    mov     dword [rel fault_syscall], 75
-    mov     dword [rel fault_kind], 3
+    mov     [out_count], rax
+    mov     dword [fault_syscall], 75
+    mov     dword [fault_kind], 3
     mov     rdi, r15
     mov     esi, 1
     mov     edx, 8
     mov     ecx, 32768
-    lea     r8, [rel out_first]
-    lea     r9, [rel out_count]
+    lea     r8, [out_first]
+    lea     r9, [out_count]
     call    flashkv_slot_reserve_append
     cmp     rax, -EIO
     jne     .fail
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    cmp     [rel out_first], rax
+    cmp     [out_first], rax
     jne     .fail
     mov     rax, 0xbbbbbbbbbbbbbbbb
-    cmp     [rel out_count], rax
+    cmp     [out_count], rax
     jne     .fail
     mov     rdi, r15
     mov     esi, 1
     mov     edx, 8
     mov     ecx, 32768
-    lea     r8, [rel out_first]
-    lea     r9, [rel out_count]
+    lea     r8, [out_first]
+    lea     r9, [out_count]
     call    flashkv_slot_reserve_append
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_first], 5
+    cmp     qword [out_first], 5
     jne     .fail
 
     ; Configured exact file limit is enforced before publishing output.
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    mov     [rel out_first], rax
+    mov     [out_first], rax
     mov     rax, 0xbbbbbbbbbbbbbbbb
-    mov     [rel out_count], rax
+    mov     [out_count], rax
     mov     rdi, r15
     mov     esi, 1
     mov     edx, 8
     mov     ecx, 24576
-    lea     r8, [rel out_first]
-    lea     r9, [rel out_count]
+    lea     r8, [out_first]
+    lea     r9, [out_count]
     call    flashkv_slot_reserve_append
     cmp     rax, -ENOSPC
     jne     .fail
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    cmp     [rel out_first], rax
+    cmp     [out_first], rax
     jne     .fail
 
     ; Reserve generations 1 and 2, then validate the journal read-only.
-    mov     qword [rel out_generation], -1
+    mov     qword [out_generation], -1
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 1
+    cmp     qword [out_generation], 1
     jne     .fail
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 2
+    cmp     qword [out_generation], 2
     jne     .fail
-    mov     qword [rel out_generation], -1
+    mov     qword [out_generation], -1
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_validate_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 2
+    cmp     qword [out_generation], 2
     jne     .fail
 
     ; Simulate a torn final journal record. Reservation repairs only that tail.
     mov     rdi, r12
-    lea     rsi, [rel journal_name]
+    lea     rsi, [journal_name]
     mov     edx, O_RDWR
     xor     ecx, ecx
     call    flashkv_open_regular_at
@@ -294,96 +296,96 @@ _start:
     test    rax, rax
     jnz     .fail
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 3
+    cmp     qword [out_generation], 3
     jne     .fail
 
     ; A short positive write followed by ENOSPC leaves a partial tail; retry
     ; overwrites only that tail and reserves generation 4.
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    mov     [rel out_generation], rax
-    mov     dword [rel fault_syscall], 18
-    mov     dword [rel fault_kind], 5
+    mov     [out_generation], rax
+    mov     dword [fault_syscall], 18
+    mov     dword [fault_kind], 5
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     cmp     rax, -ENOSPC
     jne     .fail
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    cmp     [rel out_generation], rax
+    cmp     [out_generation], rax
     jne     .fail
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 4
+    cmp     qword [out_generation], 4
     jne     .fail
 
     ; EINTR is retried transparently during the next journal append.
-    mov     dword [rel fault_syscall], 18
-    mov     dword [rel fault_kind], 1
+    mov     dword [fault_syscall], 18
+    mov     dword [fault_kind], 1
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 5
+    cmp     qword [out_generation], 5
     jne     .fail
 
     ; A complete record followed by fdatasync failure is not returned, but
     ; remains a valid consumed generation if visible on the next scan.
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    mov     [rel out_generation], rax
-    mov     dword [rel fault_syscall], 75
-    mov     dword [rel fault_kind], 3
+    mov     [out_generation], rax
+    mov     dword [fault_syscall], 75
+    mov     dword [fault_kind], 3
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     cmp     rax, -EIO
     jne     .fail
     mov     rax, 0xaaaaaaaaaaaaaaaa
-    cmp     [rel out_generation], rax
+    cmp     [out_generation], rax
     jne     .fail
     mov     rdi, r12
-    lea     rsi, [rel session_id]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 7
+    cmp     qword [out_generation], 7
     jne     .fail
 
     ; A distinct session gets an independent generation journal.
     mov     rdi, r12
-    lea     rsi, [rel corrupt_session]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [corrupt_session]
+    lea     rdx, [out_generation]
     call    flashkv_generation_reserve_at
     test    rax, rax
     jnz     .fail
-    cmp     qword [rel out_generation], 1
+    cmp     qword [out_generation], 1
     jne     .fail
 
     ; Corrupt the journal magic and ensure read-only validation fails closed.
     mov     rdi, r12
-    lea     rsi, [rel corrupt_name]
+    lea     rsi, [corrupt_name]
     mov     edx, O_RDWR
     xor     ecx, ecx
     call    flashkv_open_regular_at
     test    rax, rax
     js      .fail
     mov     r13, rax
-    mov     byte [rel corrupt_byte], 0
+    mov     byte [corrupt_byte], 0
     mov     rdi, r13
-    lea     rsi, [rel corrupt_byte]
+    lea     rsi, [corrupt_byte]
     mov     edx, 1
     xor     ecx, ecx
     call    flashkv_pwrite_full
@@ -398,8 +400,8 @@ _start:
     test    rax, rax
     jnz     .fail
     mov     rdi, r12
-    lea     rsi, [rel corrupt_session]
-    lea     rdx, [rel out_generation]
+    lea     rsi, [corrupt_session]
+    lea     rdx, [out_generation]
     call    flashkv_generation_validate_at
     cmp     rax, -EBADMSG
     jne     .fail
@@ -407,14 +409,14 @@ _start:
     ; Verify the earlier committed physical slot is byte-identical after all
     ; subsequent reservations, a partial tail, and an injected failed park.
     mov     rdi, r15
-    lea     rsi, [rel old_slot_snapshot]
+    lea     rsi, [old_slot_snapshot]
     mov     edx, 4096
     xor     ecx, ecx
     call    flashkv_pread_full
     cmp     rax, 4096
     jne     .fail
-    lea     rsi, [rel old_slot_expected]
-    lea     rdi, [rel old_slot_snapshot]
+    lea     rsi, [old_slot_expected]
+    lea     rdi, [old_slot_snapshot]
     mov     ecx, 4096
     cld
     repe    cmpsb
@@ -423,12 +425,12 @@ _start:
     ; Remove test journals. The permanent lock inode is intentionally retained.
     mov     eax, SYS_unlinkat
     mov     edi, r12d
-    lea     rsi, [rel journal_name]
+    lea     rsi, [journal_name]
     xor     edx, edx
     syscall
     mov     eax, SYS_unlinkat
     mov     edi, r12d
-    lea     rsi, [rel corrupt_name]
+    lea     rsi, [corrupt_name]
     xor     edx, edx
     syscall
     mov     rdi, r15
@@ -448,7 +450,7 @@ _start:
 
 .child_contended:
     mov     rdi, r12
-    lea     rsi, [rel lock_name]
+    lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
     cmp     rax, -EBUSY
     jne     .child_fail
@@ -457,7 +459,7 @@ _start:
     syscall
 .child_holds_lock:
     mov     rdi, r12
-    lea     rsi, [rel lock_name]
+    lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
     test    rax, rax
     js      .child_fail
@@ -480,9 +482,9 @@ _start:
 ; Test syscall hooks. A fault is one-shot. Kind 5 performs a 2-byte pwrite
 ; followed by kind 6 returning ENOSPC, leaving an incomplete final journal tail.
 flashkv_test_syscall:
-    cmp     eax, dword [rel fault_syscall]
+    cmp     eax, dword [fault_syscall]
     jne     .real
-    mov     r11d, dword [rel fault_kind]
+    mov     r11d, dword [fault_kind]
     cmp     r11d, 1
     je      .eintr
     cmp     r11d, 3
@@ -497,29 +499,29 @@ flashkv_test_syscall:
     syscall
     ret
 .eintr:
-    mov     dword [rel fault_kind], 0
+    mov     dword [fault_kind], 0
     mov     rax, -EINTR
     ret
 .eio:
-    mov     dword [rel fault_kind], 0
+    mov     dword [fault_kind], 0
     mov     rax, -EIO
     ret
 .enospc:
-    mov     dword [rel fault_kind], 0
+    mov     dword [fault_kind], 0
     mov     rax, -ENOSPC
     ret
 .short_then_error:
-    mov     dword [rel fault_kind], 6
+    mov     dword [fault_kind], 6
     mov     edx, 2
     syscall
     ret
 
 flashkv_allocator_test_syscall:
-    cmp     eax, dword [rel fault_syscall]
+    cmp     eax, dword [fault_syscall]
     jne     .real
-    cmp     dword [rel fault_kind], 3
+    cmp     dword [fault_kind], 3
     jne     .real
-    mov     dword [rel fault_kind], 0
+    mov     dword [fault_kind], 0
     mov     rax, -EIO
     ret
 .real:
