@@ -1,0 +1,112 @@
+<div align="center">
+
+# ASM-FlashKV
+
+**Optional, pure x86-64 NASM KV-cache storage and scheduling for llm.asm.**
+
+Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
+
+[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Allocation ledger](docs/ALLOCATION_LEDGER.md) · [Allocation ABI](docs/ALLOCATION_LEDGER_ABI.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+
+</div>
+
+---
+
+## Project contract
+
+ASM-FlashKV is an optional subsystem designed to extend the KV-cache lifecycle of [llm.asm](https://github.com/robertosantosx2/llm.asm). It follows the upstream Phase 01–03 engineering contract:
+
+- **100% x86-64 NASM** for implementation code; assemble with `nasm`, link with `ld`.
+- No C, C++, Rust, libc, libm, CUDA, external storage libraries, or runtime frameworks.
+- Direct Linux x86-64 system calls only where OS services are required.
+- No mandatory dependency or behavior change in the existing llm.asm inference path.
+- Feature is **disabled by default** and must be explicitly enabled.
+- Preserve existing model files, `.asmbin` v1/v2 compatibility, current KV semantics, and existing FAST_Q8 / AVX2 / AVX-VNNI paths.
+- Every correctness or performance claim requires reproducible tests and measured evidence.
+
+This repository is the implementation and research home. Upstream integration will be proposed only after the standalone NASM implementation, compatibility gates, and real-hardware validation are complete.
+
+## What it is — and what it is not
+
+MFlashKV inspires the block-oriented, batched, asynchronous KV movement model. ASM-FlashKV reimplements applicable concepts within llm.asm's constraints; it is **not** a source-level port of the CUDA/DOCA/Ascend implementation and does not claim GPU-direct NVMe behavior.
+
+The initial target is a safe, file-backed NVMe tier controlled by pure NASM and Linux syscalls. It must never seize an NVMe controller, unbind a system storage driver, or write raw device sectors. The storage format is a managed cache file with strict bounds, alignment, metadata validation, and integrity checks.
+
+Dense attention must retain exact semantics. Moving cold KV blocks to storage does not make dense attention sparse and is not presumed to improve decode throughput. Model-specific sparse selection and lookahead are separate future capabilities and must be enabled only when the model explicitly supports them.
+
+## Optional capability model
+
+The intended integration contract is opt-in:
+
+- `FLASHKV=0` / feature absent: current in-memory KV-cache path, unchanged.
+- `FLASHKV=1`: request FlashKV only after runtime capability and model-layout checks succeed.
+- Unsupported model, CPU, kernel, filesystem, or storage configuration: fail closed or fall back to the ordinary KV-cache path; never silently change numerical behavior.
+- Selection policy must be explicit and inspectable. No automatic activation based only on device presence.
+
+The exact command-line/configuration surface will be finalized against the current llm.asm parser before upstream integration.
+
+## Development status
+
+**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, bounded session-manifest v1 publication/loading, a bounded read-only restart scanner, and the append-only allocation ledger under draft PR #14. The ledger provides global non-blocking writer exclusion, durable physical extent reservation, per-session monotonic generation journals, and fail-closed existing-session validation. Its 14-executable GitHub acceptance suite passes run [#48877526303](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48877526303): syscall fault injection, generation and `off_t` boundaries, two-session record/manifest commits, aborted-park isolation, zero data-file writes after failed reservation, and read-only recovery. Ledger fixtures use the checkout filesystem rather than `/tmp`. Targeted MSI validation is pending. This remains a storage/recovery core, not a production session manager or `llm.asm` integration. The scanner validates canonical manifests and every referenced record, returns fixed-size candidate descriptors, fails closed on malformed/error/capacity states, and sorts generations numerically. GitHub Actions run [#432](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48410035504) and real-MSI validation both pass at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c` (12 correctness suites and static ELF inspection). Model-aware KV integration, transactional park/restore, and async I/O remain pending.
+
+Implemented and covered by GitHub Actions:
+
+- Checked unsigned 64-bit addition, multiplication, and power-of-two alignment.
+- Portable software CRC-32C, including the standard `123456789` test vector.
+- Versioned 4 KiB record-format specification and NASM record construction/validation.
+- Header and padded-payload CRC-32C checks, committed/version/length validation, zero-reserved and zero-padding enforcement.
+- Corruption tests for payload, reserved metadata, uncommitted records, zero generation, and oversized payload.
+- Safe `openat`/`fstat` regular-file gate and `close` wrapper.
+- Basename-only path confinement, forced `O_CLOEXEC | O_NOFOLLOW`, and rejection of non-regular files.
+- Positional `pread64`/`pwrite64`, `fdatasync`, and `ftruncate` syscall wrappers, plus exact-transfer loops with short-I/O and `EINTR` handling.
+- Ordered record commit: invalidate header + sync, full padded payload + sync, committed header + final sync; configured file-extent and offset checks.
+- Bounded record loading with exact read and structural validation; generation/session/model/block identity matching to reject stale cache entries.
+- Bounded recovery scan over configured file extents and record budgets; skips invalid/truncated/stale slots without exposing them to inference.
+- Session slotmap reconstruction from persisted records, filtering by generation/session/model/block identity.
+- Fixed-capacity open-addressed logical-block index with idempotent insert, conflict detection, bounded lookup, and explicit ENOSPC.
+- Session-scoped index rebuild from valid records, keyed by logical block ID and retaining physical slot plus generation; stale model/session entries are excluded.
+- Bounded request-descriptor pool with atomic reservation/claim/completion/recycle transitions and generation-safe stale completion rejection.
+- Synchronous bounded batch dispatcher for queued positional reads/writes; each request receives its own byte-count or negative-errno result.
+- Crash-state tests for interruption after header invalidation, after payload persistence, and a torn 64-byte commit header; all remain unreadable.
+- Deterministic syscall fault injection for `EINTR`, short positional I/O, `ENOSPC`, and `fdatasync` errors, plus commit-barrier fault injection proving recovery returns only a complete valid record or a cache miss.
+- Bounded canonical session-manifest v1 codec binding session generation, model/layout identity, adapter contract, KV element type, total KV bytes and sorted logical-block inventory.
+- Durable session-manifest publication through exclusive temp files, file `fdatasync`, `renameat2(RENAME_NOREPLACE)`, and directory `fsync`; post-rename sync errors are reported as indeterminate.
+- Caller-owned atomic bitmap allocator (`LOCK BTS/BTR`) with allocation, release, and recovery-time slot reservation; a four-process shared-map stress test verifies 32 unique allocations.
+- Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
+- Static ELF test executables linked without libc or dynamic dependencies.
+
+The canonical session-manifest v1 codec, durable no-replace publication, bounded loader, read-only directory-wide restart scanner, and allocation-ledger primitives are implemented. The end-to-end allocation/record/manifest test passes in GitHub Actions run #48877526303 (14 test executables and static ELF inspection); targeted MSI validation remains pending. This repository remains a tested storage/recovery core, not a production session manager or `llm.asm` integration: it does not yet activate sessions or provide the model-agnostic park/restore coordinator. See the [MSI validation report](docs/MSI_VALIDATION.md) and [restart recovery contract](docs/RESTART_RECOVERY.md).
+
+## Quick start
+
+Requirements: Linux x86-64, NASM, GNU binutils, Make.
+
+```bash
+make clean all
+make check
+make inspect
+```
+
+No model download or MSI hardware is required for the deterministic syscall tests.
+
+For the user's MSI, run the low-impact local validation runner after cloning the repository:
+
+```bash
+bash scripts/msi_validate.sh
+```
+
+It records the commit, kernel, NASM/binutils versions, complete build/test/ELF-inspection log, and a PASS/FAIL result under `~/logs/flashkv-msi/`. It does not download models, use CUDA, benchmark inference, or access raw NVMe devices.
+
+## Planned components
+
+- Model-specific KV packing/unpacking adapters and exact tensor-layout fingerprints.
+- Session parking/restoration and KV residency/eviction policy.
+- Optional asynchronous I/O and compute overlap, only if kernel support and measurements justify it.
+- Sparse retrieval/prefetch only for models with a validated selection contract.
+- End-to-end token parity, memory and latency benchmarks on the MSI.
+
+See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
