@@ -522,12 +522,14 @@ _start:
     call test_corrupt_record
     test eax, eax
     jnz .semantic_failure
+    jmp .cleanup
 
 .semantic_failure:
     mov edi, eax
     add edi, 40
     jmp .exit
 
+.cleanup:
     ; Cleanup only files owned by this test; release lock first.
     mov rdi, r14
     call flashkv_close
