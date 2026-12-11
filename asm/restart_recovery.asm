@@ -47,6 +47,9 @@ GLOBAL flashkv_manifest_verify_records
 %define EOVERFLOW 75
 %define EEXIST 17
 %define ESTALE 116
+%ifndef E2BIG
+%define E2BIG 7
+%endif
 %define RECORD_BYTES 4096
 %define RECORD_PAYLOAD 3968
 %define MANIFEST_HEADER 128
