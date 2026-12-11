@@ -59,3 +59,5 @@ The block-format contract is specified in docs/BLOCK_FORMAT.md; the session mani
 - Performance: RAM baseline vs warm/cold storage, latency percentiles, memory footprint, prefill/decode throughput.
 
 No benchmark is a correctness test. Hardware results must include raw logs and complete configuration.
+
+- Qwen3 FAST_Q8=1 adapter tensor packing: canonical `[layer][kv_head][valid_position][head_dim]` stream, K/V tensor separation, exact FP32 byte preservation, unused physical context-tail omission, restore-prefix identity, untouched destination tails, and output-sentinel preservation on capacity/position errors.
