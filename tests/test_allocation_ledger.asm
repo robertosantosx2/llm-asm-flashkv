@@ -465,7 +465,8 @@ _start:
     call flashkv_close
     test rax, rax
     jnz .fail_data
-    mov qword [abs generation], 0xeeeeeeeeeeeeeeee
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
     mov rdi, r12
     lea rsi, [abs session_id_limit]
     lea rdx, [abs generation]
