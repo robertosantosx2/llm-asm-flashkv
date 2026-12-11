@@ -10,6 +10,9 @@ GLOBAL _start
 
 %define SYS_openat   257
 %define SYS_unlinkat 263
+%define SYS_mkdirat  258
+%define SYS_getpid    39
+%define AT_REMOVEDIR 0x200
 %define AT_FDCWD    -100
 %define O_RDONLY      0
 %define O_RDWR        2
@@ -30,7 +33,46 @@ _start:
     syscall
     test rax, rax
     js .fail
-    mov r12, rax
+    mov rbx, rax                ; trusted /tmp parent directory
+
+    ; Create a per-process fixture directory (PID rendered as 8 hex digits).
+    mov eax, SYS_getpid
+    syscall
+    test rax, rax
+    js .fail
+    lea rdi, [abs test_dir_name + 38]
+    mov ecx, 8
+.pid_hex:
+    xor edx, edx
+    mov esi, 16
+    div rsi
+    mov al, dl
+    cmp al, 9
+    ja .pid_alpha
+    add al, '0'
+    jmp .pid_store
+.pid_alpha:
+    add al, 'a' - 10
+.pid_store:
+    mov [rdi], al
+    dec rdi
+    loop .pid_hex
+    mov eax, SYS_mkdirat
+    mov edi, ebx
+    lea rsi, [abs test_dir_name]
+    mov edx, 0o700
+    syscall
+    test rax, rax
+    js .fail
+    mov eax, SYS_openat
+    mov edi, ebx
+    lea rsi, [abs test_dir_name]
+    mov edx, O_RDONLY | O_DIRECTORY
+    xor r10d, r10d
+    syscall
+    test rax, rax
+    js .fail
+    mov r12, rax                ; isolated fixture directory
 
     ; Global writer lock is exclusive even for two independent opens in one process.
     mov rdi, r12
@@ -250,6 +292,17 @@ _start:
     call flashkv_close
     test rax, rax
     jnz .fail
+    mov eax, SYS_unlinkat
+    mov edi, ebx
+    lea rsi, [abs test_dir_name]
+    mov edx, AT_REMOVEDIR
+    syscall
+    test rax, rax
+    js .fail
+    mov rdi, rbx
+    call flashkv_close
+    test rax, rax
+    jnz .fail
     xor edi, edi
     jmp .exit
 
@@ -280,6 +333,13 @@ _start:
     syscall
     mov rdi, r12
     call flashkv_close
+    mov eax, SYS_unlinkat
+    mov edi, ebx
+    lea rsi, [abs test_dir_name]
+    mov edx, AT_REMOVEDIR
+    syscall
+    mov rdi, rbx
+    call flashkv_close
 .fail:
     mov edi, 1
 .exit:
@@ -289,6 +349,7 @@ _start:
 
 SECTION .rodata
 tmp_dir: db "/tmp", 0
+test_dir_name: db "flashkv-allocation-ledger-test-", "00000000", 0
 lock_name: db "flashkv-allocation-ledger-test.lock", 0
 data_name: db "flashkv-allocation-ledger-test.data", 0
 journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
