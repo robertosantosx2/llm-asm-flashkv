@@ -33,17 +33,22 @@ The initial single-session state machine is:
 | PARK_COMMITTING | The canonical manifest is being durably published. |
 | PARKED | Durable manifest commit was confirmed; caller may release source KV. |
 | RESTORING | A previously verified candidate has been selected and staging is being populated. |
-| RESTORE_VERIFYING | Every staged block and adapter-defined range is being checked. |\n| PARK_COMMIT_INDETERMINATE | Manifest rename may have occurred but directory durability is unconfirmed; source KV is retained and the session is blocked pending reconciliation. |\n| PARK_ABORTED_FROZEN | Park aborted but adapter resume/quiescence ownership is not confirmed; source KV is retained and inference mutation is prohibited. |\n| RESTORE_PUBLISH_INDETERMINATE | Adapter cannot prove whether staging was atomically published; both allocations are quarantined pending reconciliation. |
+| RESTORE_VERIFYING | Every staged block and adapter-defined range is being checked. |
+| PARK_COMMIT_INDETERMINATE | Manifest rename may have occurred but directory durability is unconfirmed; source KV is retained and the session is blocked pending reconciliation. |
+| PARK_ABORTED_FROZEN | Park aborted but adapter resume/quiescence ownership is not confirmed; source KV is retained and inference mutation is prohibited. |
+| RESTORE_PUBLISH_INDETERMINATE | Adapter cannot prove whether staging was atomically published; both allocations are quarantined pending reconciliation. |
+| PARK_COMMIT_INDETERMINATE | Manifest rename may have occurred but directory durability is unconfirmed; source KV is retained and the session is blocked pending reconciliation. |
+| PARK_ABORTED_FROZEN | Park aborted but adapter resume/quiescence ownership is not confirmed; source KV is retained and inference mutation is prohibited. |
+| RESTORE_PUBLISH_INDETERMINATE | Adapter cannot prove whether staging was atomically published; both allocations are quarantined pending reconciliation. |
 
 Legal successful transitions:
 - ACTIVE -> QUIESCING -> PARKING -> VERIFYING -> PARK_COMMITTING -> PARKED
 - PARKED -> RESTORING -> RESTORE_VERIFYING -> ACTIVE
 
 Failure transitions:
-- Any park failure before confirmed manifest commit returns to ACTIVE; source KV must remain allocated and usable. Partially written records are unreachable garbage and are not deleted here.
-- PARK_COMMITTING returning -EUCLEAN is an **indeterminate** result, not success. Source KV remains retained. The caller must not retry with the same generation/name blindly; restart discovery or an explicit reconciliation procedure must determine whether the final manifest exists and validates.
-- Any restore failure returns to PARKED; staging is discarded and never published.
-- A failed adapter quiesce/resume or cleanup callback is surfaced as a distinct failure; the coordinator must not claim a successful state transition if ownership is uncertain.
+- A park failure returns to ACTIVE only after the adapter confirms that the source is safely resumed. If quiescence or resume is indeterminate/failed, transition to PARK_ABORTED_FROZEN; retain source KV and prohibit inference mutation until explicit recovery. Preserve both the transaction error and resume error.
+- PARK_COMMITTING returning -EUCLEAN transitions to PARK_COMMIT_INDETERMINATE, not success. Source KV remains retained. The caller must not retry with the same generation/name blindly; restart discovery or an explicit reconciliation procedure must determine whether the final manifest exists and validates.
+- A restore failure before publication returns to PARKED and discards staging. A final publish result of NOT_PUBLISHED has the same behavior; PUBLISHED transfers staging ownership and permits ACTIVE; INDETERMINATE transitions to RESTORE_PUBLISH_INDETERMINATE and quarantines both allocations until reconciliation.
 
 The first version is single-transaction-per-session. Concurrent park/restore for the same session is rejected. Cross-session parallelism is outside this coordinator's first contract.
 
@@ -109,9 +114,12 @@ Partial/lazy restore is explicitly out of scope.
 | Quiesce or preflight | Abort; no persistent commit | Retained | Not allocated |
 | Record write/readback | Abort; no manifest commit | Retained | Not applicable |
 | Manifest validation/publish before rename | Abort | Retained | Not applicable |
-| Post-rename directory sync (-EUCLEAN) | Indeterminate; reconcile on restart | Retained | Not applicable |
+| Post-rename directory sync (-EUCLEAN) | PARK_COMMIT_INDETERMINATE; reconcile before retry | Retained | Not applicable |
+| Park abort resume failure/indeterminate | PARK_ABORTED_FROZEN; no inference mutation | Retained | Not applicable |
 | Restore record read/validation/unpack | Restore failure; remain PARKED | Not applicable | Discard |
-| Final adapter publish | Remain PARKED unless adapter confirms atomic publication | Not applicable | Retain or discard only according to explicit adapter ownership result; never assume success |
+| Final adapter publish = NOT_PUBLISHED | Remain PARKED | Not applicable | Discard |
+| Final adapter publish = PUBLISHED | ACTIVE; ownership transfers exactly once | Not applicable | Transferred to inference |
+| Final adapter publish = INDETERMINATE | RESTORE_PUBLISH_INDETERMINATE; quarantine both allocations | Quarantined | Quarantined |
 
 A process crash before durable manifest commit must not expose a resumable parked session. A crash after a durable commit leaves a candidate only; restart discovery must revalidate all records before a restore transaction can begin.
 
