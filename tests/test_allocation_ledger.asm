@@ -558,6 +558,43 @@ _start:
     cmp qword [abs slot_count], 1
     jne .fail_data
 
+    ; Reject slot-count-to-byte-offset overflow and unsigned addition overflow.
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    mov [abs first_slot], rax
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    mov [abs slot_count], rax
+    mov rdi, r14
+    mov rsi, 0x20000000000000
+    mov rdx, -1
+    mov rcx, 0x7ffffffffffff000
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EOVERFLOW
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
+    jne .fail_data
+
+    mov rdi, r14
+    mov rsi, -1
+    mov rdx, -1
+    mov rcx, 0x7ffffffffffff000
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EOVERFLOW
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
+    jne .fail_data
+
     ; Reserve generations 1 and 2 for one exact 16-byte session identity.
     mov rdi, r12
     lea rsi, [abs session_id]
