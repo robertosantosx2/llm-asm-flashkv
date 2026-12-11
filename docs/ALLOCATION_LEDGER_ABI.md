@@ -1,6 +1,6 @@
 # Allocation ledger v1 — syscall and binary ABI
 
-Status: frozen v1 implementation contract. NASM implementation, syscall-fault matrix, boundary tests, read-only existing-session validation, and end-to-end record/manifest transaction tests are in draft PR #14. GitHub CI run #48876985430 passes all 14 executables and static ELF inspection; targeted MSI validation and review remain. Refines docs/ALLOCATION_LEDGER.md.
+Status: frozen v1 implementation contract. NASM implementation, syscall-fault matrix, boundary tests, read-only existing-session validation, and end-to-end record/manifest transaction tests are in draft PR #14. GitHub CI run #48877293879 passes all 14 executables and static ELF inspection; targeted MSI validation and review remain. Refines docs/ALLOCATION_LEDGER.md.
 
 ## 1. Calling convention and exports
 
