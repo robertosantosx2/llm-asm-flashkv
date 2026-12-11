@@ -28,6 +28,10 @@
 
 BITS 64
 DEFAULT REL
+%ifdef FLASHKV_MODULAR_BUILD
+EXTERN flashkv_crc32c
+%endif
+
 GLOBAL flashkv_manifest_build
 GLOBAL flashkv_manifest_validate
 GLOBAL flashkv_manifest_matches
