@@ -19,6 +19,10 @@ GLOBAL flashkv_generation_reserve_at
 GLOBAL flashkv_generation_validate_at
 GLOBAL flashkv_generation_reserve_existing_at
 
+%ifdef FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS
+EXTERN flashkv_allocation_test_syscall
+%endif
+
 %define SYS_close       3
 %define SYS_fstat       5
 %define SYS_fsync      74
