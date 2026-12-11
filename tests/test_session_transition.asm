@@ -133,6 +133,7 @@ _start:
     jmp .fail
 .fail:
     ; Emit a compact stage marker so CI logs identify the first bad assertion.
+    mov     r12d, edi
     mov     r10d, edi
     dec     r10d
     shl     r10, 3
@@ -142,8 +143,7 @@ _start:
     mov     edi, 2
     mov     eax, 1
     syscall
-    mov     edi, r10d
-    inc     edi
+    mov     edi, r12d
 .exit:
     add     rsp, 16
     mov     eax, 60
