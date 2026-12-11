@@ -221,7 +221,7 @@ check: all
 	@echo "PASS: cross-session append-only allocation, durable records/manifests, aborted park isolation and read-only recovery"
 	@$(QWEN_ADAPTER_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 FAST_Q8 adapter test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 FAST_Q8 canonical KV tensor pack/unpack and bounds"
-	@$(QWEN_STREAM_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 record framing test exit=$rc"; exit $rc; fi
+	@$(QWEN_STREAM_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 record framing test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 canonical stream framing into FlashKV v1 records"
 
 inspect: all
