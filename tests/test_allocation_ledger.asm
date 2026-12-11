@@ -204,6 +204,8 @@ _start:
     call    flashkv_ftruncate
     test    rax, rax
     jnz     .fail
+    mov     dword [fault_syscall], 75
+    mov     dword [fault_kind], 1
     mov     rdi, r15
     mov     esi, 1
     mov     edx, 8
