@@ -1,6 +1,6 @@
 # Allocation ledger v1 — syscall and binary ABI
 
-Status: ABI proposal for review; implementation has not started. Refines docs/ALLOCATION_LEDGER.md.
+Status: frozen v1 contract; NASM implementation and deterministic tests are in this branch. Refines docs/ALLOCATION_LEDGER.md.
 
 ## 1. Calling convention and exports
 
@@ -17,7 +17,7 @@ Out parameters remain unchanged on error. The caller owns the lock descriptor af
 
 ## 2. Global writer lock
 
-Canonical basename: `.flashkv-writer.lock`, one component in a trusted managed directory. Create using openat with O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC|O_NOFOLLOW, mode 0600. On EEXIST reopen O_RDWR|O_CLOEXEC|O_NOFOLLOW. Validate regular-file type using fstat. The first creator fsyncs dirfd before returning. The lock file is permanent: never unlink, rename, truncate or replace it. The directory must not be writable by untrusted/non-cooperating actors.
+Canonical basename: `.flashkv-writer.lock`, one component in a trusted managed directory. Create using openat with O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC|O_NOFOLLOW, mode 0600. On EEXIST reopen O_RDWR|O_CLOEXEC|O_NOFOLLOW. Validate regular-file type using fstat. Every successful acquisition fsyncs dirfd before flock, including when the permanent lock inode already exists. This retries durability after a previous failed directory sync. If fsync fails, close the descriptor and return the original error without acquiring the lock. The lock file is permanent: never unlink, rename, truncate or replace it. The directory must not be writable by untrusted/non-cooperating actors.
 
 Acquire Linux flock syscall 73 with LOCK_EX|LOCK_NB (6), retry EINTR. EWOULDBLOCK/EAGAIN returns -EBUSY; never proceed unlocked. Each attempt opens a new file description; do not dup a shared descriptor. Kernel releases lock when the last descriptor for that open description closes or process exits. Unlock uses LOCK_UN (8), then close; preserve first error while still attempting close. Advisory locking protects only cooperating writers.
 
@@ -39,7 +39,7 @@ After successful fdatasync the whole range is consumed forever, including after 
 
 The v1 journal is bounded to 16 MiB (262,144 records). A larger journal fails closed with -EFBIG; v1 does not compact or rotate journals.
 
-For session ID 16 bytes, basename is `g-` + 32 lowercase hex digits + `.log` (38 bytes excluding NUL). Open relative to dirfd with O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC|O_NOFOLLOW, mode 0600; EEXIST reopens O_RDWR|O_CLOEXEC|O_NOFOLLOW. Validate regular file. New journal requires fsync(dirfd) before returning a generation.
+For session ID 16 bytes, basename is `g-` + 32 lowercase hex digits + `.log` (38 bytes excluding NUL). Open relative to dirfd with O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC|O_NOFOLLOW, mode 0600; EEXIST reopens O_RDWR|O_CLOEXEC|O_NOFOLLOW. Validate regular file. Every generation reservation fsyncs dirfd before scanning/appending, including an existing journal. This ensures a prior failed directory sync cannot be bypassed on retry. A directory-sync failure returns no generation and prohibits record writes.
 
 Each reservation is a fixed 64-byte little-endian record:
 
@@ -76,6 +76,13 @@ Next generation = max(valid generations)+1, or 1 for empty journal. Checked unsi
 
 EINTR, lock EAGAIN/EBUSY, fstat error, negative/oversized st_size, ftruncate failure, fdatasync failure, exact/short pwrite, generation CRC/identity/order corruption, partial tail repair, directory fsync failure on journal creation, lock release after child death, sparse extent, exact configured limits and arithmetic overflow. Test hooks exist only in test builds; production code uses direct syscalls.
 
-## 7. Explicit scope
+## 7. Implemented v1 symbols
+
+- `asm/file_lock.asm`: `flashkv_writer_lock_at`, `flashkv_writer_unlock`.
+- `asm/slot_allocator.asm`: `flashkv_slot_reserve_append`.
+- `asm/generation_ledger.asm`: `flashkv_generation_reserve_at`, `flashkv_generation_validate_at`.
+- `tests/test_allocation_ledger.asm`: cross-process flock contention/release, append-only extent reservation, partial data tail, older-slot byte preservation, journal reservation/validation, partial-tail repair, short-write+ENOSPC, EINTR, fdatasync failure, and corruption rejection.
+
+## 8. Explicit scope
 
 No GC, slot reuse, concurrent writers, lock-file repair, repair of complete journal corruption, chat metadata, inference integration or MSI validation during design. The target filesystem must be identified and validated on MSI before production use.
