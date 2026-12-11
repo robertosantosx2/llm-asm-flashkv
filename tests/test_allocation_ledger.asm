@@ -465,7 +465,7 @@ _start:
     call flashkv_close
     test rax, rax
     jnz .fail_data
-    mov rax, 0xeeeeeeeeeeeeeeee
+    mov rax, 0xeeeeeeee
     mov [abs generation], rax
     mov rdi, r12
     lea rsi, [abs session_id_limit]
@@ -473,7 +473,7 @@ _start:
     call flashkv_generation_reserve_at
     cmp rax, -E2BIG
     jne .fail_data
-    mov rax, 0xeeeeeeeeeeeeeeee
+    mov rax, 0xeeeeeeee
     cmp [abs generation], rax
     jne .fail_data
 
@@ -679,7 +679,7 @@ test_corrupt_record:
     call flashkv_close
     test rax, rax
     jnz .tcr_fail
-    mov rax, 0xeeeeeeeeeeeeeeee
+    mov rax, 0xeeeeeeee
     mov [abs generation], rax
     mov rdi, r12
     lea rsi, [abs session_id]
@@ -687,7 +687,7 @@ test_corrupt_record:
     call flashkv_generation_reserve_at
     cmp rax, -EUCLEAN
     jne .tcr_fail
-    mov rax, 0xeeeeeeeeeeeeeeee
+    mov rax, 0xeeeeeeee
     cmp [abs generation], rax
     jne .tcr_fail
     ; Restore the original valid record so the next independent case starts clean.
