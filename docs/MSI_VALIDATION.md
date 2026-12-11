@@ -92,3 +92,21 @@ The exact PR HEAD was fetched and checked out detached; the validation script co
 GitHub Actions [run #583](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48888036084) passed build, all fourteen tests, smoke test, and static ELF verification at this same exact commit.
 
 This is targeted validation on the checkout filesystem. It is not a physical SSD power-cut/sudden-power-loss qualification, endurance test, or performance benchmark.
+
+
+## Latest MSI run: Qwen3 FAST_Q8 canonical tensor adapter (15-suite validation)
+
+| Field | Value |
+|---|---|
+| Repository | `robertosantosx2/llm-asm-flashkv` |
+| Validated commit | `b5288580af51d3765779219d95c38dad990228cb` |
+| Validation time (UTC) | `2026-12-11 22:57:02` |
+| OS kernel | `Linux 7.0.0-44-generic` |
+| Architecture | `x86_64` |
+| Assembler | `NASM 3.01` |
+| Linker | `GNU ld 2.46` |
+| Local log | `~/logs/flashkv-msi/20261211T225702Z/validation.log` |
+
+The exact adapter PR commit was checked out detached. The runner built fifteen statically linked NASM test executables; all fifteen correctness suites passed, including Qwen3 FAST_Q8 canonical K/V tensor pack/unpack, byte-exact valid-prefix restoration, untouched physical tails, capacity/position bounds, and overflow rejection. All fifteen ELF executables passed static inspection and had no dynamic section. Runner output: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
+
+This validates the standalone tensor codec on the MSI. It does not establish FlashKV record-stream integration, session metadata/PRNG capture, transactional park/restore, inference token parity, performance, or physical SSD power-cut/sudden-power-loss behavior.
