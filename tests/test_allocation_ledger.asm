@@ -12,6 +12,8 @@ GLOBAL _start
 %define SYS_unlinkat 263
 %define SYS_mkdirat  258
 %define SYS_getpid    39
+%define SYS_fork      57
+%define SYS_wait4     61
 %define AT_REMOVEDIR 0x200
 %define AT_FDCWD    -100
 %define O_RDONLY      0
@@ -83,6 +85,40 @@ _start:
     test rax, rax
     js .fail_dir
     mov r13, rax
+
+    ; A forked process opens a fresh lock description and must see contention.
+    mov eax, SYS_fork
+    syscall
+    test rax, rax
+    js .fail_unlock
+    jz .child_contend
+    mov r15, rax
+    mov eax, SYS_wait4
+    mov rdi, r15
+    lea rsi, [abs wait_status]
+    xor edx, edx
+    xor r10d, r10d
+    syscall
+    cmp rax, r15
+    jne .fail_unlock
+    cmp dword [abs wait_status], 0
+    jne .fail_unlock
+    jmp .after_contend
+.child_contend:
+    mov rdi, r12
+    lea rsi, [abs lock_name]
+    call flashkv_writer_lock_at
+    cmp rax, -EBUSY
+    jne .child_fail
+    xor edi, edi
+    mov eax, 60
+    syscall
+.child_fail:
+    mov edi, 1
+    mov eax, 60
+    syscall
+.after_contend:
+    ; Same-process independent open must also fail while the parent owns it.
     mov rdi, r12
     lea rsi, [abs lock_name]
     call flashkv_writer_lock_at
@@ -93,12 +129,43 @@ _start:
     call flashkv_writer_unlock
     test rax, rax
     jnz .fail_dir
+
+    ; The child acquires the lock and exits without unlocking. Kernel close on
+    ; process death must release flock so the parent can acquire a fresh one.
+    mov eax, SYS_fork
+    syscall
+    test rax, rax
+    js .fail_dir
+    jz .child_owner_death
+    mov r15, rax
+    mov eax, SYS_wait4
+    mov rdi, r15
+    lea rsi, [abs wait_status]
+    xor edx, edx
+    xor r10d, r10d
+    syscall
+    cmp rax, r15
+    jne .fail_dir
+    cmp dword [abs wait_status], 0
+    jne .fail_dir
     mov rdi, r12
     lea rsi, [abs lock_name]
     call flashkv_writer_lock_at
     test rax, rax
     js .fail_dir
     mov r13, rax
+    jmp .after_owner_death
+.child_owner_death:
+    mov rdi, r12
+    lea rsi, [abs lock_name]
+    call flashkv_writer_lock_at
+    test rax, rax
+    js .child_fail
+    ; Deliberately exit with the locked fd open; exit(2) closes it.
+    xor edi, edi
+    mov eax, 60
+    syscall
+.after_owner_death:
 
     ; Create managed append-only data file.
     mov rdi, r12
@@ -369,3 +436,4 @@ first_slot: resq 1
 slot_count: resq 1
 generation: resq 1
 stat_buf: resb 144
+wait_status: resd 1
