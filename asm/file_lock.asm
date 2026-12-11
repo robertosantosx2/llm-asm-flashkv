@@ -58,7 +58,11 @@ flashkv_writer_lock_at:
 
 .created:
     mov     ebx, eax
-    ; Make the newly created directory entry durable before any writer uses it.
+    jmp     .sync_directory
+
+.sync_directory:
+    ; Sync on every acquisition, not just creation: a previous directory fsync
+    ; may have failed while leaving the lock inode visible in this process.
     mov     eax, SYS_fsync
     mov     edi, r12d
 %ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
@@ -109,6 +113,7 @@ flashkv_writer_unlock:
     push    r12
     sub     rsp, 8
     mov     ebx, edi
+.unlock_retry:
     mov     eax, SYS_flock
     mov     edi, ebx
     mov     esi, LOCK_UN
@@ -117,6 +122,8 @@ flashkv_writer_unlock:
 %else
     syscall
 %endif
+    cmp     rax, -EINTR
+    je      .unlock_retry
     mov     r12, rax
     mov     rdi, rbx
     call    flashkv_close
