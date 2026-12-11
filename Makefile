@@ -17,6 +17,7 @@ MANIFEST_TEST := tests/test_session_manifest.asm
 MANIFEST_IO_TEST := tests/test_session_manifest_io.asm
 RECOVERY_TEST := tests/test_restart_recovery.asm
 ALLOC_TEST := tests/test_allocation_ledger.asm
+ALLOC_TXN_TEST := tests/test_allocation_transaction.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -30,6 +31,7 @@ MANIFEST_OBJ := $(BUILD)/test_session_manifest.o
 MANIFEST_IO_OBJ := $(BUILD)/test_session_manifest_io.o
 RECOVERY_OBJ := $(BUILD)/test_restart_recovery.o
 ALLOC_OBJ := $(BUILD)/test_allocation_ledger.o
+ALLOC_TXN_OBJ := $(BUILD)/test_allocation_transaction.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -43,10 +45,11 @@ MANIFEST_BIN := $(BUILD)/test-session-manifest
 MANIFEST_IO_BIN := $(BUILD)/test-session-manifest-io
 RECOVERY_BIN := $(BUILD)/test-restart-recovery
 ALLOC_BIN := $(BUILD)/test-allocation-ledger
+ALLOC_TXN_BIN := $(BUILD)/test-allocation-transaction
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -129,6 +132,12 @@ $(ALLOC_OBJ): $(ALLOC_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm 
 $(ALLOC_BIN): $(ALLOC_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(ALLOC_TXN_OBJ): $(ALLOC_TXN_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/record_store.asm asm/session_manifest.asm asm/session_manifest_io.asm asm/allocation_ledger.asm asm/restart_recovery.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -154,8 +163,10 @@ check: all
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
 	@$(RECOVERY_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: restart recovery parser test (stage=$$rc)"; exit $$rc; fi
 	@echo "PASS: bounded restart directory scan, candidate loading, record verification and dirent parsing"
-	@$(ALLOC_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: allocation ledger test exit=$$rc"; exit $$rc; fi
+	@$(ALLOC_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: allocation ledger test exit=$rc"; exit $rc; fi
 	@echo "PASS: global writer lock, append-only slot reservation, durable generations and torn-tail repair"
+	@$(ALLOC_TXN_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: allocation transaction test exit=$rc"; exit $rc; fi
+	@echo "PASS: cross-session append-only allocation, durable records/manifests, aborted park isolation and read-only recovery"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN)
@@ -172,6 +183,7 @@ inspect: all
 	@readelf -h $(MANIFEST_IO_BIN)
 	@readelf -h $(RECOVERY_BIN)
 	@readelf -h $(ALLOC_BIN)
+	@readelf -h $(ALLOC_TXN_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -185,6 +197,7 @@ inspect: all
 	@readelf -d $(MANIFEST_IO_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: session manifest I/O test has no dynamic section"
 	@readelf -d $(RECOVERY_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: restart recovery test has no dynamic section"
 	@readelf -d $(ALLOC_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: allocation ledger test has no dynamic section"
+	@readelf -d $(ALLOC_TXN_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: allocation transaction test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
