@@ -54,7 +54,7 @@ flashkv_writer_lock_at:
     test    rax, rax
     js      .return
     mov     ebx, eax
-    jmp     .acquire
+    jmp     .sync_directory
 
 .created:
     mov     ebx, eax
