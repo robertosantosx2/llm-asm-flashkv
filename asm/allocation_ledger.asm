@@ -59,13 +59,24 @@ flashkv_writer_lock_at:
     sub     rsp, 8
     mov     r12, rdi
     mov     rbx, rsi
+    ; Create the permanent lock inode exclusively; on EEXIST, reopen it.
     mov     rdi, r12
     mov     rsi, rbx
-    mov     edx, O_RDWR | O_CREAT
+    mov     edx, O_RDWR | O_CREAT | O_EXCL
     mov     ecx, MODE_0600
     call    flashkv_open_regular_at
     test    rax, rax
+    jns     .lock_opened
+    cmp     rax, -EEXIST
+    jne     .lock_return
+    mov     rdi, r12
+    mov     rsi, rbx
+    mov     edx, O_RDWR
+    xor     ecx, ecx
+    call    flashkv_open_regular_at
+    test    rax, rax
     js      .lock_return
+.lock_opened:
     mov     rbx, rax
 .lock_sync_dir:
     mov     eax, SYS_fsync
