@@ -102,6 +102,7 @@ _start:
     js .fail_remove_dir
     mov r12, rax
     mov [abs dir_fd], r12
+    mov dword [abs test_stage], 1
 
     ; Global writer lock and managed data file.
     mov rdi, r12
@@ -111,6 +112,7 @@ _start:
     js .fail_dir
     mov r13, rax
     mov [abs lock_fd], r13
+    mov dword [abs test_stage], 2
 
     mov rdi, r12
     lea rsi, [abs data_name]
@@ -127,6 +129,7 @@ _start:
     syscall
     test rax, rax
     js .fail_data
+    mov dword [abs test_stage], 3
 
     mov dword [abs test_stage], 10
     ; Commit session A generation 1 into slot 0.
