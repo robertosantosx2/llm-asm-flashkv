@@ -127,7 +127,7 @@ $(RECOVERY_BIN): $(RECOVERY_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(ALLOC_OBJ): $(ALLOC_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/allocation_ledger.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -O0 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(ALLOC_BIN): $(ALLOC_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
