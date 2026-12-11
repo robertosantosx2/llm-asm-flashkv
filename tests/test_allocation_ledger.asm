@@ -619,9 +619,6 @@ flashkv_allocator_test_syscall:
     mov     dword [fault_kind], 0
     mov     rax, -EIO
     ret
-.real:
-    syscall
-    ret
 
 flashkv_file_backend_test_syscall:
     cmp     eax, dword [fault_syscall]
