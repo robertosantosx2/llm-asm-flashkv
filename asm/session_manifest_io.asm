@@ -24,6 +24,15 @@ EXTERN flashkv_manifest_validate
 GLOBAL flashkv_manifest_publish_at
 GLOBAL flashkv_manifest_load_at
 GLOBAL flashkv_validate_basename
+%ifdef FLASHKV_STANDALONE_OBJECT
+EXTERN flashkv_open_regular_at
+EXTERN flashkv_pread_full
+EXTERN flashkv_close
+EXTERN flashkv_manifest_validate
+EXTERN flashkv_pwrite_full
+EXTERN flashkv_fdatasync
+%endif
+
 
 %define SYS_renameat2 316
 %define SYS_unlinkat  263
