@@ -254,6 +254,7 @@ _start:
     mov rax, 0xbbbbbbbbbbbbbbbb
     cmp [abs count_out], rax
     jne .fail_data
+    mov qword [abs txn_abort_seen], 1
 
     ; Failed reservation never leads to a record write: both abandoned slots
     ; remain invalid cache misses, while prior committed slots still validate.
@@ -525,6 +526,8 @@ _start:
     jnz .fail_data
 
     mov dword [abs test_stage], 21
+    cmp qword [abs post_abort_data_pwrite_count], 0
+    jne .fail_data
     ; Release the lock before unlinking its permanent test fixture inode.
     mov rdi, r13
     call flashkv_writer_unlock
@@ -862,6 +865,16 @@ unlink_fixture:
 ; execute the real syscall. The hook is compiled only in this test executable.
 flashkv_allocation_test_syscall:
 flashkv_test_syscall:
+    ; After a failed reservation, count data-file pwrite calls. Journal appends
+    ; are allowed; record-store writes to the data file are not.
+    cmp     qword [abs txn_abort_seen], 1
+    jne     .txn_fault_check
+    cmp     rax, 18                 ; SYS_pwrite64
+    jne     .txn_fault_check
+    cmp     rdi, [abs data_fd]
+    jne     .txn_fault_check
+    inc     qword [abs post_abort_data_pwrite_count]
+.txn_fault_check:
     cmp     rax, [abs fault_syscall]
     jne     .txn_real
     cmp     qword [abs fault_kind], 2
@@ -930,6 +943,8 @@ verify_payload_ptr: resq 1
 extent_before_scan: resq 1
 candidate_count: resq 1
 test_stage: resd 1
+txn_abort_seen: resq 1
+post_abort_data_pwrite_count: resq 1
 stat_buf: resb 144
 record_buffer: resb 4096
 record_scratch: resb 4096
