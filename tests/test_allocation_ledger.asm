@@ -3,6 +3,8 @@ BITS 64
 DEFAULT REL
 GLOBAL _start
 
+%define FLASHKV_TEST_SYSCALL_HOOKS 1
+%define FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS 1
 %include "asm/file_backend.asm"
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
@@ -278,6 +280,163 @@ _start:
     jne .fail_data
     mov rax, 0xbbbbbbbbbbbbbbbb
     cmp [abs slot_count], rax
+    jne .fail_data
+
+    ; Inject allocator fstat/ftruncate/fdatasync errors. Neither output may
+    ; be published on failure; a failed post-truncate sync consumes the extent.
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    mov [abs first_slot], rax
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    mov [abs slot_count], rax
+    mov qword [abs fault_syscall], 5
+    mov qword [abs fault_kind], 2
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
+    jne .fail_data
+
+    mov qword [abs fault_syscall], 77
+    mov qword [abs fault_kind], 2
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+
+    mov qword [abs fault_syscall], 75
+    mov qword [abs fault_kind], 2
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
+    jne .fail_data
+    ; The extent was already extended before fdatasync failed: next reservation
+    ; must start after that consumed range, not reuse it.
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 100
+    mov ecx, 409600
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs first_slot], 6
+    jne .fail_data
+
+    ; Generation journal syscall failures: directory fsync, fstat and pwrite
+    ; all leave the caller's generation sentinel unchanged.
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov qword [abs fault_syscall], 74
+    mov qword [abs fault_kind], 2
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+
+    mov qword [abs fault_syscall], 5
+    mov qword [abs fault_kind], 2
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 2
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+
+    ; EINTR and short pwrite are retried to exact completion.
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 1
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 1
+    jne .fail_data
+
+    mov qword [abs fault_syscall], 18
+    mov qword [abs fault_kind], 3
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 2
+    jne .fail_data
+
+    ; A full journal record followed by failed fdatasync is indeterminate.
+    ; The output stays untouched; the next scan consumes that generation.
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov qword [abs fault_syscall], 75
+    mov qword [abs fault_kind], 2
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 4
     jne .fail_data
 
     ; Reserve generations 1 and 2 for one exact 16-byte session identity.
@@ -773,6 +932,49 @@ test_corrupt_record:
     pop rbx
     ret
 
+SECTION .text
+
+; Shared one-shot syscall injector for allocator and positional-I/O test builds.
+; fault_kind: 1=EINTR, 2=EIO, 3=2-byte short pwrite, 4=ENOSPC.
+flashkv_allocation_test_syscall:
+    cmp     rax, [abs fault_syscall]
+    jne     .alloc_real
+    mov     r11, [abs fault_kind]
+    test    r11, r11
+    jz      .alloc_real
+    mov     qword [abs fault_kind], 0
+    cmp     r11, 1
+    je      .alloc_eintr
+    cmp     r11, 3
+    je      .alloc_short
+    cmp     r11, 4
+    je      .alloc_enospc
+    mov     rax, -EIO
+    ret
+.alloc_short:
+    cmp     eax, 18
+    jne     .alloc_eio
+    cmp     rdx, 2
+    jbe     .alloc_real
+    mov     edx, 2
+    jmp     .alloc_real
+.alloc_enospc:
+    mov     rax, -28
+    ret
+.alloc_eintr:
+    mov     rax, -4
+    ret
+.alloc_eio:
+    mov     rax, -EIO
+    ret
+.alloc_real:
+    syscall
+    ret
+
+flashkv_test_syscall:
+    jmp flashkv_allocation_test_syscall
+
+
 SECTION .rodata
 tmp_dir: db "/tmp", 0
 
@@ -783,6 +985,9 @@ SECTION .rodata
 lock_name: db "flashkv-allocation-ledger-test.lock", 0
 data_name: db "flashkv-allocation-ledger-test.data", 0
 journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
+fault_journal_name: db "g-102132435465768798a9bacbdcedfe0f.log", 0
+fault_session_id: db 0x10,0x21,0x32,0x43,0x54,0x65,0x76,0x87
+                  db 0x98,0xa9,0xba,0xcb,0xdc,0xed,0xfe,0x0f
 limit_journal_name: db "g-ffeeddccbbaa99887766554433221100.log", 0
 session_id: db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
             db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
@@ -805,3 +1010,5 @@ corrupt_byte: resb 1
 good_crc_byte: resb 1
 journal_work: resb 64
 journal_saved: resb 64
+fault_syscall: resq 1
+fault_kind: resq 1
