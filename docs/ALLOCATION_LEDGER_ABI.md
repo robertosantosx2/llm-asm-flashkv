@@ -1,6 +1,6 @@
 # Allocation ledger v1 — syscall and binary ABI
 
-Status: frozen v1 implementation contract. NASM implementation and the first syscall-fault matrix are in PR #14; issue #10 remains open for generation-overflow, sparse/limit boundary, and end-to-end record/manifest acceptance. Refines docs/ALLOCATION_LEDGER.md.
+Status: frozen v1 implementation contract. NASM implementation, syscall-fault matrix, generation-overflow, sparse extent, signed `off_t`, and arithmetic-boundary tests are in PR #14; issue #10 remains open for end-to-end record/manifest and recovery/allocator initialization acceptance. Refines docs/ALLOCATION_LEDGER.md.
 
 ## 1. Calling convention and exports
 
@@ -72,7 +72,7 @@ Next generation = max(valid generations)+1, or 1 for empty journal. Checked unsi
 
 ## 6. Required fault tests
 
-Lock EAGAIN/EBUSY, allocator fstat error, negative/oversized st_size, ftruncate failure, fdatasync failure, directory fsync failure, pwrite EIO/EINTR/short write, generation CRC/identity/order corruption (including valid-CRC semantic mutations of version, record size, identity, reserved fields, zero generation, and duplicate/decreasing generation), partial tail repair, directory fsync failure on journal creation, lock release after child death, sparse extent, exact configured limits, UINT64_MAX generation overflow, and arithmetic overflow. Test hooks exist only in test builds; production code uses direct syscalls.
+Lock EAGAIN/EBUSY, allocator fstat error, negative/oversized st_size, ftruncate failure, fdatasync failure, directory fsync failure, pwrite EIO/EINTR/short write, generation CRC/identity/order corruption (including valid-CRC semantic mutations of version, record size, identity, reserved fields, zero generation, and duplicate/decreasing generation), partial tail repair, directory fsync failure on journal creation, lock release after child death, sparse extent, exact configured limits, UINT64_MAX generation overflow, sparse extents, signed `off_t` boundary, one-slot-over-limit rejection, and slot-count/byte-offset arithmetic overflow. Test hooks exist only in test builds; production code uses direct syscalls.
 
 ## 7. Explicit scope
 
