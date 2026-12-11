@@ -42,6 +42,7 @@ EXTERN flashkv_recovery_sort_candidates
 %define EIO             5
 %define ENOENT          2
 %define EBADMSG        74
+%define ENODATA        61
 %define EUCLEAN       117
 %define FILE_LIMIT 65536
 %define MAX_SLOTS 16
@@ -288,11 +289,8 @@ _start:
     mov edx, 5 * 4096
     mov ecx, FILE_LIMIT
     call flashkv_record_load
-    cmp rax, -EBADMSG
-    je .slot5_invalid
     cmp rax, -ENODATA
     jne .fail_data
-.slot5_invalid:
     mov dword [abs test_stage], 14
 
     mov dword [abs test_stage], 15
