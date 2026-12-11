@@ -137,7 +137,7 @@ flashkv_generation_worker:
     ; failed fsync on a previous attempt. No record may be appended otherwise.
     cmp     dword [rsp + 44], 0
     je      .stat_journal
- .sync_directory:
+.sync_directory:
     mov     eax, SYS_fsync
     mov     edi, r12d
 %ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
@@ -151,7 +151,7 @@ flashkv_generation_worker:
     js      .fail_close
 .stat_journal:
     ; fstat and bound the journal before reading.
- .stat_retry:
+.stat_retry:
     mov     eax, SYS_fstat
     mov     edi, r15d
     lea     rsi, [rsp + 48]
@@ -278,7 +278,7 @@ flashkv_generation_worker:
     call    flashkv_pwrite_full
     cmp     rax, REC_SIZE
     jne     .fail_close
- .sync_journal:
+.sync_journal:
     mov     rdi, r15
     call    flashkv_fdatasync
     cmp     rax, -4
