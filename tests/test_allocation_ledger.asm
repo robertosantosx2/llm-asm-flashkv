@@ -24,6 +24,7 @@ GLOBAL _start
 %define O_EXCL      0x80
 %define O_DIRECTORY 0x10000
 %define EBUSY         16
+%define EIO            5
 %define E2BIG          7
 %define EUCLEAN       117
 
