@@ -32,7 +32,7 @@ MANIFEST_IO_OBJ := $(BUILD)/test_session_manifest_io.o
 RECOVERY_OBJ := $(BUILD)/test_restart_recovery.o
 ALLOC_OBJ := $(BUILD)/test_allocation_ledger.o
 ALLOC_TXN_OBJ := $(BUILD)/test_allocation_transaction.o
-ALLOC_TXN_MOD_OBJS := $(BUILD)/txn_file_backend.o $(BUILD)/txn_file_io.o $(BUILD)/txn_crc32c.o $(BUILD)/txn_block_record.o $(BUILD)/txn_record_store.o $(BUILD)/txn_session_manifest.o $(BUILD)/txn_session_manifest_io.o $(BUILD)/txn_allocation_ledger.o $(BUILD)/txn_restart_recovery.o
+ALLOC_TXN_MOD_OBJS := $(BUILD)/txn_file_backend.o $(BUILD)/txn_file_io.o $(BUILD)/txn_crc32c.o $(BUILD)/txn_block_record.o $(BUILD)/txn_record_store.o $(BUILD)/txn_slotmap.o $(BUILD)/txn_block_index.o $(BUILD)/txn_session_manifest.o $(BUILD)/txn_session_manifest_io.o $(BUILD)/txn_allocation_ledger.o $(BUILD)/txn_restart_recovery.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -149,6 +149,12 @@ $(BUILD)/txn_block_record.o: asm/block_record.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(BUILD)/txn_record_store.o: asm/record_store.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BUILD)/txn_slotmap.o: asm/slotmap.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BUILD)/txn_block_index.o: asm/block_index.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
 
 $(BUILD)/txn_session_manifest.o: asm/session_manifest.asm | $(BUILD)
