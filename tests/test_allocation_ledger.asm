@@ -326,7 +326,8 @@ _start:
 
     ; A complete record followed by fdatasync failure is not returned, but
     ; remains a valid consumed generation if visible on the next scan.
-    mov     qword [rel out_generation], 0xaaaaaaaaaaaaaaaa
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    mov     [rel out_generation], rax
     mov     dword [rel fault_syscall], 75
     mov     dword [rel fault_kind], 3
     mov     rdi, r12
@@ -335,7 +336,8 @@ _start:
     call    flashkv_generation_reserve_at
     cmp     rax, -EIO
     jne     .fail
-    cmp     qword [rel out_generation], 0xaaaaaaaaaaaaaaaa
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    cmp     [rel out_generation], rax
     jne     .fail
     mov     rdi, r12
     lea     rsi, [rel session_id]
