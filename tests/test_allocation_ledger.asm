@@ -414,6 +414,8 @@ _start:
     call flashkv_pread_full
     cmp rax, 1
     jne .fail_journal
+    mov al, [abs corrupt_byte]
+    mov [abs good_crc_byte], al
     xor byte [abs corrupt_byte], 1
     mov rdi, r15
     lea rsi, [abs corrupt_byte]
@@ -441,6 +443,31 @@ _start:
     mov rax, 0xdddddddddddddddd
     cmp [abs generation], rax
     jne .fail_data
+
+    ; Restore the original CRC byte so semantic corruption cases are isolated.
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    lea rsi, [abs good_crc_byte]
+    mov edx, 1
+    mov ecx, 56
+    call flashkv_pwrite_full
+    cmp rax, 1
+    jne .fail_journal
+    mov rdi, r15
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
 
     ; A full 16 MiB generation journal is rejected before an unbounded
     ; scan; output generation must remain untouched.
@@ -539,11 +566,6 @@ _start:
     call flashkv_writer_unlock
     test rax, rax
     jnz .fail_dir
-    mov eax, SYS_unlinkat
-    mov edi, r12d
-    lea rsi, [abs limit_journal_name]
-    xor edx, edx
-    syscall
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs data_name]
@@ -780,5 +802,6 @@ stat_buf: resb 144
 wait_status: resd 1
 marker_readback: resq 1
 corrupt_byte: resb 1
+good_crc_byte: resb 1
 journal_work: resb 64
 journal_saved: resb 64
