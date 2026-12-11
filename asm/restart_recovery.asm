@@ -43,6 +43,7 @@ GLOBAL flashkv_manifest_verify_records
 
 %define SYS_getdents64 217
 %define EINVAL 22
+%define E2BIG 7
 %define EBADMSG 74
 %define EOVERFLOW 75
 %define EEXIST 17
