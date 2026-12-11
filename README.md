@@ -6,7 +6,7 @@
 
 Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
 
-[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Allocation ledger](docs/ALLOCATION_LEDGER.md) · [Allocation ABI](docs/ALLOCATION_LEDGER_ABI.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
 
 </div>
 
@@ -47,7 +47,7 @@ The exact command-line/configuration surface will be finalized against the curre
 
 ## Development status
 
-**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, bounded session-manifest v1 publication/loading, and a bounded read-only restart scanner. The scanner validates canonical manifests and every referenced record, returns fixed-size candidate descriptors, fails closed on malformed/error/capacity states, and sorts generations numerically. GitHub Actions run [#432](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48410035504) and real-MSI validation both pass at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c` (12 correctness suites and static ELF inspection). Model-aware KV integration, transactional park/restore, and async I/O remain pending.
+**Status:** standalone NASM storage core with v1 block records, durable commit/recovery primitives, deterministic fault injection, bounded session-manifest v1 publication/loading, a bounded read-only restart scanner, and an initial append-only allocation ledger implementation under draft PR #14. The ledger provides global non-blocking writer exclusion, durable physical extent reservation, and per-session monotonic generation journals. Its acceptance remains incomplete: syscall fault injection, broader malformed-journal coverage, sparse-file/limit boundaries, and end-to-end record/manifest transaction proof are still required. The scanner validates canonical manifests and every referenced record, returns fixed-size candidate descriptors, fails closed on malformed/error/capacity states, and sorts generations numerically. GitHub Actions run [#432](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48410035504) and real-MSI validation both pass at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c` (12 correctness suites and static ELF inspection). Model-aware KV integration, transactional park/restore, and async I/O remain pending.
 
 Implemented and covered by GitHub Actions:
 
@@ -75,7 +75,7 @@ Implemented and covered by GitHub Actions:
 - Deterministic file create/write/sync/read/truncate/EOF tests, directory/traversal rejection, and final-component symlink rejection.
 - Static ELF test executables linked without libc or dynamic dependencies.
 
-The canonical session-manifest v1 codec, durable no-replace publication, bounded loader, and read-only directory-wide restart scanner are implemented. The 12-suite build/correctness/static-ELF validation passed on the MSI and GitHub Actions at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c`. This repository remains a tested storage/recovery core, not an end-to-end KV-cache integration: it does not yet activate sessions, transactionally park/restore KV, or integrate into `llm.asm`. See the [MSI validation report](docs/MSI_VALIDATION.md) and [restart recovery contract](docs/RESTART_RECOVERY.md).
+The canonical session-manifest v1 codec, durable no-replace publication, bounded loader, read-only directory-wide restart scanner, and initial allocation-ledger primitives are implemented. The 12-suite build/correctness/static-ELF validation passed on the MSI and GitHub Actions at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c`. This repository remains a tested storage/recovery core, not an end-to-end KV-cache integration: it does not yet activate sessions, transactionally park/restore KV, or integrate into `llm.asm`. See the [MSI validation report](docs/MSI_VALIDATION.md) and [restart recovery contract](docs/RESTART_RECOVERY.md).
 
 ## Quick start
 
