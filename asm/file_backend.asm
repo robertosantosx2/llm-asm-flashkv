@@ -67,7 +67,11 @@ flashkv_open_regular_at:
     mov     eax, SYS_openat
     mov     rdx, r8
     mov     r10, r9
+    %ifdef FLASHKV_TEST_FILE_BACKEND_HOOKS
+    call    flashkv_file_backend_test_syscall
+    %else
     syscall
+    %endif
     test    rax, rax
     js      .return
     mov     ebx, eax
@@ -76,7 +80,11 @@ flashkv_open_regular_at:
     mov     eax, SYS_fstat
     mov     edi, ebx
     mov     rsi, rsp
+    %ifdef FLASHKV_TEST_FILE_BACKEND_HOOKS
+    call    flashkv_file_backend_test_syscall
+    %else
     syscall
+    %endif
     test    rax, rax
     js      .close_and_return_error
 
