@@ -16,7 +16,7 @@ GLOBAL _start
 
 SECTION .text
 _start:
-    sub     rsp, 64
+    sub     rsp, 224
     ; Open /tmp as the trusted directory and remove a stale test artifact.
     mov     eax, SYS_openat
     mov     edi, AT_FDCWD
