@@ -123,10 +123,7 @@ _start:
     call    flashkv_writer_lock_at
     test    rax, rax
     js      .fail
-    mov     rdi, rax
-    call    flashkv_writer_unlock
-    test    rax, rax
-    jnz     .fail
+    mov     r14, rax                ; hold global writer lock for all allocator calls
 
     ; Append-only slot allocator: first reservation starts at slot zero.
     mov     eax, SYS_memfd_create
@@ -395,6 +392,10 @@ _start:
     syscall
     mov     rdi, r15
     call    flashkv_close
+    test    rax, rax
+    jnz     .fail
+    mov     rdi, r14
+    call    flashkv_writer_unlock
     test    rax, rax
     jnz     .fail
     mov     rdi, r12
