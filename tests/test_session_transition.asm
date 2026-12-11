@@ -76,7 +76,7 @@ _start:
     xor     ecx, ecx
     lea     r8, [rsp]
     call    flashkv_session_transition
-    cmp     rax, -EINVAL
+    cmp     rax, -61
     jne     .fail_7
     cmp     dword [rsp], SENTINEL
     jne     .fail_8
@@ -88,7 +88,7 @@ _start:
     mov     ecx, 1
     lea     r8, [rsp]
     call    flashkv_session_transition
-    cmp     rax, -EINVAL
+    cmp     rax, -34
     jne     .fail_9
     mov     edi, 1
     mov     esi, 12
@@ -96,7 +96,7 @@ _start:
     mov     ecx, 1
     lea     r8, [rsp]
     call    flashkv_session_transition
-    cmp     rax, -EINVAL
+    cmp     rax, -34
     jne     .fail_10
     mov     edi, 1
     mov     esi, 2
@@ -104,7 +104,7 @@ _start:
     mov     ecx, 1
     xor     r8d, r8d
     call    flashkv_session_transition
-    cmp     rax, -EINVAL
+    cmp     rax, -14
     jne     .fail_11
 
     xor     edi, edi
