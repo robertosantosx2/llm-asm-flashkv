@@ -4,8 +4,6 @@ DEFAULT REL
 GLOBAL _start
 %include "asm/qwen3_fastq8_adapter.asm"
 %define SYS_exit 60
-%define ENOSPC 28
-%define EINVAL 22
 SECTION .text
 _start:
     lea r12, [rel k_source]
