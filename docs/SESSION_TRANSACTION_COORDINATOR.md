@@ -15,7 +15,7 @@ Hard invariants:
 2. A manifest is published only after every inventory record has been written and read back with exact identity and byte-length verification.
 3. An indeterminate manifest publication result (-EUCLEAN, including a post-rename directory-sync failure) never authorizes source-KV release.
 4. Restore writes only into a separate staging allocation. No staging pointer becomes visible to inference before every record has been loaded, checked, unpacked, and coverage-verified.
-5. Any restore failure leaves the session PARKED and releases/discards staging through the caller's cleanup hook.
+5. Any restore failure before publication leaves the session PARKED and discards staging. An indeterminate final publication quarantines both allocations until ownership is reconciled.
 6. Generation identities are immutable and never overwritten or reused for a different snapshot.
 7. Coordinator errors are explicit negative errno/status results; a failed step is never converted into a cache miss.
 8. No cleanup/GC is performed by park, restore, or restart discovery.
@@ -47,7 +47,7 @@ Failure transitions:
 - PARK_COMMITTING returning -EUCLEAN transitions to PARK_COMMIT_INDETERMINATE, not success. Source KV remains retained. The caller must not retry with the same generation/name blindly; restart discovery or an explicit reconciliation procedure must determine whether the final manifest exists and validates.
 - A restore failure before publication returns to PARKED and discards staging. A final publish result of NOT_PUBLISHED has the same behavior; PUBLISHED transfers staging ownership and permits ACTIVE; INDETERMINATE transitions to RESTORE_PUBLISH_INDETERMINATE and quarantines both allocations until reconciliation.
 
-The first version is single-transaction-per-session. Concurrent park/restore for the same session is rejected. Cross-session parallelism is outside this coordinator's first contract.
+Reconciliation transitions are explicit: PARK_ABORTED_FROZEN may return to ACTIVE only after the adapter confirms resume; PARK_COMMIT_INDETERMINATE may become PARKED only after the final manifest and all records are revalidated as a durable candidate, or return through the abort/resume path if no committed candidate exists; RESTORE_PUBLISH_INDETERMINATE may become ACTIVE or PARKED only after the adapter proves which allocation is published. If ownership cannot be proven, the session remains blocked and both allocations stay quarantined.\n\nThe first version is single-transaction-per-session. Concurrent park/restore for the same session is rejected. Cross-session parallelism is outside this coordinator's first contract.
 
 ## 3. Ownership and lifetime
 
