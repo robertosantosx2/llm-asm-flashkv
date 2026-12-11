@@ -120,17 +120,6 @@ flashkv_generation_worker:
     jmp     .journal_open
 .created_journal:
     mov     r15d, eax
-    ; Persist the new directory entry before any generation can be returned.
-    mov     eax, SYS_fsync
-    mov     edi, r12d
-%ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
-    call    flashkv_allocator_test_syscall
-%else
-    syscall
-%endif
-    test    rax, rax
-    js      .fail_close
-
     jmp     .journal_open
 
 .open_read_only:
@@ -144,6 +133,20 @@ flashkv_generation_worker:
     mov     r15d, eax
 
 .journal_open:
+    ; A reserve always syncs the directory entry, including after an earlier
+    ; failed fsync on a previous attempt. No record may be appended otherwise.
+    cmp     dword [rsp + 44], 0
+    je      .stat_journal
+    mov     eax, SYS_fsync
+    mov     edi, r12d
+%ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
+    call    flashkv_allocator_test_syscall
+%else
+    syscall
+%endif
+    test    rax, rax
+    js      .fail_close
+.stat_journal:
     ; fstat and bound the journal before reading.
     mov     eax, SYS_fstat
     mov     edi, r15d
