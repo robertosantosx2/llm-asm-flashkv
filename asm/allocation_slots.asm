@@ -87,7 +87,8 @@ flashkv_allocator_reserve_slots:
     ja      .invalid_stack
 
     ; extent = end_slot * 4096; pre-check before shifting to prevent wrap.
-    cmp     rax, 0x0007ffffffffffff ; INT64_MAX / 4096
+    mov     rdx, 0x0007ffffffffffff ; INT64_MAX / 4096
+    cmp     rax, rdx
     ja      .overflow
     shl     rax, 12
     test    rax, rax
