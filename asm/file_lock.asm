@@ -3,9 +3,6 @@
 ;
 ; flashkv_writer_lock_at(rdi=dirfd, rsi=lock_basename) -> fd >= 0 or -errno.
 ; flashkv_writer_unlock(rdi=locked_fd) -> 0 or first negative errno; always closes.
-;
-; The caller must keep this descriptor open for the entire transaction. Each
-; acquisition opens a new file description; never dup/share a locked fd.
 BITS 64
 DEFAULT REL
 GLOBAL flashkv_writer_lock_at
@@ -18,7 +15,6 @@ GLOBAL flashkv_writer_unlock
 %define LOCK_UN         8
 %define EINTR           4
 %define EEXIST          17
-%define EBUSY           16
 %define O_RDWR          2
 %define O_CREAT         64
 %define O_EXCL          128
@@ -32,8 +28,8 @@ flashkv_writer_lock_at:
     push    rbx
     push    r12
     push    r13
-    mov     r12, rdi                ; trusted dirfd
-    mov     r13, rsi                ; validated single-component basename
+    mov     r12, rdi
+    mov     r13, rsi
 
     ; First creator makes a permanent lock inode. The helper adds CLOEXEC and
     ; NOFOLLOW and rejects non-regular objects.
@@ -46,6 +42,7 @@ flashkv_writer_lock_at:
     jns     .created
     cmp     rax, -EEXIST
     jne     .return
+
     ; Existing permanent lock file: open a fresh open-file-description.
     mov     rdi, r12
     mov     rsi, r13
@@ -94,8 +91,6 @@ flashkv_writer_lock_at:
 .return:
     pop     r13
     pop     r12
-    add     rsp, 8
-    pop     r12
     pop     rbx
     ret
 
@@ -112,7 +107,7 @@ flashkv_writer_unlock:
 %else
     syscall
 %endif
-    mov     r12, rax                ; first result
+    mov     r12, rax
     mov     rdi, rbx
     call    flashkv_close
     test    r12, r12
@@ -120,5 +115,7 @@ flashkv_writer_unlock:
     mov     r12, rax
 .unlock_first_error:
     mov     rax, r12
+    add     rsp, 8
+    pop     r12
     pop     rbx
     ret
