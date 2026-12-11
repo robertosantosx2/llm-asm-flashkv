@@ -56,7 +56,7 @@ _start:
     syscall
     test rax, rax
     js .fail_parent
-    lea rdi, [abs test_dir_name + 18]
+    lea rdi, [abs test_dir_name + 25]
     mov ecx, 8
 .pid_hex:
     xor edx, edx
@@ -741,6 +741,7 @@ verify_snapshot:
     jne .vs_bad
     xor eax, eax
 .vs_return:
+    add rsp, 8
     pop r14
     pop r13
     pop r12
