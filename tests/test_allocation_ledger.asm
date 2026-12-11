@@ -327,6 +327,8 @@ _start:
     jnz     .fail
     cmp     qword [out_generation], 1
     jne     .fail
+    mov     dword [fault_syscall], 75
+    mov     dword [fault_kind], 1
     mov     rdi, r12
     lea     rsi, [session_id]
     lea     rdx, [out_generation]
@@ -336,6 +338,8 @@ _start:
     cmp     qword [out_generation], 2
     jne     .fail
     mov     qword [out_generation], -1
+    mov     dword [fault_syscall], 5
+    mov     dword [fault_kind], 7
     mov     rdi, r12
     lea     rsi, [session_id]
     lea     rdx, [out_generation]
@@ -587,8 +591,20 @@ flashkv_test_syscall:
 flashkv_allocator_test_syscall:
     cmp     eax, dword [fault_syscall]
     jne     .real
+    cmp     dword [fault_kind], 1
+    je      .eintr
+    cmp     dword [fault_kind], 7
+    je      .eintr
     cmp     dword [fault_kind], 3
-    jne     .real
+    je      .eio
+.real:
+    syscall
+    ret
+.eintr:
+    mov     dword [fault_kind], 0
+    mov     rax, -EINTR
+    ret
+.eio:
     mov     dword [fault_kind], 0
     mov     rax, -EIO
     ret
