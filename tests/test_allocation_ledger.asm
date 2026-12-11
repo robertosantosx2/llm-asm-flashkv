@@ -749,6 +749,13 @@ _start:
     js .fail_dir
     mov eax, SYS_unlinkat
     mov edi, r12d
+    lea rsi, [abs fault_journal_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
     lea rsi, [abs lock_name]
     xor edx, edx
     syscall
@@ -785,6 +792,16 @@ _start:
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs journal_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs fault_journal_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs limit_journal_name]
     xor edx, edx
     syscall
     mov eax, SYS_unlinkat
