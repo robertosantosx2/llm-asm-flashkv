@@ -45,6 +45,16 @@ GLOBAL flashkv_generation_reserve_at
 %define S_IFMT       0xf000
 %define S_IFREG      0x8000
 
+; Test builds route allocator syscalls through a deterministic one-shot hook.
+; Production objects retain direct Linux syscall instructions.
+%macro FLASHKV_ALLOC_SYSCALL 0
+    %ifdef FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS
+    call    flashkv_allocation_test_syscall
+    %else
+    syscall
+    %endif
+%endmacro
+
 SECTION .text
 
 ; Every opener fsyncs the directory before taking the lock. This ensures that
@@ -82,7 +92,7 @@ flashkv_writer_lock_at:
 .lock_sync_dir:
     mov     eax, SYS_fsync
     mov     edi, r12d
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .lock_take
     cmp     rax, -EINTR
@@ -96,7 +106,7 @@ flashkv_writer_lock_at:
     mov     eax, SYS_flock
     mov     edi, ebx
     mov     esi, LOCK_EX | LOCK_NB
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .lock_success
     cmp     rax, -EINTR
@@ -137,7 +147,7 @@ flashkv_writer_unlock:
     mov     eax, SYS_flock
     mov     edi, ebx
     mov     esi, LOCK_UN
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .unlock_close
     cmp     rax, -EINTR
@@ -197,7 +207,7 @@ flashkv_slot_reserve_append:
     mov     eax, SYS_fstat
     mov     edi, r12d
     mov     rsi, rsp
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .slot_fstat_ok
     cmp     rax, -EINTR
@@ -242,7 +252,7 @@ flashkv_slot_reserve_append:
     mov     rsi, [rsp + 136]
     mov     edi, r12d
     mov     eax, SYS_ftruncate
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .slot_sync
     cmp     rax, -EINTR
@@ -251,7 +261,7 @@ flashkv_slot_reserve_append:
 .slot_sync:
     mov     eax, SYS_fdatasync
     mov     edi, r12d
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .slot_sync_ok
     cmp     rax, -EINTR
@@ -365,7 +375,7 @@ flashkv_generation_reserve_at:
     ; Every opener confirms the journal directory entry is durable.
     mov     eax, SYS_fsync
     mov     edi, r12d
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .gen_fstat
     cmp     rax, -EINTR
@@ -376,7 +386,7 @@ flashkv_generation_reserve_at:
     mov     eax, SYS_fstat
     mov     edi, ebx
     lea     rsi, [rsp]
-    syscall
+    FLASHKV_ALLOC_SYSCALL
     test    rax, rax
     jns     .gen_fstat_ok
     cmp     rax, -EINTR
