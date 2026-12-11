@@ -1,6 +1,6 @@
 # Crash-safe append-only allocation ledger v1 — design proposal
 
-Status: **design proposal; no allocator or generation-ledger implementation yet**.
+Status: **v1 NASM implementation present in PR #14; acceptance remains incomplete**. The current implementation includes global non-blocking `flock`, append-only physical extent reservation, per-session CRC-32C generation journals, torn-tail repair, cross-process lock contention/owner-death tests, multi-session disjoint-range tests, and complete-record magic/CRC corruption checks. It is not yet accepted: syscall fault injection, broader malformed-record coverage, and end-to-end record/manifest transaction proof remain outstanding. Keep PR #14 in draft.
 
 Tracking issue: [#10 — Define crash-safe global slot and generation allocation](https://github.com/robertosantosx2/llm-asm-flashkv/issues/10). This is a blocking prerequisite for coordinator issue [#8](https://github.com/robertosantosx2/llm-asm-flashkv/issues/8).
 
@@ -26,7 +26,7 @@ A separate open file description is required for each writer attempt. Acquire an
 
 The lock is held across generation reservation, physical extent reservation, record writes, record readback, and the final manifest publication attempt. It is released on every return path and automatically by the kernel when the process exits. The initial implementation is single-writer globally, even for different sessions.
 
-The exact lock syscall wrapper, lock-file creation durability, descriptor ownership, and close-error policy must be frozen in the ABI before implementation. Advisory locking protects cooperating FlashKV writers; the managed directory and data file must not be modified by non-cooperating processes.
+The callable contract and descriptor ownership are frozen in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). The NASM implementation opens the permanent lock inode through the shared safe-file helper, which forces `O_CLOEXEC | O_NOFOLLOW` and validates a regular file. It uses a fresh open file description per attempt, non-blocking `flock`, and directory `fsync` before returning the acquired lock. Advisory locking protects cooperating FlashKV writers; the managed directory and data file must not be modified by non-cooperating processes.
 
 ## 3. Physical slot high-water reservation
 
@@ -45,7 +45,7 @@ The durable file extent is the physical allocation high-water mark. A partial ol
 
 If ftruncate or fdatasync fails, no record write may begin. Treat the reservation result as failed/indeterminate, release the lock, and let a later attempt recompute from fstat. If the extent survived, it is skipped; if it did not survive, no record was written into that range, so no committed snapshot can reference it. Preserve the original syscall error and do not claim a slot range was returned.
 
-The implementation must explicitly test sparse-file behavior, partial tails, exact file-limit boundaries, and the persistence behavior assumed for ftruncate + fdatasync on the supported Linux filesystem.
+The current NASM implementation performs the checked extent calculation, `ftruncate`, and `fdatasync` before publishing output parameters. The test suite covers partial-tail skipping, disjoint ranges, preservation of earlier durable bytes, and configured file-limit rejection. Sparse-file behavior and injected `fstat`/`ftruncate`/`fdatasync` failures still require explicit tests. `ftruncate + fdatasync` persists logical file size, not physical block allocation; record writes must still handle `ENOSPC`.
 
 ## 4. Durable per-session generation journal
 
@@ -72,7 +72,7 @@ A short write or fdatasync error returns no generation to the caller and prohibi
 
 A generation is consumed even if later slot reservation, record persistence, readback, or manifest publication fails. Retrying the same logical park requires a new generation.
 
-The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are frozen in docs/ALLOCATION_LEDGER_ABI.md. The journal must be protected by the same global writer lock.
+The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are implemented and specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). Current tests cover monotonic reservations, partial-tail repair, complete-record magic corruption, and CRC corruption. Version/size, identity, reserved-field, generation-order, and syscall-failure cases remain outstanding. The journal must be protected by the same global writer lock.
 
 ## 5. Transaction ordering
 
@@ -119,6 +119,8 @@ Allocator initialization validates the journals and derives the physical high-wa
 | Manifest publish succeeds | Candidate is durably committed; restart still revalidates every referenced record |
 
 ## 8. Required tests
+
+Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). Passing CI is necessary but does not close this issue; the remaining acceptance items below must be implemented and pass before the PR can be considered complete.
 
 - Two sessions and multiple generations never share physical slots.
 - A later failed park cannot corrupt an older committed generation.
