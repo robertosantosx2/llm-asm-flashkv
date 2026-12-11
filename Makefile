@@ -134,7 +134,7 @@ $(ALLOC_BIN): $(ALLOC_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(ALLOC_TXN_OBJ): $(ALLOC_TXN_TEST) | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
 
 $(BUILD)/txn_file_backend.o: asm/file_backend.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
