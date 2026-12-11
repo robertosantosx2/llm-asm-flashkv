@@ -70,6 +70,8 @@ flashkv_writer_lock_at:
 %else
     syscall
 %endif
+    cmp     rax, -EINTR
+    je      .sync_directory
     test    rax, rax
     js      .close_error
 
