@@ -776,3 +776,172 @@ flashkv_generation_reserve_existing_at:
 .existing_invalid:
     mov     rax, -EINVAL
     ret
+
+
+; Read-only validation of an existing per-session generation journal.
+; flashkv_generation_validate_at(rdi=dirfd, rsi=session_id[16],
+;   rdx=out_last_generation) -> 0 or -errno.
+; Missing journals are errors; this routine never creates, repairs, writes,
+; truncates, or syncs. An incomplete final record is ignored as uncommitted.
+GLOBAL flashkv_generation_validate_at
+flashkv_generation_validate_at:
+    test    rdi, rdi
+    js      .val_invalid
+    test    rsi, rsi
+    jz      .val_invalid
+    test    rdx, rdx
+    jz      .val_invalid
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 320
+    mov     r12, rdi
+    mov     r13, rsi
+    mov     r14, rdx
+    lea     r15, [rsp + 224]
+    mov     qword [rsp + 288], 0
+    mov     qword [rsp + 296], 0
+
+    ; Derive the canonical journal basename without creating it.
+    mov     byte [r15], 'g'
+    mov     byte [r15 + 1], '-'
+    xor     ecx, ecx
+.val_name_loop:
+    mov     rdx, rcx
+    shr     rdx, 1
+    movzx   eax, byte [r13 + rdx]
+    test    cl, 1
+    jnz     .val_low_nibble
+    shr     al, 4
+    jmp     .val_nibble
+.val_low_nibble:
+    and     al, 0x0f
+.val_nibble:
+    cmp     al, 9
+    ja      .val_alpha_digit
+    add     al, '0'
+    jmp     .val_store_digit
+.val_alpha_digit:
+    add     al, 'a' - 10
+.val_store_digit:
+    mov     [r15 + rcx + 2], al
+    inc     ecx
+    cmp     ecx, 32
+    jne     .val_name_loop
+    mov     dword [r15 + 34], 0x676f6c2e
+    mov     byte [r15 + 38], 0
+
+    mov     rdi, r12
+    mov     rsi, r15
+    xor     edx, edx                ; O_RDONLY, no O_CREAT
+    xor     ecx, ecx
+    call    flashkv_open_regular_at
+    test    rax, rax
+    js      .val_return
+    mov     rbx, rax
+
+.val_fstat:
+    mov     eax, SYS_fstat
+    mov     edi, ebx
+    mov     rsi, rsp
+    FLASHKV_ALLOC_SYSCALL
+    test    rax, rax
+    jns     .val_fstat_ok
+    cmp     rax, -EINTR
+    je      .val_fstat
+    jmp     .val_close_error
+.val_fstat_ok:
+    mov     r15, [rsp + 48]
+    test    r15, r15
+    js      .val_bad_journal
+    cmp     r15, GEN_JOURNAL_MAX_BYTES
+    ja      .val_too_big
+    mov     qword [rsp + 304], 0
+    mov     rax, r15
+    shr     rax, 6
+    mov     [rsp + 312], rax
+.val_read_loop:
+    mov     rax, [rsp + 304]
+    cmp     rax, [rsp + 312]
+    jae     .val_read_done
+    shl     rax, 6
+    mov     rdi, rbx
+    lea     rsi, [rsp + 160]
+    mov     edx, GEN_BYTES
+    mov     rcx, rax
+    call    flashkv_pread_full
+    cmp     rax, GEN_BYTES
+    jne     .val_io_error
+    mov     rax, 0x00314e4547564b46
+    cmp     [rsp + 160], rax
+    jne     .val_bad_journal
+    cmp     dword [rsp + 168], 1
+    jne     .val_bad_journal
+    cmp     dword [rsp + 172], GEN_BYTES
+    jne     .val_bad_journal
+    mov     rsi, r13
+    lea     rdi, [rsp + 176]
+    mov     ecx, 16
+    cld
+    repe cmpsb
+    jne     .val_bad_journal
+    mov     rax, [rsp + 200]
+    or      rax, [rsp + 208]
+    test    rax, rax
+    jnz     .val_bad_journal
+    cmp     dword [rsp + 220], 0
+    jne     .val_bad_journal
+    mov     eax, [rsp + 216]
+    mov     [rsp + 280], eax
+    mov     dword [rsp + 216], 0
+    lea     rdi, [rsp + 160]
+    mov     esi, GEN_BYTES
+    call    flashkv_crc32c
+    cmp     eax, [rsp + 280]
+    jne     .val_bad_journal
+    mov     rax, [rsp + 192]
+    test    rax, rax
+    jz      .val_bad_journal
+    cmp     rax, [rsp + 288]
+    jbe     .val_bad_journal
+    mov     [rsp + 288], rax
+    inc     qword [rsp + 304]
+    jmp     .val_read_loop
+
+.val_read_done:
+    mov     rdi, rbx
+    call    flashkv_close
+    test    rax, rax
+    js      .val_return
+    mov     rax, [rsp + 288]
+    mov     [r14], rax
+    xor     eax, eax
+    jmp     .val_return
+.val_too_big:
+    mov     rax, -E2BIG
+    jmp     .val_close_error
+.val_bad_journal:
+    mov     rax, -EUCLEAN
+    jmp     .val_close_error
+.val_io_error:
+    test    rax, rax
+    js      .val_close_error
+    mov     rax, -EIO
+.val_close_error:
+    mov     [rsp + 280], rax
+    mov     rdi, rbx
+    call    flashkv_close
+    mov     rax, [rsp + 280]
+.val_return:
+    add     rsp, 320
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.val_invalid:
+    mov     rax, -EINVAL
+    ret
