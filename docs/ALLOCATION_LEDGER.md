@@ -72,7 +72,7 @@ A short write or fdatasync error returns no generation to the caller and prohibi
 
 A generation is consumed even if later slot reservation, record persistence, readback, or manifest publication fails. Retrying the same logical park requires a new generation.
 
-The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are implemented and specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). Current tests cover monotonic reservations, partial-tail repair, complete-record magic corruption, CRC corruption, and rejection of a full 16 MiB journal with output-sentinel preservation. Version/size, identity, reserved-field, generation-order, and syscall-failure cases remain outstanding. The journal must be protected by the same global writer lock.
+The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are implemented and specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). Current tests cover monotonic reservations, partial-tail repair, complete-record magic corruption, CRC corruption, and rejection of a full 16 MiB journal with output-sentinel preservation. The current semantic-corruption matrix recomputes CRC after mutating version, record size, session identity, reserved bytes, zero generation, and duplicate/decreasing generation; every case requires `-EUCLEAN` and preserves the output sentinel. Generation-overflow and syscall-failure injection remain outstanding. The journal must be protected by the same global writer lock.
 
 ## 5. Transaction ordering
 
