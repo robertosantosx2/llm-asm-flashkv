@@ -18,7 +18,7 @@ GLOBAL flashkv_writer_unlock
 %define O_RDWR          2
 %define O_CREAT         64
 %define O_EXCL          128
-%define LOCK_MODE       0600
+%define LOCK_MODE       0x180
 
 extern flashkv_open_regular_at
 extern flashkv_close
