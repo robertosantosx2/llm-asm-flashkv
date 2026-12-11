@@ -46,6 +46,7 @@ _start:
     xor edx, edx
     mov esi, 16
     div rsi
+    mov r8, rax
     mov al, dl
     cmp al, 9
     ja .pid_alpha
@@ -55,6 +56,7 @@ _start:
     add al, 'a' - 10
 .pid_store:
     mov [rdi], al
+    mov rax, r8
     dec rdi
     loop .pid_hex
     mov eax, SYS_mkdirat
