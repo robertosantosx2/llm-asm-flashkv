@@ -5,17 +5,26 @@ BITS 64
 DEFAULT REL
 GLOBAL _start
 
-%define FLASHKV_TEST_SYSCALL_HOOKS 1
-%define FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS 1
-%include "asm/file_backend.asm"
-%include "asm/file_io.asm"
-%include "asm/crc32c.asm"
-%include "asm/block_record.asm"
-%include "asm/record_store.asm"
-%include "asm/session_manifest.asm"
-%include "asm/session_manifest_io.asm"
-%include "asm/allocation_ledger.asm"
-%include "asm/restart_recovery.asm"
+GLOBAL flashkv_test_syscall
+GLOBAL flashkv_allocation_test_syscall
+
+EXTERN flashkv_writer_lock_at
+EXTERN flashkv_writer_unlock
+EXTERN flashkv_open_regular_at
+EXTERN flashkv_close
+EXTERN flashkv_generation_reserve_at
+EXTERN flashkv_generation_reserve_existing_at
+EXTERN flashkv_generation_validate_at
+EXTERN flashkv_slot_reserve_append
+EXTERN flashkv_record_build
+EXTERN flashkv_record_commit
+EXTERN flashkv_record_load
+EXTERN flashkv_record_matches
+EXTERN flashkv_manifest_build
+EXTERN flashkv_manifest_publish_at
+EXTERN flashkv_manifest_load_at
+EXTERN flashkv_recovery_scan
+EXTERN flashkv_recovery_sort_candidates
 
 %define SYS_openat   257
 %define SYS_unlinkat 263
