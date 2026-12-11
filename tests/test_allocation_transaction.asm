@@ -262,8 +262,9 @@ _start:
     mov dword [abs test_stage], 14
     mov qword [abs txn_abort_seen], 1
 
-    ; Failed reservation never leads to a record write: both abandoned slots
-    ; remain invalid cache misses, while prior committed slots still validate.
+    ; Failed reservation never leads to a record write: abandoned slots
+    ; remain invalid cache misses. Distinguish each failed assertion.
+    mov dword [abs test_stage], 147
     mov rdi, r14
     lea rsi, [abs record_scratch]
     mov edx, 3 * 4096
@@ -271,6 +272,7 @@ _start:
     call flashkv_record_load
     cmp rax, -EBADMSG
     jne .fail_data
+    mov dword [abs test_stage], 148
     mov rdi, r14
     lea rsi, [abs record_scratch]
     mov edx, 4 * 4096
@@ -278,6 +280,7 @@ _start:
     call flashkv_record_load
     cmp rax, -EBADMSG
     jne .fail_data
+    mov dword [abs test_stage], 149
     mov rdi, r14
     lea rsi, [abs record_scratch]
     mov edx, 5 * 4096
@@ -285,6 +288,7 @@ _start:
     call flashkv_record_load
     cmp rax, -EBADMSG
     jne .fail_data
+    mov dword [abs test_stage], 14
 
     mov dword [abs test_stage], 15
     ; A later retry consumes generation 5 and slot 5, never reusing 3 or 4.
