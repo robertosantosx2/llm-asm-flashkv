@@ -67,13 +67,13 @@ flashkv_session_transition:
     ret
 ; Temporary distinct negative values identify which validation gate rejects.
 .invalid_output:
-    mov     rax, -14
+    mov     rax, -EINVAL
     ret
 .invalid_generation:
-    mov     rax, -61
+    mov     rax, -EINVAL
     ret
 .invalid_state:
-    mov     rax, -34
+    mov     rax, -EINVAL
     ret
 .invalid_edge:
     mov     rax, -EINVAL
