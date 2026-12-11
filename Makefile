@@ -32,6 +32,7 @@ MANIFEST_IO_OBJ := $(BUILD)/test_session_manifest_io.o
 RECOVERY_OBJ := $(BUILD)/test_restart_recovery.o
 ALLOC_OBJ := $(BUILD)/test_allocation_ledger.o
 ALLOC_TXN_OBJ := $(BUILD)/test_allocation_transaction.o
+ALLOC_TXN_MOD_OBJS := $(BUILD)/txn_file_backend.o $(BUILD)/txn_file_io.o $(BUILD)/txn_crc32c.o $(BUILD)/txn_block_record.o $(BUILD)/txn_record_store.o $(BUILD)/txn_session_manifest.o $(BUILD)/txn_session_manifest_io.o $(BUILD)/txn_allocation_ledger.o $(BUILD)/txn_restart_recovery.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -132,10 +133,37 @@ $(ALLOC_OBJ): $(ALLOC_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm 
 $(ALLOC_BIN): $(ALLOC_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
-$(ALLOC_TXN_OBJ): $(ALLOC_TXN_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/record_store.asm asm/session_manifest.asm asm/session_manifest_io.asm asm/allocation_ledger.asm asm/restart_recovery.asm | $(BUILD)
-	$(NASM) -O0 -f elf64 -Wall -Werror -w-reloc-abs-dword -w-label-redef-late -o $@ $<
+$(ALLOC_TXN_OBJ): $(ALLOC_TXN_TEST) | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
-$(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ)
+$(BUILD)/txn_file_backend.o: asm/file_backend.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_file_io.o: asm/file_io.asm | $(BUILD)
+	$(NASM) -D FLASHKV_TEST_SYSCALL_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_crc32c.o: asm/crc32c.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BUILD)/txn_block_record.o: asm/block_record.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BUILD)/txn_record_store.o: asm/record_store.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BUILD)/txn_session_manifest.o: asm/session_manifest.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+
+$(BUILD)/txn_session_manifest_io.o: asm/session_manifest_io.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_allocation_ledger.o: asm/allocation_ledger.asm | $(BUILD)
+	$(NASM) -D FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_restart_recovery.o: asm/restart_recovery.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ) $(ALLOC_TXN_MOD_OBJS)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: all
