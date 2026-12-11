@@ -152,6 +152,8 @@ _start:
     mov     r15, rax
     mov     qword [out_first], -1
     mov     qword [out_count], -1
+    mov     dword [fault_syscall], 5
+    mov     dword [fault_kind], 1
     mov     rdi, r15
     mov     esi, 2
     mov     edx, 8
@@ -181,6 +183,9 @@ _start:
     jnz     .fail
 
     ; A second reservation starts after the durable high-water extent.
+    ; ftruncate must transparently retry EINTR.
+    mov     dword [fault_syscall], 77
+    mov     dword [fault_kind], 1
     mov     rdi, r15
     mov     esi, 1
     mov     edx, 8
