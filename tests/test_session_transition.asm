@@ -110,27 +110,40 @@ _start:
     xor     edi, edi
     jmp     .exit
 .fail_1: mov edi, 1
-    jmp .exit
+    jmp .fail
 .fail_2: mov edi, 2
-    jmp .exit
+    jmp .fail
 .fail_3: mov edi, 3
-    jmp .exit
+    jmp .fail
 .fail_4: mov edi, 4
-    jmp .exit
+    jmp .fail
 .fail_5: mov edi, 5
-    jmp .exit
+    jmp .fail
 .fail_6: mov edi, 6
-    jmp .exit
+    jmp .fail
 .fail_7: mov edi, 7
-    jmp .exit
+    jmp .fail
 .fail_8: mov edi, 8
-    jmp .exit
+    jmp .fail
 .fail_9: mov edi, 9
-    jmp .exit
+    jmp .fail
 .fail_10: mov edi, 10
-    jmp .exit
+    jmp .fail
 .fail_11: mov edi, 11
-    jmp .exit
+    jmp .fail
+.fail:
+    ; Emit a compact stage marker so CI logs identify the first bad assertion.
+    mov     r10d, edi
+    dec     r10d
+    shl     r10, 3
+    lea     rsi, [rel fail_messages]
+    add     rsi, r10
+    mov     edx, 8
+    mov     edi, 2
+    mov     eax, 1
+    syscall
+    mov     edi, r10d
+    inc     edi
 .exit:
     add     rsp, 16
     mov     eax, 60
@@ -138,6 +151,18 @@ _start:
     ud2
 
 SECTION .rodata
+fail_messages:
+    db "FAIL 01", 10
+    db "FAIL 02", 10
+    db "FAIL 03", 10
+    db "FAIL 04", 10
+    db "FAIL 05", 10
+    db "FAIL 06", 10
+    db "FAIL 07", 10
+    db "FAIL 08", 10
+    db "FAIL 09", 10
+    db "FAIL 10", 10
+    db "FAIL 11", 10
 expected_matrix:
     db 0,1,0,0,0,0,0,0,0,0,0
     db 1,0,1,0,0,0,0,0,1,0,0
