@@ -154,7 +154,7 @@ check: all
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
 	@$(RECOVERY_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: restart recovery parser test (stage=$$rc)"; exit $$rc; fi
 	@echo "PASS: bounded restart directory scan, candidate loading, record verification and dirent parsing"
-	@$(ALLOC_BIN) || { echo "FAIL: allocation ledger test"; exit 1; }
+	@$(ALLOC_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: allocation ledger test exit=$rc"; exit $rc; fi
 	@echo "PASS: global writer lock, append-only slot reservation, durable generations and torn-tail repair"
 
 inspect: all
