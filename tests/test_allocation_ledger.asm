@@ -1301,7 +1301,7 @@ flashkv_test_syscall:
 
 
 SECTION .rodata
-tmp_dir: db "/tmp", 0
+tmp_dir: db ".", 0
 
 SECTION .data
 test_dir_name: db "flashkv-allocation-ledger-test-", "00000000", 0
