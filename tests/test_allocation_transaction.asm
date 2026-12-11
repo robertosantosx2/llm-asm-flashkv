@@ -129,6 +129,7 @@ _start:
     lea rax, [abs final_a1]
     mov [abs txn_final_ptr], rax
     mov qword [abs txn_logical_id], 0
+    mov qword [abs txn_existing], 0
     call commit_snapshot
     test rax, rax
     jnz .fail_data
@@ -149,6 +150,7 @@ _start:
     lea rax, [abs final_b1]
     mov [abs txn_final_ptr], rax
     mov qword [abs txn_logical_id], 0
+    mov qword [abs txn_existing], 0
     call commit_snapshot
     test rax, rax
     jnz .fail_data
@@ -169,6 +171,7 @@ _start:
     lea rax, [abs final_a2]
     mov [abs txn_final_ptr], rax
     mov qword [abs txn_logical_id], 0
+    mov qword [abs txn_existing], 1
     call commit_snapshot
     test rax, rax
     jnz .fail_data
@@ -642,7 +645,13 @@ commit_snapshot:
     mov rdi, r12
     mov rsi, [abs txn_session_ptr]
     lea rdx, [abs txn_generation]
+    cmp qword [abs txn_existing], 0
+    jne .cs_reserve_existing
     call flashkv_generation_reserve_at
+    jmp .cs_generation_reserved
+.cs_reserve_existing:
+    call flashkv_generation_reserve_existing_at
+.cs_generation_reserved:
     test rax, rax
     js .cs_return
 
@@ -869,6 +878,7 @@ txn_payload_ptr: resq 1
 txn_temp_ptr: resq 1
 txn_final_ptr: resq 1
 txn_logical_id: resq 1
+txn_existing: resq 1
 txn_generation: resq 1
 txn_slot: resq 1
 txn_count: resq 1
