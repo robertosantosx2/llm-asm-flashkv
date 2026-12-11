@@ -508,7 +508,7 @@ _start:
     mov qword [abs fault_syscall], 77
     mov qword [abs fault_kind], 2
     mov rdi, r14
-    mov rsi, 0x1fffffffffff8
+    mov rsi, 0x7fffffffffff8
     mov rdx, 0x7fffffffffffffff
     mov rcx, 0x7ffffffffffff000
     lea r8, [abs first_slot]
@@ -527,7 +527,7 @@ _start:
     ; One slot beyond the signed off_t/file limit must be rejected before
     ; ftruncate and must not publish either output.
     mov rdi, r14
-    mov rsi, 0x1fffffffffff9
+    mov rsi, 0x7fffffffffff9
     mov rdx, 0x7fffffffffffffff
     mov rcx, 0x7ffffffffffff000
     lea r8, [abs first_slot]
