@@ -121,8 +121,10 @@ _start:
     jne .fail_data
 
     ; File-limit failure leaves both output sentinels untouched.
-    mov qword [abs first_slot], 0xaaaaaaaaaaaaaaaa
-    mov qword [abs slot_count], 0xbbbbbbbbbbbbbbbb
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    mov [abs first_slot], rax
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    mov [abs slot_count], rax
     mov rdi, r14
     mov esi, 1
     mov edx, 100
@@ -132,9 +134,11 @@ _start:
     call flashkv_slot_reserve_append
     cmp rax, -E2BIG
     jne .fail_data
-    cmp qword [abs first_slot], 0xaaaaaaaaaaaaaaaa
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
     jne .fail_data
-    cmp qword [abs slot_count], 0xbbbbbbbbbbbbbbbb
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
     jne .fail_data
 
     ; Reserve generations 1 and 2 for one exact 16-byte session identity.
