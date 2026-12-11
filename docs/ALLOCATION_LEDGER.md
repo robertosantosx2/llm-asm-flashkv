@@ -1,6 +1,6 @@
 # Crash-safe append-only allocation ledger v1 — design proposal
 
-Status: **v1 NASM implementation and end-to-end acceptance suite present in draft PR #14**. The implementation includes global non-blocking `flock`, append-only physical extent reservation, per-session CRC-32C generation journals, torn-tail repair, read-only existing-session validation, fail-closed missing/empty/corrupt journal handling, cross-process lock contention/owner-death tests, semantic corruption checks, and test-only injection for directory `fsync`, `fstat`, `ftruncate`, `pwrite`, `fdatasync`, `EINTR`, and short writes. The integrated transaction suite commits records and manifests for two sessions and multiple generations, exercises aborted reservations and failed sync, and verifies read-only recovery. Allocation-ledger fixtures are created under the current working directory (not `/tmp`) so an MSI run exercises the filesystem backing the checkout. GitHub CI run [#48877526303](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48877526303) passed all 14 executables and static ELF checks. Targeted MSI validation is the remaining qualification step; keep PR #14 open and draft.
+Status: **v1 NASM implementation and end-to-end acceptance suite present in draft PR #14**. The implementation includes global non-blocking `flock`, append-only physical extent reservation, per-session CRC-32C generation journals, torn-tail repair, read-only existing-session validation, fail-closed missing/empty/corrupt journal handling, cross-process lock contention/owner-death tests, semantic corruption checks, and test-only injection for directory `fsync`, `fstat`, `ftruncate`, `pwrite`, `fdatasync`, `EINTR`, and short writes. The integrated transaction suite commits records and manifests for two sessions and multiple generations, exercises aborted reservations and failed sync, and verifies read-only recovery. Allocation-ledger fixtures are created under the current working directory (not `/tmp`) so an MSI run exercises the filesystem backing the checkout. GitHub CI [run #583](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48888036084) and targeted MSI validation both passed at commit `0c86842a28e1fc4bd675a77496fe1d42cf097604`, including all 14 executables and static ELF checks. Final source/external review remains; keep PR #14 open and draft.
 
 Tracking issue: [#10 — Define crash-safe global slot and generation allocation](https://github.com/robertosantosx2/llm-asm-flashkv/issues/10). This is a blocking prerequisite for coordinator issue [#8](https://github.com/robertosantosx2/llm-asm-flashkv/issues/8).
 
@@ -120,7 +120,7 @@ Allocator initialization validates the journals and derives the physical high-wa
 
 ## 8. Acceptance tests
 
-Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). The GitHub acceptance suite now includes the integrated record/manifest transaction test; targeted MSI validation and review remain before this draft PR can be considered for merge.
+Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). The GitHub acceptance suite and targeted MSI validation both pass for the integrated record/manifest transaction test; final source/external review remains before this draft PR can be considered for merge.
 
 - Two sessions and multiple generations never share physical slots.
 - A later failed park cannot corrupt an older committed generation.
@@ -135,7 +135,7 @@ Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-a
 
 ## 9. Explicit non-goals
 
-No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, or inference integration. Targeted MSI validation is a separate qualification step; this PR does not claim production performance or `llm.asm` integration.
+No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, or inference integration. The targeted MSI run is not a physical SSD power-cut qualification; this PR does not claim production performance or `llm.asm` integration.
 
 The append-only policy trades capacity efficiency for a much simpler proof: no operation can overwrite a record that an older committed manifest may still reference.
 
