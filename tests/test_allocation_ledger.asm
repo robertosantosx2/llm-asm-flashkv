@@ -177,7 +177,7 @@ _start:
     js .fail_unlock
     mov r14, rax
 
-    ; First reservation: slots [0,2), durable extent 8192.
+    ; Session A reserves slots [0,2), durable extent 8192.
     mov rdi, r14
     mov esi, 2
     mov edx, 100
@@ -192,7 +192,21 @@ _start:
     cmp qword [abs slot_count], 2
     jne .fail_data
 
-    ; Second reservation begins after the prior durable extent.
+    ; Persist a marker in session A's first slot so a later reservation/abort
+    ; cannot silently truncate or overwrite an earlier committed extent.
+    mov rdi, r14
+    lea rsi, [abs prior_marker]
+    mov edx, 8
+    xor ecx, ecx
+    call flashkv_pwrite_full
+    cmp rax, 8
+    jne .fail_data
+    mov rdi, r14
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_data
+
+    ; Session B reserves the next disjoint range [2,3).
     mov rdi, r14
     mov esi, 1
     mov edx, 100
@@ -207,6 +221,19 @@ _start:
     cmp qword [abs slot_count], 1
     jne .fail_data
 
+    ; Verify session A's earlier durable bytes survived session B's reserve.
+    mov rdi, r14
+    lea rsi, [abs marker_readback]
+    mov edx, 8
+    xor ecx, ecx
+    call flashkv_pread_full
+    cmp rax, 8
+    jne .fail_data
+    mov rax, [abs marker_readback]
+    cmp rax, [abs prior_marker]
+    jne .fail_data
+
+    ; Session B's next park is treated as aborted: its range stays consumed.
     ; Leave a partial trailing record; allocator must round up, never fill it.
     mov rdi, r14
     mov esi, 12289
@@ -429,6 +456,7 @@ journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
 session_id: db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
             db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
 torn_tail: db 0xa5,0x5a
+prior_marker: dq 0x4b565f5345535341
 
 SECTION .bss
 align 8
@@ -437,3 +465,4 @@ slot_count: resq 1
 generation: resq 1
 stat_buf: resb 144
 wait_status: resd 1
+marker_readback: resq 1
