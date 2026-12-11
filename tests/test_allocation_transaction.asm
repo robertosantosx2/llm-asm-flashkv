@@ -395,9 +395,16 @@ _start:
     call flashkv_recovery_sort_candidates
     cmp rax, 3
     jne .fail_data
+    mov rax, [abs candidate_array + 64]
+    cmp rax, 2
+    je .sorted_newest_ok
+    ; Encode the unexpected generation in the process exit status for CI diagnosis.
+    and eax, 0xff
+    add eax, 180
+    mov [abs test_stage], eax
+    jmp .fail_data
+.sorted_newest_ok:
     mov dword [abs test_stage], 172
-    cmp qword [abs candidate_array + 64], 2
-    jne .fail_data
     mov dword [abs test_stage], 173
     cmp qword [abs candidate_array + 96 + 64], 1
     jne .fail_data
