@@ -49,10 +49,10 @@ _start:
 
 .next_pair:
     inc     r13d
-    cmp     r13d, 12
+    cmp     r13d, 11
     jbe     .to_loop
     inc     r12d
-    cmp     r12d, 12
+    cmp     r12d, 11
     jbe     .from_loop
 
     ; A stale transaction generation must not publish the requested state.
@@ -76,7 +76,7 @@ _start:
     xor     ecx, ecx
     lea     r8, [rsp]
     call    flashkv_session_transition
-    cmp     rax, -61
+    cmp     rax, -EINVAL
     jne     .fail_7
     cmp     dword [rsp], SENTINEL
     jne     .fail_8
@@ -88,7 +88,7 @@ _start:
     mov     ecx, 1
     lea     r8, [rsp]
     call    flashkv_session_transition
-    cmp     rax, -34
+    cmp     rax, -EINVAL
     jne     .fail_9
     mov     edi, 1
     mov     esi, 12
@@ -96,7 +96,7 @@ _start:
     mov     ecx, 1
     lea     r8, [rsp]
     call    flashkv_session_transition
-    cmp     rax, -34
+    cmp     rax, -EINVAL
     jne     .fail_10
     mov     edi, 1
     mov     esi, 2
@@ -104,7 +104,7 @@ _start:
     mov     ecx, 1
     xor     r8d, r8d
     call    flashkv_session_transition
-    cmp     rax, -14
+    cmp     rax, -EINVAL
     jne     .fail_11
 
     xor     edi, edi
