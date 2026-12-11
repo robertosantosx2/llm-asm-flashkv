@@ -108,8 +108,10 @@ _start:
     jne     .fail_file
 
     ; The next request exceeds both configured bounds and must not publish outputs.
-    mov     qword [rsp], 0x1122334455667788
-    mov     qword [rsp + 8], 0x8877665544332211
+    mov     rax, 0x1122334455667788
+    mov     [rsp], rax
+    mov     rax, 0x8877665544332211
+    mov     [rsp + 8], rax
     mov     rdi, r13
     mov     esi, 1
     mov     edx, 5
