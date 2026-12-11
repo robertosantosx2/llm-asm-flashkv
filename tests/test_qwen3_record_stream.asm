@@ -36,22 +36,22 @@ _start:
     lea r8,[rel metadata]
     call flashkv_qwen3_stream_build_record
     cmp rax,PAYLOAD
-    jne .fail
+    jne .fail1
     lea rdi,[rel record_a]
     call flashkv_record_validate
     test rax,rax
-    jnz .fail
+    jnz .fail2
     cmp qword [rel record_a+16],9
-    jne .fail
+    jne .fail3
     cmp qword [rel record_a+72],700
-    jne .fail
+    jne .fail4
     cmp dword [rel record_a+80],PAYLOAD
-    jne .fail
+    jne .fail5
     lea rsi,[rel stream]
     lea rdi,[rel record_a+128]
     mov ecx,PAYLOAD
     repe cmpsb
-    jne .fail
+    jne .fail6
     lea rdi,[rel record_b]
     lea rsi,[rel stream]
     mov edx,3973
@@ -59,22 +59,22 @@ _start:
     lea r8,[rel metadata]
     call flashkv_qwen3_stream_build_record
     cmp rax,5
-    jne .fail
+    jne .fail7
     lea rdi,[rel record_b]
     call flashkv_record_validate
     test rax,rax
-    jnz .fail
+    jnz .fail8
     cmp qword [rel record_b+72],701
-    jne .fail
+    jne .fail9
     cmp dword [rel record_b+80],5
-    jne .fail
+    jne .fail10
     lea rsi,[rel stream+PAYLOAD]
     lea rdi,[rel record_b+128]
     mov ecx,5
     repe cmpsb
-    jne .fail
+    jne .fail11
     cmp byte [rel record_b+133],0
-    jne .fail
+    jne .fail12
     lea rdi,[rel record_b]
     lea rsi,[rel stream]
     mov edx,3973
@@ -82,7 +82,7 @@ _start:
     lea r8,[rel metadata]
     call flashkv_qwen3_stream_build_record
     cmp rax,-22
-    jne .fail
+    jne .fail13
     mov qword [rel metadata+56],-1
     lea rdi,[rel record_b]
     lea rsi,[rel stream]
@@ -91,11 +91,53 @@ _start:
     lea r8,[rel metadata]
     call flashkv_qwen3_stream_build_record
     cmp rax,-75
-    jne .fail
+    jne .fail14
     xor edi,edi
     jmp .exit
-.fail:
+.fail1:
     mov edi,1
+    jmp .exit
+.fail2:
+    mov edi,2
+    jmp .exit
+.fail3:
+    mov edi,3
+    jmp .exit
+.fail4:
+    mov edi,4
+    jmp .exit
+.fail5:
+    mov edi,5
+    jmp .exit
+.fail6:
+    mov edi,6
+    jmp .exit
+.fail7:
+    mov edi,7
+    jmp .exit
+.fail8:
+    mov edi,8
+    jmp .exit
+.fail9:
+    mov edi,9
+    jmp .exit
+.fail10:
+    mov edi,10
+    jmp .exit
+.fail11:
+    mov edi,11
+    jmp .exit
+.fail12:
+    mov edi,12
+    jmp .exit
+.fail13:
+    mov edi,13
+    jmp .exit
+.fail14:
+    mov edi,14
+    jmp .exit
+.fail:
+    mov edi,255
 .exit:
     mov eax,60
     syscall

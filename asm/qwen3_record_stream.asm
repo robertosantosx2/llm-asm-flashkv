@@ -34,6 +34,13 @@ flashkv_qwen3_stream_build_record:
     mov r14,rdx
     mov r15,rcx
     mov rbx,r8
+    ; Check writable record and readable metadata pointer extents.
+    mov rax,r12
+    add rax,4096
+    jc .overflow
+    mov rax,rbx
+    add rax,64
+    jc .overflow
     cmp qword [rbx],0
     je .invalid_stack
     mov rax,r13
