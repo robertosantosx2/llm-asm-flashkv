@@ -94,11 +94,11 @@ _start:
     cmp     qword [rsp], 3
     jne     .fail_file
 
-    ; Exact configured file limit: 4 slots total, one more slot fits.
+    ; Reserve the fifth slot exactly at the configured slot/file limit.
     mov     rdi, r13
     mov     esi, 1
-    mov     edx, 4
-    mov     ecx, 16384
+    mov     edx, 5
+    mov     ecx, 20480
     lea     r8, [rsp]
     lea     r9, [rsp + 8]
     call    flashkv_allocator_reserve_slots
@@ -112,8 +112,8 @@ _start:
     mov     qword [rsp + 8], 0x8877665544332211
     mov     rdi, r13
     mov     esi, 1
-    mov     edx, 4
-    mov     ecx, 16384
+    mov     edx, 5
+    mov     ecx, 20480
     lea     r8, [rsp]
     lea     r9, [rsp + 8]
     call    flashkv_allocator_reserve_slots
