@@ -484,28 +484,28 @@ _start:
     mov ecx, 1
     call test_corrupt_record
     test eax, eax
-    jnz .fail_data
+    jnz .semantic_failure
     mov rdi, r12
     mov esi, 0
     mov edx, 12
     mov ecx, 1
     call test_corrupt_record
     test eax, eax
-    jnz .fail_data
+    jnz .semantic_failure
     mov rdi, r12
     mov esi, 0
     mov edx, 16
     mov ecx, 1
     call test_corrupt_record
     test eax, eax
-    jnz .fail_data
+    jnz .semantic_failure
     mov rdi, r12
     mov esi, 0
     mov edx, 40
     mov ecx, 1
     call test_corrupt_record
     test eax, eax
-    jnz .fail_data
+    jnz .semantic_failure
     ; First record generation 1 -> 0.
     mov rdi, r12
     mov esi, 0
@@ -513,7 +513,7 @@ _start:
     mov ecx, 1
     call test_corrupt_record
     test eax, eax
-    jnz .fail_data
+    jnz .semantic_failure
     ; Second record generation 2 -> 1 (duplicate/decreasing).
     mov rdi, r12
     mov esi, 64
@@ -521,7 +521,11 @@ _start:
     mov ecx, 3
     call test_corrupt_record
     test eax, eax
-    jnz .fail_data
+    jnz .semantic_failure
+
+.semantic_failure:
+    add edi, 40
+    jmp .exit
 
     ; Cleanup only files owned by this test; release lock first.
     mov rdi, r14
@@ -646,6 +650,7 @@ test_corrupt_record:
     test rax, rax
     js .tcr_fail
     mov rbx, rax
+    mov r15d, 2
     mov rdi, rbx
     lea rsi, [abs journal_work]
     mov edx, 64
@@ -653,6 +658,7 @@ test_corrupt_record:
     call flashkv_pread_full
     cmp rax, 64
     jne .tcr_close_fail
+    mov r15d, 3
     lea rsi, [abs journal_work]
     lea rdi, [abs journal_saved]
     mov ecx, 64
@@ -671,10 +677,12 @@ test_corrupt_record:
     call flashkv_pwrite_full
     cmp rax, 64
     jne .tcr_close_fail
+    mov r15d, 4
     mov rdi, rbx
     call flashkv_fdatasync
     test rax, rax
     jnz .tcr_close_fail
+    mov r15d, 5
     mov rdi, rbx
     call flashkv_close
     test rax, rax
@@ -687,9 +695,11 @@ test_corrupt_record:
     call flashkv_generation_reserve_at
     cmp rax, -EUCLEAN
     jne .tcr_fail
+    mov r15d, 6
     mov rax, 0xeeeeeeee
     cmp [abs generation], rax
     jne .tcr_fail
+    mov r15d, 7
     ; Restore the original valid record so the next independent case starts clean.
     mov rdi, r12
     lea rsi, [abs journal_name]
@@ -699,6 +709,7 @@ test_corrupt_record:
     test rax, rax
     js .tcr_fail
     mov rbx, rax
+    mov r15d, 8
     mov rdi, rbx
     lea rsi, [abs journal_saved]
     mov edx, 64
@@ -706,6 +717,7 @@ test_corrupt_record:
     call flashkv_pwrite_full
     cmp rax, 64
     jne .tcr_close_fail
+    mov r15d, 9
     mov rdi, rbx
     call flashkv_fdatasync
     test rax, rax
@@ -720,6 +732,9 @@ test_corrupt_record:
     mov rdi, rbx
     call flashkv_close
 .tcr_fail:
+    mov eax, r15d
+    test eax, eax
+    jnz .tcr_return
     mov eax, 1
 .tcr_return:
     pop r15
