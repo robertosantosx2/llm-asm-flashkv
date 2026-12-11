@@ -35,6 +35,17 @@ GLOBAL flashkv_generation_reserve_existing_at
 EXTERN flashkv_allocation_test_syscall
 %endif
 
+%define SYS_close%endif
+
+%ifdef FLASHKV_STANDALONE_OBJECT
+EXTERN flashkv_open_regular_at
+EXTERN flashkv_close
+EXTERN flashkv_pread_full
+EXTERN flashkv_crc32c
+EXTERN flashkv_pwrite_full
+EXTERN flashkv_fdatasync
+%endif
+
 %define SYS_close       3
 %define SYS_fstat       5
 %define SYS_fsync      74
