@@ -58,6 +58,9 @@ _start:
     xor     edx, edx
     syscall
 
+    ; Inject EINTR into openat once; the managed-file wrapper must retry.
+    mov     dword [fault_syscall], 257
+    mov     dword [fault_kind], 1
     ; The lock is permanent; it is deliberately not unlinked.
     mov     rdi, r12
     lea     rsi, [lock_name]
@@ -65,6 +68,8 @@ _start:
     test    rax, rax
     js      .fail
     mov     r13, rax
+    mov     dword [fault_syscall], 5
+    mov     dword [fault_kind], 1
     mov     rdi, r12
     lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
@@ -529,7 +534,22 @@ flashkv_allocator_test_syscall:
     ret
 
 flashkv_file_backend_test_syscall:
+    cmp     eax, dword [fault_syscall]
+    jne     .real
+    cmp     dword [fault_kind], 1
+    je      .eintr
+    cmp     dword [fault_kind], 3
+    je      .eio
+.real:
     syscall
+    ret
+.eintr:
+    mov     dword [fault_kind], 0
+    mov     rax, -EINTR
+    ret
+.eio:
+    mov     dword [fault_kind], 0
+    mov     rax, -EIO
     ret
 
 SECTION .rodata
