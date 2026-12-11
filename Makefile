@@ -176,7 +176,7 @@ $(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ) $(ALLOC_TXN_MOD_OBJS)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(QWEN_ADAPTER_OBJ): $(QWEN_ADAPTER_TEST) asm/qwen3_fastq8_adapter.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(QWEN_ADAPTER_BIN): $(QWEN_ADAPTER_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
