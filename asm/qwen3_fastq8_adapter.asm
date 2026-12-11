@@ -58,15 +58,19 @@ flashkv_qwen3_fastq8_transfer:
     mul rbx
     test rdx, rdx
     jnz .overflow
+    mov rdx, rax
+    shr rdx, 62
+    jnz .overflow
     shl rax, 2
-    jc .overflow
     mov [rsp], rax
     mov rax, rbp
     mul rbx
     test rdx, rdx
     jnz .overflow
+    mov rdx, rax
+    shr rdx, 62
+    jnz .overflow
     shl rax, 2
-    jc .overflow
     mov [rsp + 8], rax
     mov rax, r14
     mul r15
