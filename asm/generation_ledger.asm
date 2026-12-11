@@ -43,11 +43,11 @@ extern flashkv_crc32c
 
 SECTION .text
 flashkv_generation_reserve_at:
-    mov     ebx, 1
+    mov     r11d, 1
     jmp     flashkv_generation_worker
 
 flashkv_generation_validate_at:
-    xor     ebx, ebx
+    xor     r11d, r11d
     jmp     flashkv_generation_worker
 
 ; rbx=1 reserve, rbx=0 validate. Stack locals:
@@ -60,7 +60,7 @@ flashkv_generation_worker:
     push    r14
     push    r15
     sub     rsp, 264                 ; aligned before every CALL
-    mov     [rsp], rbx
+    mov     dword [rsp + 44], r11d
     mov     r12, rdi                ; dirfd
     mov     r13, rsi                ; session id
     mov     r14, rdx                ; output pointer
@@ -98,7 +98,7 @@ flashkv_generation_worker:
     mov     byte [rsp + 38], 0
 
     ; Open/create only for reservation. Existing files are reopened O_RDWR.
-    cmp     qword [rsp], 1
+    cmp     dword [rsp + 44], 1
     jne     .open_read_only
     mov     rdi, r12
     mov     rsi, rsp
@@ -226,7 +226,7 @@ flashkv_generation_worker:
     jmp     .scan_loop
 
 .scan_done:
-    cmp     qword [rsp], 0
+    cmp     dword [rsp + 44], 0
     je      .validate_success
 
     ; Reserve max(last_generation)+1. UINT64_MAX is terminal.
@@ -235,6 +235,9 @@ flashkv_generation_worker:
     jc      .overflow
     test    rax, rax
     jz      .overflow
+    cmp     rbx, MAX_JOURNAL
+    jae     .too_big
+    inc     rbp
 
     ; Construct a canonical zero-filled 64-byte reservation record.
     lea     rdi, [rsp + 192]
@@ -250,7 +253,6 @@ flashkv_generation_worker:
     mov     rax, [r13 + 8]
     mov     [rsp + 216], rax
     mov     [rsp + 224], rbp
-    inc     qword [rsp + 224]
 
     lea     rdi, [rsp + 192]
     mov     esi, REC_SIZE
