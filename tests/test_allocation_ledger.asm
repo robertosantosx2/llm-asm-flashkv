@@ -491,6 +491,73 @@ _start:
     cmp [abs generation], rax
     jne .fail_data
 
+    ; Exercise the exact largest aligned signed off_t boundary without
+    ; creating a huge file: injected ftruncate EIO proves validation passed.
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    mov [abs first_slot], rax
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    mov [abs slot_count], rax
+    mov qword [abs fault_syscall], 77
+    mov qword [abs fault_kind], 2
+    mov rdi, r14
+    mov rsi, 0x1fffffffffff8
+    mov rdx, 0x7fffffffffffffff
+    mov rcx, 0x7ffffffffffff000
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EIO
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
+    jne .fail_data
+
+    ; One slot beyond the signed off_t/file limit must be rejected before
+    ; ftruncate and must not publish either output.
+    mov rdi, r14
+    mov rsi, 0x1fffffffffff9
+    mov rdx, 0x7fffffffffffffff
+    mov rcx, 0x7ffffffffffff000
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -E2BIG
+    jne .fail_data
+    mov rax, 0xaaaaaaaaaaaaaaaa
+    cmp [abs first_slot], rax
+    jne .fail_data
+    mov rax, 0xbbbbbbbbbbbbbbbb
+    cmp [abs slot_count], rax
+    jne .fail_data
+
+    ; ftruncate creates a sparse 64 MiB extent. The allocator must derive
+    ; high-water from st_size and skip all 16,384 preceding logical slots.
+    mov rdi, r14
+    mov rsi, 67108864
+    call flashkv_ftruncate
+    test rax, rax
+    jnz .fail_data
+    mov rdi, r14
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_data
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 32768
+    mov ecx, 134217728
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs first_slot], 16384
+    jne .fail_data
+    cmp qword [abs slot_count], 1
+    jne .fail_data
+
     ; Reserve generations 1 and 2 for one exact 16-byte session identity.
     mov rdi, r12
     lea rsi, [abs session_id]
