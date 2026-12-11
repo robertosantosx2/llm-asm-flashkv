@@ -15,6 +15,8 @@ GLOBAL flashkv_writer_unlock
 %define LOCK_UN         8
 %define EINTR           4
 %define EEXIST          17
+%define EAGAIN          11
+%define EBUSY           16
 %define O_RDWR          2
 %define O_CREAT         64
 %define O_EXCL          128
