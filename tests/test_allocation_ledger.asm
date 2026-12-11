@@ -1042,9 +1042,11 @@ _start:
     call flashkv_slot_reserve_append
     cmp rax, -EIO
     jne .transaction_failure
-    cmp qword [abs first_slot], 0xdeadbeef
+    mov rax, 0xdeadbeef
+    cmp [abs first_slot], rax
     jne .transaction_failure
-    cmp qword [abs slot_count], 0xcafebabe
+    mov rax, 0xcafebabe
+    cmp [abs slot_count], rax
     jne .transaction_failure
     mov dword [abs test_stage], 54
 
