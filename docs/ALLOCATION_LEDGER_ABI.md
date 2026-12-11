@@ -45,18 +45,18 @@ Each journal cell is exactly 64 bytes, little-endian:
 | 56 | 4 | CRC-32C over bytes [0,56) |
 | 60 | 4 | commit marker `0x314E4547` (`GEN1`) |
 
-The commit marker is the final field and is covered by neither the CRC nor the record identity. The CRC protects all identity, generation, and reserved bytes. The record is first written as one exact 64-byte positional write and then `fdatasync`ed. The generation is returned only after successful sync. A full valid cell is consumed permanently, even if a later operation fails.
+The commit marker is the final field and is covered by neither the CRC nor the record identity. The CRC protects all identity, generation, and reserved bytes. Reservation uses a two-phase cell commit: write bytes [0,60) exactly and `fdatasync`; then write the 4-byte commit marker at offset +60 exactly and `fdatasync` again. The generation is returned only after both syncs succeed. A full valid cell is consumed permanently, even if a later operation fails.
 
 Journal scan rules:
 
 1. Validate every complete 64-byte cell in order. Session ID, magic, version, size, reserved bytes, CRC, commit marker, and strictly increasing non-zero generation must all match.
-2. Any malformed complete cell fails closed. Never skip a full-sized corrupt cell.
-3. A final short cell is an interrupted append and is not a reservation. Preserve every byte; never truncate or overwrite it.
-4. The next append offset is `align_up(file_size, 64)`. Before writing the next cell, write zero padding only into the gap between the old EOF and that aligned offset, sync the journal, then append the new cell at the aligned offset and sync again.
-5. The parser recognizes a preserved short cell only when it is followed by the exact zero alignment padding created by rule 4. It treats that short cell as an uncommitted hole, not as a generation. Non-zero or malformed padding fails closed.
+2. A complete cell with the commit marker present must validate every field and CRC; any mismatch fails closed. A complete cell with the marker absent is accepted as an interrupted reservation only when its CRC over bytes [0,56) is valid and all fields/reserved bytes are canonical. Any other malformed complete cell fails closed.
+3. A final short cell is an interrupted append and is not a reservation. Preserve every byte; never truncate or overwrite it. A short tail shorter than 60 bytes, or one whose 60-byte prefix is not a fully valid canonical reservation prefix, fails closed because its intent cannot be established safely.
+4. For a valid 60-byte uncommitted prefix, the next append offset is `align_up(file_size, 64)`. Write zero padding only into the gap between old EOF and aligned offset and `fdatasync` the journal. This turns the old incomplete cell into a full 64-byte cell with a zero (absent) marker, which remains recognizable by its valid 60-byte prefix.
+5. Append the next cell at the aligned offset using the two-phase commit protocol above. Never write into the preserved 60-byte prefix.
 6. Generation is `last_valid_generation + 1` with checked unsigned arithmetic. If no complete valid cell exists, first generation is 1. Exhaustion fails closed.
 
-A crash while writing the alignment padding leaves either the original short tail or a non-zero/malformed gap; the latter fails closed. A crash during a new cell append leaves a short final cell, which is preserved and skipped by the same alignment rule. A full valid cell whose sync returned an error is discovered as consumed on restart. The caller receives no generation on any write or sync error.
+A crash before the 60-byte prefix is durable leaves an invalid short tail and the journal fails closed. A crash after the valid 60-byte prefix but before the marker leaves a recognizable uncommitted cell; its bytes are preserved and the next append uses the next 64-byte boundary. A crash after marker persistence leaves a full valid consumed generation, even if the final sync returned an error. The caller receives no generation on any write or sync error.
 
 ## 4. Ordering and descriptor ownership
 
