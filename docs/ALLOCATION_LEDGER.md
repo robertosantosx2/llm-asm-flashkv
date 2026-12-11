@@ -68,11 +68,11 @@ Reservation protocol:
 4. Require an exact write and successful fdatasync before returning the generation to the caller.
 5. Only after successful reservation may the coordinator reserve physical slots or write any block record.
 
-A short write or fdatasync error returns no generation to the caller and prohibits all subsequent data-record writes for that attempt. On restart, a complete valid journal record is treated as consumed. A partial trailing journal record is not a valid reservation; the parser must preserve it and use a documented aligned append boundary rather than truncating it. If journal corruption prevents unambiguous recovery, generation allocation fails closed pending a separate repair procedure.
+A short write or fdatasync error returns no generation to the caller and prohibits all subsequent data-record writes for that attempt. On restart, a complete valid journal record is treated as consumed. A partial trailing journal record is not a valid reservation. The next reservation may overwrite only that incomplete final 64-byte record at its original aligned offset; it must never truncate the journal or modify any complete record. The exact rule is specified in docs/ALLOCATION_LEDGER_ABI.md. If journal corruption prevents unambiguous recovery, generation allocation fails closed pending a separate repair procedure.
 
 A generation is consumed even if later slot reservation, record persistence, readback, or manifest publication fails. Retrying the same logical park requires a new generation.
 
-The exact record size, append alignment, partial-tail handling, CRC coverage, and journal filename grammar must be finalized alongside the ABI. The journal must be protected by the same global writer lock.
+The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are frozen in docs/ALLOCATION_LEDGER_ABI.md. The journal must be protected by the same global writer lock.
 
 ## 5. Transaction ordering
 
@@ -136,3 +136,6 @@ Allocator initialization validates the journals and derives the physical high-wa
 No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, inference integration, or MSI validation during this design phase.
 
 The append-only policy trades capacity efficiency for a much simpler proof: no operation can overwrite a record that an older committed manifest may still reference.
+
+
+The callable x86-64 ABI, flock lifecycle, exact slot reservation syscall sequence, generation journal record layout, torn-tail repair rule, and fault-hook requirements are specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md).
