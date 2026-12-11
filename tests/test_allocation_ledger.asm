@@ -708,6 +708,19 @@ _start:
     test rax, rax
     jnz .fail_data
 
+    ; Read-only validation accepts a repairable partial tail but reports
+    ; only the last complete generation and does not change the output on error.
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_validate_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 2
+    jne .fail_data
+
     ; The incomplete final reservation is repaired in place; next gen is 3.
     mov rdi, r12
     lea rsi, [abs session_id]
