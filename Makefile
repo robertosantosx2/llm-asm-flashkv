@@ -140,7 +140,7 @@ $(BUILD)/txn_file_backend.o: asm/file_backend.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(BUILD)/txn_file_io.o: asm/file_io.asm | $(BUILD)
-	$(NASM) -D FLASHKV_TEST_SYSCALL_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
 
 $(BUILD)/txn_crc32c.o: asm/crc32c.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -o $@ $<
