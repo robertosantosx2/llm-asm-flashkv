@@ -408,6 +408,50 @@ _start:
     mov rax, [abs stat_buf + 48]
     cmp rax, [abs extent_before_scan]
     jne .fail_data
+
+    ; Verify the scanner left both generation journals byte-length stable.
+    mov rdi, r12
+    lea rsi, [abs journal_a]
+    xor edx, edx
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov eax, SYS_fstat
+    mov edi, r15d
+    lea rsi, [abs stat_buf]
+    syscall
+    test rax, rax
+    js .fail_data_close
+    cmp qword [abs stat_buf + 48], 320
+    jne .fail_data_close
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+
+    mov rdi, r12
+    lea rsi, [abs journal_b]
+    xor edx, edx
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov eax, SYS_fstat
+    mov edi, r15d
+    lea rsi, [abs stat_buf]
+    syscall
+    test rax, rax
+    js .fail_data_close
+    cmp qword [abs stat_buf + 48], 64
+    jne .fail_data_close
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+
     mov rdi, r12
     lea rsi, [abs session_a]
     lea rdx, [abs generation_out]
@@ -520,6 +564,9 @@ _start:
     xor edi, edi
     jmp .exit
 
+.fail_data_close:
+    mov rdi, r15
+    call flashkv_close
 .fail_data:
     mov rdi, [abs data_fd]
     test rdi, rdi
