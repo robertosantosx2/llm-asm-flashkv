@@ -29,8 +29,9 @@ lea rdi, [rel k_packed]
 mov esi, 112
 mov al, 0xcc
 call fill_bytes
-lea rdi, [rel v_packed]
-mov esi, 112
+lea rdi, [rel k_packed]
+add rdi, 96
+mov esi, 96
 mov al, 0xdd
 call fill_bytes
 lea rdi, [rel k_restored]
@@ -66,7 +67,8 @@ mov qword [rsp + 8], 112
 lea rax, [rel v_out]
 mov [rsp + 16], rax
 lea rdi, [rel v_source]
-lea rsi, [rel v_packed]
+lea rsi, [rel k_packed]
+add rsi, 96
 mov edx, 2
 mov ecx, 2
 mov r8d, 5
@@ -102,7 +104,8 @@ inc r8d
 jmp .verify_k
 .verify_v_init:
 lea r12, [rel v_source]
-lea r13, [rel v_packed]
+lea r13, [rel k_packed]
+add r13, 96
 xor r8d, r8d
 .verify_v:
 cmp r8d, 4
@@ -147,7 +150,8 @@ mov qword [rsp], 3
 mov qword [rsp + 8], 160
 lea rax, [rel restore_out]
 mov [rsp + 16], rax
-lea rdi, [rel v_packed]
+lea rdi, [rel k_packed]
+add rdi, 96
 lea rsi, [rel v_restored]
 mov edx, 2
 mov ecx, 2
@@ -254,7 +258,8 @@ SECTION .bss
 align 16
 k_source: resb 160
 v_source: resb 160
-k_packed: resb 112
-v_packed: resb 112
+k_packed: resb 192
+; V follows K in one contiguous canonical stream.
+; k_packed is 192 bytes total.
 k_restored: resb 160
 v_restored: resb 160
