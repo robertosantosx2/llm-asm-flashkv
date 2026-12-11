@@ -208,9 +208,9 @@ check: all
 	@echo "PASS: bounded restart directory scan, candidate loading, record verification and dirent parsing"
 	@$(ALLOC_BIN) || { echo "FAIL: allocation ledger test"; exit 1; }
 	@echo "PASS: global writer lock, append-only slot reservation, durable generations and torn-tail repair"
-	@$(ALLOC_TXN_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: allocation transaction test exit=$rc"; exit $rc; fi
+	@$(ALLOC_TXN_BIN) || { echo "FAIL: allocation transaction test"; exit 1; }
 	@echo "PASS: cross-session append-only allocation, durable records/manifests, aborted park isolation and read-only recovery"
-	@$(SESSION_TRANSITION_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: session transition test exit=$rc"; exit $rc; fi
+	@$(SESSION_TRANSITION_BIN) || { echo "FAIL: session transition test"; exit 1; }
 	@echo "PASS: exhaustive v1 session-state transition and stale-generation validation"
 
 inspect: all
