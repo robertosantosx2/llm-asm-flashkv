@@ -351,7 +351,11 @@ _start:
 
 SECTION .rodata
 tmp_dir: db "/tmp", 0
+
+SECTION .data
 test_dir_name: db "flashkv-allocation-ledger-test-", "00000000", 0
+
+SECTION .rodata
 lock_name: db "flashkv-allocation-ledger-test.lock", 0
 data_name: db "flashkv-allocation-ledger-test.data", 0
 journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
