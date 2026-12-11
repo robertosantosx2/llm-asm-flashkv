@@ -31,6 +31,7 @@ GLOBAL _start
 
 SECTION .text
 _start:
+    mov dword [abs test_stage], 1
     ; Open /tmp as trusted managed directory.
     mov eax, SYS_openat
     mov edi, AT_FDCWD
@@ -82,6 +83,7 @@ _start:
     test rax, rax
     js .fail
     mov r12, rax                ; isolated fixture directory
+    mov dword [abs test_stage], 2
 
     ; Global writer lock is exclusive even for two independent opens in one process.
     mov rdi, r12
@@ -90,6 +92,7 @@ _start:
     test rax, rax
     js .fail_dir
     mov r13, rax
+    mov dword [abs test_stage], 3
 
     ; A forked process opens a fresh lock description and must see contention.
     mov eax, SYS_fork
@@ -123,6 +126,7 @@ _start:
     mov eax, 60
     syscall
 .after_contend:
+    mov dword [abs test_stage], 4
     ; Same-process independent open must also fail while the parent owns it.
     mov rdi, r12
     lea rsi, [abs lock_name]
@@ -171,6 +175,7 @@ _start:
     mov eax, 60
     syscall
 .after_owner_death:
+    mov dword [abs test_stage], 5
 
     ; Create managed append-only data file.
     mov rdi, r12
@@ -181,6 +186,7 @@ _start:
     test rax, rax
     js .fail_unlock
     mov r14, rax
+    mov dword [abs test_stage], 6
 
     ; Session A reserves slots [0,2), durable extent 8192.
     mov rdi, r14
@@ -196,6 +202,7 @@ _start:
     jne .fail_data
     cmp qword [abs slot_count], 2
     jne .fail_data
+    mov dword [abs test_stage], 7
 
     ; Persist a marker in session A's first slot so a later reservation/abort
     ; cannot silently truncate or overwrite an earlier committed extent.
@@ -210,6 +217,7 @@ _start:
     call flashkv_fdatasync
     test rax, rax
     jnz .fail_data
+    mov dword [abs test_stage], 8
 
     ; Session B reserves the next disjoint range [2,3).
     mov rdi, r14
@@ -225,6 +233,7 @@ _start:
     jne .fail_data
     cmp qword [abs slot_count], 1
     jne .fail_data
+    mov dword [abs test_stage], 9
 
     ; Verify session A's earlier durable bytes survived session B's reserve.
     mov rdi, r14
@@ -262,6 +271,7 @@ _start:
     jne .fail_data
     cmp qword [abs slot_count], 1
     jne .fail_data
+    mov dword [abs test_stage], 11
 
     ; File-limit failure leaves both output sentinels untouched.
     mov rax, 0xaaaaaaaaaaaaaaaa
