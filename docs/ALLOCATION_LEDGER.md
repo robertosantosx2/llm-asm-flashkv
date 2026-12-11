@@ -118,7 +118,7 @@ Allocator initialization validates the journals and derives the physical high-wa
 | Manifest publish returns -EUCLEAN | Source KV retained; reconcile final manifest on restart; slots/generation remain consumed |
 | Manifest publish succeeds | Candidate is durably committed; restart still revalidates every referenced record |
 
-## 8. Required tests
+## 8. Acceptance tests
 
 Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). The GitHub acceptance suite now includes the integrated record/manifest transaction test; targeted MSI validation and review remain before this draft PR can be considered for merge.
 
@@ -135,7 +135,7 @@ Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-a
 
 ## 9. Explicit non-goals
 
-No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, inference integration, or MSI validation during this design phase.
+No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, or inference integration. Targeted MSI validation is a separate qualification step; this PR does not claim production performance or `llm.asm` integration.
 
 The append-only policy trades capacity efficiency for a much simpler proof: no operation can overwrite a record that an older committed manifest may still reference.
 
