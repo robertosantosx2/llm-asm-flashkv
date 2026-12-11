@@ -185,7 +185,11 @@ flashkv_slot_reserve_append:
     mov     rsi, rsp
     syscall
     test    rax, rax
-    js      .slot_return
+    jns     .slot_fstat_ok
+    cmp     rax, -EINTR
+    je      .slot_fstat
+    jmp     .slot_return
+.slot_fstat_ok:
     mov     rbx, [rsp + 48]         ; signed st_size
     test    rbx, rbx
     js      .slot_bad_file
@@ -220,13 +224,29 @@ flashkv_slot_reserve_append:
     mov     eax, SYS_ftruncate
     syscall
     test    rax, rax
-    js      .slot_return
+    jns     .slot_sync
+    cmp     rax, -EINTR
+    je      .slot_truncate
+    jmp     .slot_return
+.slot_truncate:
+    mov     rsi, rax                 ; overwritten below by recomputing end extent
+    mov     rax, rbx
+    add     rax, r13
+    shl     rax, 12
+    mov     rsi, rax
+    mov     edi, r12d
+    mov     eax, SYS_ftruncate
+    jmp     .slot_truncate
 .slot_sync:
     mov     eax, SYS_fdatasync
     mov     edi, r12d
     syscall
     test    rax, rax
-    js      .slot_return
+    jns     .slot_sync_ok
+    cmp     rax, -EINTR
+    je      .slot_sync
+    jmp     .slot_return
+.slot_sync_ok:
     mov     rax, rbx
     mov     rdx, [rsp + 144]
     mov     [rdx], rax
@@ -335,12 +355,17 @@ flashkv_generation_reserve_at:
     js      .gen_close_error
 
 .gen_stat:
+.gen_fstat:
     mov     eax, SYS_fstat
     mov     edi, ebx
     lea     rsi, [rsp]
     syscall
     test    rax, rax
-    js      .gen_close_error
+    jns     .gen_fstat_ok
+    cmp     rax, -EINTR
+    je      .gen_fstat
+    jmp     .gen_close_error
+.gen_fstat_ok:
     mov     r15, [rsp + 48]         ; journal size
     test    r15, r15
     js      .gen_bad_journal
@@ -445,9 +470,14 @@ flashkv_generation_reserve_at:
     cmp     rax, GEN_BYTES
     jne     .gen_io_error
     mov     rdi, rbx
+.gen_sync_journal:
     call    flashkv_fdatasync
     test    rax, rax
-    js      .gen_close_error
+    jns     .gen_sync_ok
+    cmp     rax, -EINTR
+    je      .gen_sync_journal
+    jmp     .gen_close_error
+.gen_sync_ok:
     mov     rax, [rsp + 192]
     mov     [rsp + 272], rax       ; generation remains consumed if close fails
     mov     rdi, rbx
