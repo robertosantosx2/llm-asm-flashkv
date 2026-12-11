@@ -94,11 +94,15 @@ flashkv_writer_lock_at:
 .return:
     pop     r13
     pop     r12
+    add     rsp, 8
+    pop     r12
     pop     rbx
     ret
 
 flashkv_writer_unlock:
     push    rbx
+    push    r12
+    sub     rsp, 8
     mov     ebx, edi
     mov     eax, SYS_flock
     mov     edi, ebx
