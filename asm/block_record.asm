@@ -17,6 +17,10 @@
 
 BITS 64
 DEFAULT REL
+%ifdef FLASHKV_MODULAR_BUILD
+EXTERN flashkv_crc32c
+%endif
+
 GLOBAL flashkv_record_build
 GLOBAL flashkv_record_validate
 

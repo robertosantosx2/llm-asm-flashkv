@@ -16,6 +16,8 @@ COMMIT_FAULT_TEST := tests/test_commit_faults.asm
 MANIFEST_TEST := tests/test_session_manifest.asm
 MANIFEST_IO_TEST := tests/test_session_manifest_io.asm
 RECOVERY_TEST := tests/test_restart_recovery.asm
+ALLOC_TEST := tests/test_allocation_ledger.asm
+ALLOC_TXN_TEST := tests/test_allocation_transaction.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -28,6 +30,9 @@ COMMIT_FAULT_OBJ := $(BUILD)/test_commit_faults.o
 MANIFEST_OBJ := $(BUILD)/test_session_manifest.o
 MANIFEST_IO_OBJ := $(BUILD)/test_session_manifest_io.o
 RECOVERY_OBJ := $(BUILD)/test_restart_recovery.o
+ALLOC_OBJ := $(BUILD)/test_allocation_ledger.o
+ALLOC_TXN_OBJ := $(BUILD)/test_allocation_transaction.o
+ALLOC_TXN_MOD_OBJS := $(BUILD)/txn_file_backend.o $(BUILD)/txn_file_io.o $(BUILD)/txn_crc32c.o $(BUILD)/txn_block_record.o $(BUILD)/txn_record_store.o $(BUILD)/txn_slotmap.o $(BUILD)/txn_block_index.o $(BUILD)/txn_session_manifest.o $(BUILD)/txn_session_manifest_io.o $(BUILD)/txn_allocation_ledger.o $(BUILD)/txn_restart_recovery.o
 MATH_BIN := $(BUILD)/test-checked-math
 FILE_BIN := $(BUILD)/test-file-backend
 RECORD_BIN := $(BUILD)/test-block-record
@@ -40,10 +45,12 @@ COMMIT_FAULT_BIN := $(BUILD)/test-commit-faults
 MANIFEST_BIN := $(BUILD)/test-session-manifest
 MANIFEST_IO_BIN := $(BUILD)/test-session-manifest-io
 RECOVERY_BIN := $(BUILD)/test-restart-recovery
+ALLOC_BIN := $(BUILD)/test-allocation-ledger
+ALLOC_TXN_BIN := $(BUILD)/test-allocation-transaction
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -120,6 +127,51 @@ $(RECOVERY_OBJ): $(RECOVERY_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32
 $(RECOVERY_BIN): $(RECOVERY_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(ALLOC_OBJ): $(ALLOC_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/allocation_ledger.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(ALLOC_BIN): $(ALLOC_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+$(ALLOC_TXN_OBJ): $(ALLOC_TXN_TEST) | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_file_backend.o: asm/file_backend.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_file_io.o: asm/file_io.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -D FLASHKV_TEST_SYSCALL_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_crc32c.o: asm/crc32c.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_block_record.o: asm/block_record.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_record_store.o: asm/record_store.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_slotmap.o: asm/slotmap.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_block_index.o: asm/block_index.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_session_manifest.o: asm/session_manifest.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(BUILD)/txn_session_manifest_io.o: asm/session_manifest_io.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_allocation_ledger.o: asm/allocation_ledger.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -D FLASHKV_TEST_ALLOCATION_LEDGER_HOOKS=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
+
+$(BUILD)/txn_restart_recovery.o: asm/restart_recovery.asm | $(BUILD)
+	$(NASM) -D FLASHKV_MODULAR_BUILD=1 -f elf64 -Wall -Werror -w-reloc-rel-dword -w-reloc-abs-dword -o $@ $<
+
+$(ALLOC_TXN_BIN): $(ALLOC_TXN_OBJ) $(ALLOC_TXN_MOD_OBJS)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -145,9 +197,13 @@ check: all
 	@echo "PASS: durable manifest publication, no-replace semantics and readback"
 	@$(RECOVERY_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: restart recovery parser test (stage=$$rc)"; exit $$rc; fi
 	@echo "PASS: bounded restart directory scan, candidate loading, record verification and dirent parsing"
+	@$(ALLOC_BIN) || { echo "FAIL: allocation ledger test"; exit 1; }
+	@echo "PASS: global writer lock, append-only slot reservation, durable generations and torn-tail repair"
+	@$(ALLOC_TXN_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: allocation transaction test exit=$$rc"; exit $$rc; fi
+	@echo "PASS: cross-session append-only allocation, durable records/manifests, aborted park isolation and read-only recovery"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -160,6 +216,8 @@ inspect: all
 	@readelf -h $(MANIFEST_BIN)
 	@readelf -h $(MANIFEST_IO_BIN)
 	@readelf -h $(RECOVERY_BIN)
+	@readelf -h $(ALLOC_BIN)
+	@readelf -h $(ALLOC_TXN_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -172,6 +230,8 @@ inspect: all
 	@readelf -d $(MANIFEST_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: session manifest test has no dynamic section"
 	@readelf -d $(MANIFEST_IO_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: session manifest I/O test has no dynamic section"
 	@readelf -d $(RECOVERY_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: restart recovery test has no dynamic section"
+	@readelf -d $(ALLOC_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: allocation ledger test has no dynamic section"
+	@readelf -d $(ALLOC_TXN_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: allocation transaction test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)

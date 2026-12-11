@@ -12,6 +12,15 @@
 
 BITS 64
 DEFAULT REL
+%ifdef FLASHKV_MODULAR_BUILD
+EXTERN flashkv_open_regular_at
+EXTERN flashkv_close
+EXTERN flashkv_pread_full
+EXTERN flashkv_pwrite_full
+EXTERN flashkv_fdatasync
+EXTERN flashkv_manifest_validate
+%endif
+
 GLOBAL flashkv_manifest_publish_at
 GLOBAL flashkv_manifest_load_at
 GLOBAL flashkv_validate_basename

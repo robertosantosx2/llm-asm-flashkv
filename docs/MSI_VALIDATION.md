@@ -72,3 +72,23 @@ No raw NVMe device, controller unbind, mount manipulation, swap manipulation, CU
 4. Validate the managed regular-file backend and filesystem/SSD behavior with reproducible measurements on the normal mounted filesystem.
 5. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
 6. Measure memory reduction, restore latency, and exact token parity before making any performance claim.
+
+
+## Latest MSI run: append-only allocation ledger v1 (14-suite validation)
+
+| Field | Value |
+|---|---|
+| Repository | `robertosantosx2/llm-asm-flashkv` |
+| Validated commit | `0c86842a28e1fc4bd675a77496fe1d42cf097604` |
+| Validation time (UTC) | `2026-12-11 22:29:54` |
+| OS kernel | `Linux 7.0.0-44-generic` |
+| Architecture | `x86_64` |
+| Assembler | `NASM 3.01` |
+| Linker | `GNU ld 2.46` |
+| Local log | `~/logs/flashkv-msi/20261211T222954Z/validation.log` |
+
+The exact PR HEAD was fetched and checked out detached; the validation script confirmed the expected full SHA and the working tree was clean. Results: clean build of fourteen statically linked NASM executables; all fourteen correctness tests passed, including global writer lock, append-only allocation, durable generation journals, cross-session record/manifest transactions, aborted-park isolation, and read-only recovery. All fourteen ELF executables passed static inspection and had no dynamic section. Runner output: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`. The previous Makefile shell-status diagnostic did not recur.
+
+GitHub Actions [run #583](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48888036084) passed build, all fourteen tests, smoke test, and static ELF verification at this same exact commit.
+
+This is targeted validation on the checkout filesystem. It is not a physical SSD power-cut/sudden-power-loss qualification, endurance test, or performance benchmark.

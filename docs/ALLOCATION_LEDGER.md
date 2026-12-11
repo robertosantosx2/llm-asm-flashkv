@@ -1,6 +1,6 @@
 # Crash-safe append-only allocation ledger v1 — design proposal
 
-Status: **design proposal; no allocator or generation-ledger implementation yet**.
+Status: **v1 NASM implementation and end-to-end acceptance suite present in draft PR #14**. The implementation includes global non-blocking `flock`, append-only physical extent reservation, per-session CRC-32C generation journals, torn-tail repair, read-only existing-session validation, fail-closed missing/empty/corrupt journal handling, cross-process lock contention/owner-death tests, semantic corruption checks, and test-only injection for directory `fsync`, `fstat`, `ftruncate`, `pwrite`, `fdatasync`, `EINTR`, and short writes. The integrated transaction suite commits records and manifests for two sessions and multiple generations, exercises aborted reservations and failed sync, and verifies read-only recovery. Allocation-ledger fixtures are created under the current working directory (not `/tmp`) so an MSI run exercises the filesystem backing the checkout. GitHub CI [run #583](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48888036084) and targeted MSI validation both passed at commit `0c86842a28e1fc4bd675a77496fe1d42cf097604`, including all 14 executables and static ELF checks. Final source/external review remains; keep PR #14 open and draft.
 
 Tracking issue: [#10 — Define crash-safe global slot and generation allocation](https://github.com/robertosantosx2/llm-asm-flashkv/issues/10). This is a blocking prerequisite for coordinator issue [#8](https://github.com/robertosantosx2/llm-asm-flashkv/issues/8).
 
@@ -26,7 +26,7 @@ A separate open file description is required for each writer attempt. Acquire an
 
 The lock is held across generation reservation, physical extent reservation, record writes, record readback, and the final manifest publication attempt. It is released on every return path and automatically by the kernel when the process exits. The initial implementation is single-writer globally, even for different sessions.
 
-The exact lock syscall wrapper, lock-file creation durability, descriptor ownership, and close-error policy must be frozen in the ABI before implementation. Advisory locking protects cooperating FlashKV writers; the managed directory and data file must not be modified by non-cooperating processes.
+The callable contract and descriptor ownership are frozen in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). The NASM implementation opens the permanent lock inode through the shared safe-file helper, which forces `O_CLOEXEC | O_NOFOLLOW` and validates a regular file. It uses a fresh open file description per attempt, non-blocking `flock`, and directory `fsync` before returning the acquired lock. Advisory locking protects cooperating FlashKV writers; the managed directory and data file must not be modified by non-cooperating processes.
 
 ## 3. Physical slot high-water reservation
 
@@ -45,7 +45,7 @@ The durable file extent is the physical allocation high-water mark. A partial ol
 
 If ftruncate or fdatasync fails, no record write may begin. Treat the reservation result as failed/indeterminate, release the lock, and let a later attempt recompute from fstat. If the extent survived, it is skipped; if it did not survive, no record was written into that range, so no committed snapshot can reference it. Preserve the original syscall error and do not claim a slot range was returned.
 
-The implementation must explicitly test sparse-file behavior, partial tails, exact file-limit boundaries, and the persistence behavior assumed for ftruncate + fdatasync on the supported Linux filesystem.
+The current NASM implementation performs the checked extent calculation, `ftruncate`, and `fdatasync` before publishing output parameters. The test suite covers partial-tail skipping, disjoint ranges, preservation of earlier durable bytes, configured file-limit rejection, sparse-file high-water extents, exact signed `off_t` boundaries, one-slot-over-limit rejection, and slot-count/byte-offset overflow. Test-only syscall hooks inject `fstat`, `ftruncate`, and `fdatasync` failures, as well as `EINTR` and short writes; the end-to-end transaction test verifies that a failed reservation causes zero subsequent data-file `pwrite64` calls. `ftruncate + fdatasync` persists logical file size, not physical block allocation; record writes must still handle `ENOSPC`.
 
 ## 4. Durable per-session generation journal
 
@@ -58,7 +58,7 @@ The journal is a sequence of fixed-size, versioned reservation records. Each rec
 - canonical reserved fields;
 - CRC-32C over the canonical record.
 
-The allocator validates the complete journal before choosing the next generation. Generation values increase monotonically per session and are never reused. The global writer lock serializes journal reads and appends.
+The allocator validates the complete journal before choosing the next generation. Each per-session journal is bounded to 16 MiB (262,144 records); at or above the cap, reservation returns `-E2BIG` without changing the output parameter. V1 deliberately has no journal compaction; reaching the cap requires a future checkpoint/compaction design and fails closed. Generation values increase monotonically per session and are never reused. The global writer lock serializes journal reads and appends.
 
 Reservation protocol:
 
@@ -72,7 +72,7 @@ A short write or fdatasync error returns no generation to the caller and prohibi
 
 A generation is consumed even if later slot reservation, record persistence, readback, or manifest publication fails. Retrying the same logical park requires a new generation.
 
-The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, and canonical journal filename are frozen in docs/ALLOCATION_LEDGER_ABI.md. The journal must be protected by the same global writer lock.
+The 64-byte record layout, append alignment, partial-tail repair, CRC coverage, canonical journal filename, and explicit new-session versus existing-session journal APIs are implemented and specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md). Current tests cover monotonic reservations, partial-tail repair, complete-record magic corruption, CRC corruption, and rejection of a full 16 MiB journal with output-sentinel preservation. The current semantic-corruption matrix recomputes CRC after mutating version, record size, session identity, reserved bytes, zero generation, and duplicate/decreasing generation; every case requires `-EUCLEAN` and preserves the output sentinel. Generation overflow, sparse extents, exact signed `off_t` boundary, one-slot-over-limit rejection, and slot-count/byte-offset arithmetic overflow are now covered by deterministic tests. Test-only syscall hooks now exercise directory `fsync`, allocator `fstat`, `ftruncate`, `pwrite`, `fdatasync`, `EINTR`, and short-write paths while production objects retain direct syscalls. The journal must be protected by the same global writer lock.
 
 ## 5. Transaction ordering
 
@@ -118,7 +118,9 @@ Allocator initialization validates the journals and derives the physical high-wa
 | Manifest publish returns -EUCLEAN | Source KV retained; reconcile final manifest on restart; slots/generation remain consumed |
 | Manifest publish succeeds | Candidate is durably committed; restart still revalidates every referenced record |
 
-## 8. Required tests
+## 8. Acceptance tests
+
+Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). The GitHub acceptance suite and targeted MSI validation both pass for the integrated record/manifest transaction test; final source/external review remains before this draft PR can be considered for merge.
 
 - Two sessions and multiple generations never share physical slots.
 - A later failed park cannot corrupt an older committed generation.
@@ -133,7 +135,7 @@ Allocator initialization validates the journals and derives the physical high-wa
 
 ## 9. Explicit non-goals
 
-No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, inference integration, or MSI validation during this design phase.
+No slot reuse, GC, compaction, data-file truncation, multi-writer parallel allocation, per-session concurrent transactions, async I/O, model-specific layout, or inference integration. The targeted MSI run is not a physical SSD power-cut qualification; this PR does not claim production performance or `llm.asm` integration.
 
 The append-only policy trades capacity efficiency for a much simpler proof: no operation can overwrite a record that an older committed manifest may still reference.
 

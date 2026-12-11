@@ -25,6 +25,13 @@
 
 BITS 64
 DEFAULT REL
+%ifdef FLASHKV_MODULAR_BUILD
+EXTERN flashkv_manifest_load_at
+EXTERN flashkv_manifest_validate
+EXTERN flashkv_record_load
+EXTERN flashkv_record_matches
+%endif
+
 GLOBAL flashkv_recovery_getdents
 GLOBAL flashkv_recovery_next_dirent
 GLOBAL flashkv_recovery_parse_name
@@ -36,6 +43,7 @@ GLOBAL flashkv_manifest_verify_records
 
 %define SYS_getdents64 217
 %define EINVAL 22
+%define E2BIG 7
 %define EBADMSG 74
 %define EOVERFLOW 75
 %define EEXIST 17
@@ -552,8 +560,8 @@ flashkv_recovery_sort_candidates:
     mov     ecx, 16
     cld
     repe cmpsb
-    ja      .so_swap
-    jb      .so_no_swap
+    jb      .so_swap
+    ja      .so_no_swap
     ; Same session: compare generation numerically, newest first.
     mov     rax, [rbx + 64]
     mov     rdx, [rbp + 64]

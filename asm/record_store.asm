@@ -14,6 +14,19 @@
 
 BITS 64
 DEFAULT REL
+%ifdef FLASHKV_MODULAR_BUILD
+EXTERN flashkv_record_validate
+EXTERN flashkv_pwrite_full
+EXTERN flashkv_fdatasync
+EXTERN flashkv_pread_full
+EXTERN flashkv_record_matches
+EXTERN flashkv_slotmap_init
+EXTERN flashkv_slot_mark_used
+EXTERN flashkv_index_init
+EXTERN flashkv_record_session_matches
+EXTERN flashkv_index_insert
+%endif
+
 GLOBAL flashkv_record_commit
 
 %define RECORD_BYTES       4096
@@ -22,6 +35,14 @@ GLOBAL flashkv_record_commit
 %define EINVAL             22
 %define EOVERFLOW          75
 %define ENODATA            61
+%ifndef EBADMSG
+%define EBADMSG            74
+%endif
+%ifndef ESTALE
+%define ESTALE             116
+%endif
+%define EBADMSG            74
+%define ESTALE            116
 
 SECTION .text
 flashkv_record_commit:
