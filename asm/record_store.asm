@@ -35,6 +35,8 @@ GLOBAL flashkv_record_commit
 %define EINVAL             22
 %define EOVERFLOW          75
 %define ENODATA            61
+%define EBADMSG            74
+%define ESTALE            116
 
 SECTION .text
 flashkv_record_commit:
