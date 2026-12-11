@@ -775,6 +775,7 @@ verify_snapshot:
     push r12
     push r13
     push r14
+    sub rsp, 8
     mov r12, [abs data_fd]
     mov rax, [abs verify_generation]
     mov [abs record_metadata], rax
