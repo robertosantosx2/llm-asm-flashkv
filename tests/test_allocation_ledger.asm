@@ -284,6 +284,7 @@ _start:
     cmp [abs slot_count], rax
     jne .fail_data
 
+    mov dword [abs test_stage], 10
     ; Inject allocator fstat/ftruncate/fdatasync errors. Neither output may
     ; be published on failure; a failed post-truncate sync consumes the extent.
     mov rax, 0xaaaaaaaaaaaaaaaa
@@ -353,7 +354,9 @@ _start:
     jnz .fail_data
     cmp qword [abs first_slot], 6
     jne .fail_data
+    mov dword [abs test_stage], 0
 
+    mov dword [abs test_stage], 20
     ; Generation journal syscall failures: directory fsync, fstat and pwrite
     ; all leave the caller's generation sentinel unchanged.
     mov rax, 0xeeeeeeeeeeeeeeee
@@ -416,6 +419,7 @@ _start:
     jnz .fail_data
     cmp qword [abs generation], 2
     jne .fail_data
+    mov dword [abs test_stage], 0
 
     ; A full journal record followed by failed fdatasync is indeterminate.
     ; The output stays untouched; the next scan consumes that generation.
@@ -440,7 +444,9 @@ _start:
     jnz .fail_data
     cmp qword [abs generation], 4
     jne .fail_data
+    mov dword [abs test_stage], 0
 
+    mov dword [abs test_stage], 30
     ; A valid-CRC UINT64_MAX generation must fail with -EOVERFLOW and leave
     ; the output sentinel untouched (rather than wrapping to generation zero).
     mov rdi, r12
@@ -490,7 +496,9 @@ _start:
     mov rax, 0xeeeeeeeeeeeeeeee
     cmp [abs generation], rax
     jne .fail_data
+    mov dword [abs test_stage], 0
 
+    mov dword [abs test_stage], 40
     ; Exercise the exact largest aligned signed off_t boundary without
     ; creating a huge file: injected ftruncate EIO proves validation passed.
     mov rax, 0xaaaaaaaaaaaaaaaa
@@ -515,6 +523,7 @@ _start:
     cmp [abs slot_count], rax
     jne .fail_data
 
+    mov dword [abs test_stage], 41
     ; One slot beyond the signed off_t/file limit must be rejected before
     ; ftruncate and must not publish either output.
     mov rdi, r14
@@ -533,6 +542,7 @@ _start:
     cmp [abs slot_count], rax
     jne .fail_data
 
+    mov dword [abs test_stage], 42
     ; ftruncate creates a sparse 64 MiB extent. The allocator must derive
     ; high-water from st_size and skip all 16,384 preceding logical slots.
     mov rdi, r14
@@ -557,7 +567,9 @@ _start:
     jne .fail_data
     cmp qword [abs slot_count], 1
     jne .fail_data
+    mov dword [abs test_stage], 0
 
+    mov dword [abs test_stage], 43
     ; Reject slot-count-to-byte-offset overflow and unsigned addition overflow.
     mov rax, 0xaaaaaaaaaaaaaaaa
     mov [abs first_slot], rax
@@ -983,6 +995,9 @@ _start:
     mov rdi, rbx
     call flashkv_close
 .fail:
+    mov edi, [abs test_stage]
+    test edi, edi
+    jnz .exit
     mov edi, 1
 .exit:
     mov eax, 60
@@ -1189,3 +1204,4 @@ journal_work: resb 64
 journal_saved: resb 64
 fault_syscall: resq 1
 fault_kind: resq 1
+test_stage: resd 1
