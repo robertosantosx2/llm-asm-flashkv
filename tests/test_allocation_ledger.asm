@@ -61,7 +61,17 @@ _start:
     ; Inject EINTR into openat once; the managed-file wrapper must retry.
     mov     dword [fault_syscall], 257
     mov     dword [fault_kind], 1
-    ; The lock is permanent; it is deliberately not unlinked.
+    ; A directory fsync failure must not acquire the lock; retrying the
+    ; permanent inode must sync it successfully. EINTR is retried as well.
+    mov     dword [fault_syscall], 74
+    mov     dword [fault_kind], 3
+    mov     rdi, r12
+    lea     rsi, [lock_name]
+    call    flashkv_writer_lock_at
+    cmp     rax, -EIO
+    jne     .fail
+    mov     dword [fault_syscall], 74
+    mov     dword [fault_kind], 1
     mov     rdi, r12
     lea     rsi, [lock_name]
     call    flashkv_writer_lock_at
