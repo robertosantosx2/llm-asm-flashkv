@@ -17,6 +17,7 @@ GLOBAL flashkv_writer_unlock
 GLOBAL flashkv_slot_reserve_append
 GLOBAL flashkv_generation_reserve_at
 GLOBAL flashkv_generation_validate_at
+GLOBAL flashkv_generation_reserve_existing_at
 
 %define SYS_close       3
 %define SYS_fstat       5
@@ -725,5 +726,49 @@ flashkv_generation_validate_at:
     pop     rbx
     ret
 .validate_invalid:
+    mov     rax, -EINVAL
+    ret
+
+
+; Reserve the next generation only for a journal that already exists and
+; validates completely. Caller holds the global writer lock across validation
+; and reservation, so a missing/corrupt journal can never be silently recreated.
+; flashkv_generation_reserve_existing_at(rdi=dirfd, rsi=session_id[16],
+;                                         rdx=out_generation) -> 0 or -errno.
+flashkv_generation_reserve_existing_at:
+    test    rdi, rdi
+    js      .existing_invalid
+    test    rsi, rsi
+    jz      .existing_invalid
+    test    rdx, rdx
+    jz      .existing_invalid
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    sub     rsp, 8
+    mov     r12, rdi
+    mov     r13, rsi
+    mov     r14, rdx
+
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, rsp
+    call    flashkv_generation_validate_at
+    test    rax, rax
+    js      .existing_return
+
+    mov     rdi, r12
+    mov     rsi, r13
+    mov     rdx, r14
+    call    flashkv_generation_reserve_at
+.existing_return:
+    add     rsp, 8
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.existing_invalid:
     mov     rax, -EINVAL
     ret
