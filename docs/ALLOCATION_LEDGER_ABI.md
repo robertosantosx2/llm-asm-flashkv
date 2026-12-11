@@ -39,7 +39,7 @@ After successful fdatasync the whole range is consumed forever, including after 
 
 For session ID 16 bytes, basename is `g-` + 32 lowercase hex digits + `.log` (38 bytes excluding NUL). Open relative to dirfd with O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC|O_NOFOLLOW, mode 0600; EEXIST reopens O_RDWR|O_CLOEXEC|O_NOFOLLOW. Validate regular file. New journal requires fsync(dirfd) before returning a generation.
 
-Each reservation is a fixed 64-byte little-endian record:
+Each reservation is a fixed 64-byte little-endian record. The per-session journal is capped at 16 MiB (262,144 records); a reservation that would exceed this bound returns `-E2BIG` without changing the output parameter. This bounds startup/append scan work. V1 has no journal compaction; reaching the cap requires a future versioned checkpoint/compaction design and must fail closed.
 
 | Offset | Size | Field |
 |---:|---:|---|
@@ -52,7 +52,7 @@ Each reservation is a fixed 64-byte little-endian record:
 | 56 | 4 | CRC-32C over all 64 bytes with this field zero |
 | 60 | 4 | reserved, zero |
 
-Validate all fields, identity, reserved bytes and CRC. Complete records must have strictly increasing generations. Any malformed complete record, duplicate/decreasing generation or identity mismatch fails closed.
+Validate all fields, identity, reserved bytes and CRC. Complete records must have strictly increasing generations. Reject journal sizes at or above 16 MiB before scanning; a partial tail below the cap can be repaired only if the resulting full record remains within the cap. Any malformed complete record, duplicate/decreasing generation or identity mismatch fails closed.
 
 ### Torn final record
 
