@@ -26,6 +26,7 @@ GLOBAL _start
 %define EBUSY         16
 %define EIO            5
 %define EOVERFLOW     75
+%define ENOENT         2
 %define E2BIG          7
 %define EUCLEAN       117
 
@@ -455,6 +456,33 @@ _start:
     cmp qword [abs generation], 4
     jne .fail_data
     mov dword [abs test_stage], 0
+
+    ; Existing-session validation is read-only and reports the last durable
+    ; generation without reserving another one.
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_validate_at
+    test rax, rax
+    jnz .fail_data
+    cmp qword [abs generation], 4
+    jne .fail_data
+
+    ; A missing journal for a known existing session must not be interpreted
+    ; as generation zero or silently created by the read-only validator.
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs session_id_limit]
+    lea rdx, [abs generation]
+    call flashkv_generation_validate_at
+    cmp rax, -ENOENT
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
 
     mov dword [abs test_stage], 30
     ; A valid-CRC UINT64_MAX generation must fail with -EOVERFLOW and leave
@@ -1086,6 +1114,19 @@ test_corrupt_record:
     cmp rax, -EUCLEAN
     jne .tcr_fail
     mov r15d, 6
+    mov rax, 0xeeeeeeee
+    cmp [abs generation], rax
+    jne .tcr_fail
+
+    ; The read-only validator must reject the same complete corrupt record.
+    mov rax, 0xeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_validate_at
+    cmp rax, -EUCLEAN
+    jne .tcr_fail
     mov rax, 0xeeeeeeee
     cmp [abs generation], rax
     jne .tcr_fail
