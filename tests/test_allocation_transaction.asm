@@ -387,7 +387,7 @@ _start:
     cmp qword [abs candidate_count], 3
     jne .fail_data
 
-    mov dword [abs test_stage], 17
+    mov dword [abs test_stage], 171
     ; Sort by session then unsigned generation descending: A2, A1, B1.
     lea rdi, [abs candidate_array]
     mov esi, 3
@@ -395,36 +395,46 @@ _start:
     call flashkv_recovery_sort_candidates
     cmp rax, 3
     jne .fail_data
+    mov dword [abs test_stage], 172
     cmp qword [abs candidate_array + 64], 2
     jne .fail_data
+    mov dword [abs test_stage], 173
     cmp qword [abs candidate_array + 96 + 64], 1
     jne .fail_data
+    mov dword [abs test_stage], 174
     cmp qword [abs candidate_array + 192 + 64], 1
     jne .fail_data
+    mov dword [abs test_stage], 175
     lea rsi, [abs session_a]
     lea rdi, [abs candidate_array + 72]
     mov ecx, 16
     cld
     repe cmpsb
     jne .fail_data
+    mov dword [abs test_stage], 176
     lea rsi, [abs session_a]
     lea rdi, [abs candidate_array + 96 + 72]
     mov ecx, 16
     cld
     repe cmpsb
     jne .fail_data
+    mov dword [abs test_stage], 177
     lea rsi, [abs session_b]
     lea rdi, [abs candidate_array + 192 + 72]
     mov ecx, 16
     cld
     repe cmpsb
     jne .fail_data
+    mov dword [abs test_stage], 178
     cmp qword [abs candidate_array + 88], MANIFEST_BYTES
     jne .fail_data
+    mov dword [abs test_stage], 179
     cmp qword [abs candidate_array + 96 + 88], MANIFEST_BYTES
     jne .fail_data
+    mov dword [abs test_stage], 180
     cmp qword [abs candidate_array + 192 + 88], MANIFEST_BYTES
     jne .fail_data
+    mov dword [abs test_stage], 18
 
     mov dword [abs test_stage], 18
     ; No manifest was published for aborted A generations 3, 4 or 5.
