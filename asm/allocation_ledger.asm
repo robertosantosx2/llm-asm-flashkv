@@ -444,6 +444,8 @@ flashkv_generation_reserve_at:
     je      .gen_overflow
     inc     rax
 .gen_build:
+    ; Preserve next generation while constructing the canonical record.
+    mov     [rsp + 272], rax
     ; Build canonical reservation record at stack offset 160.
     mov     rax, 0x00314e4547564b46
     mov     [rsp + 160], rax
@@ -454,6 +456,7 @@ flashkv_generation_reserve_at:
     mov     ecx, 16
     cld
     rep movsb
+    mov     rax, [rsp + 272]
     mov     [rsp + 192], rax
     mov     qword [rsp + 200], 0
     mov     qword [rsp + 208], 0
