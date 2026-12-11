@@ -222,15 +222,16 @@ _start:
     mov [abs aborted_slot], rax
     ; Deliberately do not build/write a record or publish a manifest.
 
-    mov dword [abs test_stage], 14
+    mov dword [abs test_stage], 141
     ; A second aborted park consumes generation 4, but its slot reservation
-    ; fails after ftruncate. The output sentinels must remain untouched.
+    ; fails after ftruncate. Distinct failure stages identify the exact check.
     mov rdi, r12
     lea rsi, [abs session_a]
     lea rdx, [abs generation_out]
     call flashkv_generation_reserve_existing_at
     test rax, rax
     jnz .fail_data
+    mov dword [abs test_stage], 142
     cmp qword [abs generation_out], 4
     jne .fail_data
     mov rax, 0xaaaaaaaaaaaaaaaa
@@ -239,6 +240,7 @@ _start:
     mov [abs count_out], rax
     mov qword [abs fault_syscall], 75
     mov qword [abs fault_kind], 2
+    mov dword [abs test_stage], 143
     mov rdi, r14
     mov esi, 1
     mov edx, MAX_SLOTS
@@ -246,14 +248,18 @@ _start:
     lea r8, [abs slot_out]
     lea r9, [abs count_out]
     call flashkv_slot_reserve_append
+    mov dword [abs test_stage], 144
     cmp rax, -EIO
     jne .fail_data
+    mov dword [abs test_stage], 145
     mov rax, 0xaaaaaaaaaaaaaaaa
     cmp [abs slot_out], rax
     jne .fail_data
+    mov dword [abs test_stage], 146
     mov rax, 0xbbbbbbbbbbbbbbbb
     cmp [abs count_out], rax
     jne .fail_data
+    mov dword [abs test_stage], 14
     mov qword [abs txn_abort_seen], 1
 
     ; Failed reservation never leads to a record write: both abandoned slots
