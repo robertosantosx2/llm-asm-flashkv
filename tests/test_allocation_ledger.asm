@@ -23,6 +23,7 @@ GLOBAL _start
 %define O_DIRECTORY 0x10000
 %define EBUSY         16
 %define E2BIG          7
+%define EUCLEAN       117
 
 SECTION .text
 _start:
@@ -354,6 +355,91 @@ _start:
     test rax, rax
     jnz .fail_data
 
+    ; Complete-record corruption must fail closed and preserve the output.
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    lea rsi, [abs bad_magic]
+    mov edx, 1
+    xor ecx, ecx
+    call flashkv_pwrite_full
+    cmp rax, 1
+    jne .fail_journal
+    mov rdi, r15
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+    mov qword [abs generation], 0xcccccccccccccccc
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EUCLEAN
+    jne .fail_data
+    mov rax, 0xcccccccccccccccc
+    cmp [abs generation], rax
+    jne .fail_data
+
+    ; Restore magic, then independently corrupt the stored CRC byte.
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    lea rsi, [abs good_magic]
+    mov edx, 1
+    xor ecx, ecx
+    call flashkv_pwrite_full
+    cmp rax, 1
+    jne .fail_journal
+    mov rdi, r15
+    lea rsi, [abs corrupt_byte]
+    mov edx, 1
+    mov ecx, 56
+    call flashkv_pread_full
+    cmp rax, 1
+    jne .fail_journal
+    xor byte [abs corrupt_byte], 1
+    mov rdi, r15
+    lea rsi, [abs corrupt_byte]
+    mov edx, 1
+    mov ecx, 56
+    call flashkv_pwrite_full
+    cmp rax, 1
+    jne .fail_journal
+    mov rdi, r15
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+    mov qword [abs generation], 0xdddddddddddddddd
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EUCLEAN
+    jne .fail_data
+    mov rax, 0xdddddddddddddddd
+    cmp [abs generation], rax
+    jne .fail_data
+
     ; Cleanup only files owned by this test; release lock first.
     mov rdi, r14
     call flashkv_close
@@ -456,6 +542,8 @@ journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
 session_id: db 0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77
             db 0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
 torn_tail: db 0xa5,0x5a
+bad_magic: db 0
+good_magic: db 'F'
 prior_marker: dq 0x4b565f5345535341
 
 SECTION .bss
@@ -466,3 +554,4 @@ generation: resq 1
 stat_buf: resb 144
 wait_status: resd 1
 marker_readback: resq 1
+corrupt_byte: resb 1
