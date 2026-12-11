@@ -8,6 +8,11 @@ GLOBAL _start
 %include "asm/file_backend.asm"
 %include "asm/file_io.asm"
 %include "asm/crc32c.asm"
+%include "asm/block_record.asm"
+%include "asm/record_store.asm"
+%include "asm/session_manifest.asm"
+%include "asm/session_manifest_io.asm"
+%include "asm/restart_recovery.asm"
 %include "asm/allocation_ledger.asm"
 
 %define SYS_openat   257
@@ -979,6 +984,108 @@ _start:
     add edi, 40
     jmp .exit
 
+
+    ; End-to-end transaction proof: A/gen1, A/gen2 and B/gen1 each get
+    ; a fresh ledger slot, a durable record commit and an immutable manifest.
+    mov dword [abs test_stage], 50
+    mov rdi, r12
+    mov rsi, r14
+    lea rdx, [abs txn_session_a]
+    lea rcx, [abs txn_manifest_a1]
+    lea r8, [abs txn_temp_a1]
+    xor r9d, r9d
+    call test_publish_snapshot
+    test rax, rax
+    js .transaction_failure
+    mov dword [abs test_stage], 51
+    mov rdi, r12
+    mov rsi, r14
+    lea rdx, [abs txn_session_a]
+    lea rcx, [abs txn_manifest_a2]
+    lea r8, [abs txn_temp_a2]
+    mov r9d, 1
+    call test_publish_snapshot
+    test rax, rax
+    js .transaction_failure
+    mov dword [abs test_stage], 52
+    mov rdi, r12
+    mov rsi, r14
+    lea rdx, [abs txn_session_b]
+    lea rcx, [abs txn_manifest_b1]
+    lea r8, [abs txn_temp_b1]
+    xor r9d, r9d
+    call test_publish_snapshot
+    test rax, rax
+    js .transaction_failure
+
+    ; A later park consumes generation 3, then its slot reservation fails.
+    ; The failure path must not issue record_commit or publish a manifest.
+    mov dword [abs test_stage], 53
+    mov rdi, r12
+    lea rsi, [abs txn_session_a]
+    lea rdx, [abs txn_generation]
+    call flashkv_generation_reserve_existing_at
+    test rax, rax
+    js .transaction_failure
+    cmp qword [abs txn_generation], 3
+    jne .transaction_failure
+    mov qword [abs first_slot], 0xdeadbeef
+    mov qword [abs slot_count], 0xcafebabe
+    mov qword [abs fault_syscall], 77       ; ftruncate
+    mov qword [abs fault_kind], 2           ; injected EIO
+    mov rdi, r14
+    mov esi, 1
+    mov edx, 128
+    mov ecx, 524288
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    cmp rax, -EIO
+    jne .transaction_failure
+    cmp qword [abs first_slot], 0xdeadbeef
+    jne .transaction_failure
+    cmp qword [abs slot_count], 0xcafebabe
+    jne .transaction_failure
+    mov dword [abs test_stage], 54
+
+    ; Existing committed manifests and their records remain recoverable.
+    lea rax, [abs txn_scan_config]
+    mov qword [rax + 0], 0
+    mov [rax + 0], r14
+    mov qword [rax + 8], 128
+    mov qword [rax + 16], 524288
+    lea rdx, [abs txn_dirents]
+    mov [rax + 24], rdx
+    mov qword [rax + 32], 4096
+    lea rdx, [abs txn_manifest_buffer]
+    mov [rax + 40], rdx
+    mov qword [rax + 48], 4096
+    lea rdx, [abs txn_identity]
+    mov [rax + 56], rdx
+    lea rdx, [abs txn_record_scratch]
+    mov [rax + 64], rdx
+    lea rdx, [abs txn_bitmap]
+    mov [rax + 72], rdx
+    mov qword [rax + 80], 16
+    lea rdx, [abs txn_candidates]
+    mov [rax + 88], rdx
+    mov qword [rax + 96], 4
+    lea rdx, [abs txn_candidate_count]
+    mov [rax + 104], rdx
+    mov rdi, r12
+    lea rsi, [abs txn_scan_config]
+    call flashkv_recovery_scan
+    cmp rax, 3
+    jne .transaction_failure
+    cmp qword [abs txn_candidate_count], 3
+    jne .transaction_failure
+    mov dword [abs test_stage], 55
+    jmp .cleanup
+
+.transaction_failure:
+    mov dword [abs test_stage], 56
+    jmp .fail_data
+
 .cleanup:
     ; Cleanup only files owned by this test; release lock first.
     mov rdi, r14
@@ -989,6 +1096,46 @@ _start:
     call flashkv_writer_unlock
     test rax, rax
     jnz .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_manifest_a1]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_manifest_a2]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_manifest_b1]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_journal_a]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_journal_b]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_temp_a1]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_temp_a2]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs txn_temp_b1]
+    xor edx, edx
+    syscall
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs data_name]
@@ -1259,6 +1406,125 @@ test_corrupt_record:
 
 SECTION .text
 
+
+; Commit one allocator-owned record and publish its matching immutable manifest.
+; Inputs: rdi=dirfd, rsi=datafd, rdx=session_id[16], rcx=final basename,
+;         r8=temp basename, r9d=1 for existing-session generation.
+; Returns 0 or a negative errno. Caller holds the global writer lock.
+test_publish_snapshot:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 8
+    mov r12, rdi
+    mov r13, rsi
+    mov r14, rdx
+    mov r15, rcx
+    mov [abs txn_temp_ptr], r8
+    mov [abs txn_existing], r9
+
+    mov rdi, r12
+    mov rsi, r14
+    lea rdx, [abs txn_generation]
+    cmp qword [abs txn_existing], 0
+    jne .txn_existing_generation
+    call flashkv_generation_reserve_at
+    jmp .txn_generation_done
+.txn_existing_generation:
+    call flashkv_generation_reserve_existing_at
+.txn_generation_done:
+    test rax, rax
+    js .txn_return
+
+    mov rdi, r13
+    mov esi, 1
+    mov edx, 128
+    mov ecx, 524288
+    lea r8, [abs first_slot]
+    lea r9, [abs slot_count]
+    call flashkv_slot_reserve_append
+    test rax, rax
+    js .txn_return
+
+    ; Record identity = generation + session + fingerprint + logical block 7.
+    mov rax, [abs txn_generation]
+    mov [abs txn_record_metadata], rax
+    lea rdi, [abs txn_record_metadata + 8]
+    mov rsi, r14
+    mov ecx, 16
+    cld
+    rep movsb
+    lea rdi, [abs txn_record_metadata + 24]
+    lea rsi, [abs txn_fingerprint]
+    mov ecx, 32
+    rep movsb
+    mov qword [abs txn_record_metadata + 56], 7
+
+    lea rdi, [abs txn_record]
+    lea rsi, [abs txn_payload]
+    mov edx, 4
+    lea rcx, [abs txn_record_metadata]
+    call flashkv_record_build
+    test rax, rax
+    js .txn_return
+
+    mov rdi, r13
+    lea rsi, [abs txn_record]
+    mov rdx, [abs first_slot]
+    shl rdx, 12
+    mov ecx, 524288
+    call flashkv_record_commit
+    test rax, rax
+    js .txn_return
+
+    ; Manifest metadata and its single inventory entry mirror the record.
+    mov rax, [abs txn_generation]
+    mov [abs txn_manifest_metadata], rax
+    lea rdi, [abs txn_manifest_metadata + 8]
+    mov rsi, r14
+    mov ecx, 16
+    rep movsb
+    lea rdi, [abs txn_manifest_metadata + 24]
+    lea rsi, [abs txn_fingerprint]
+    mov ecx, 32
+    rep movsb
+    mov dword [abs txn_manifest_metadata + 56], 1
+    mov dword [abs txn_manifest_metadata + 60], 1
+    mov qword [abs txn_manifest_metadata + 64], 4
+
+    mov qword [abs txn_entry], 7
+    mov rax, [abs first_slot]
+    mov [abs txn_entry + 8], rax
+    mov dword [abs txn_entry + 16], 4
+    mov dword [abs txn_entry + 20], 0
+
+    lea rdi, [abs txn_manifest_buffer]
+    mov esi, 4096
+    lea rdx, [abs txn_manifest_metadata]
+    lea rcx, [abs txn_entry]
+    mov r8d, 1
+    call flashkv_manifest_build
+    test rax, rax
+    js .txn_return
+    mov [abs txn_manifest_length], rax
+
+    mov rdi, r12
+    mov rsi, [abs txn_temp_ptr]
+    mov rdx, r15
+    lea rcx, [abs txn_manifest_buffer]
+    mov r8, [abs txn_manifest_length]
+    call flashkv_manifest_publish_at
+.txn_return:
+    add rsp, 8
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 ; Shared one-shot syscall injector for allocator and positional-I/O test builds.
 ; fault_kind: 1=EINTR, 2=EIO, 3=2-byte short pwrite, 4=ENOSPC.
 flashkv_allocation_test_syscall:
@@ -1309,6 +1575,18 @@ test_dir_name: db "flashkv-allocation-ledger-test-", "00000000", 0
 SECTION .rodata
 lock_name: db "flashkv-allocation-ledger-test.lock", 0
 data_name: db "flashkv-allocation-ledger-test.data", 0
+txn_journal_a: db "g-101112131415161718191a1b1c1d1e1f.log", 0
+txn_journal_b: db "g-202122232425262728292a2b2c2d2e2f.log", 0
+txn_manifest_a1: db "s-101112131415161718191a1b1c1d1e1f-g-0000000000000001.mf1", 0
+txn_manifest_a2: db "s-101112131415161718191a1b1c1d1e1f-g-0000000000000002.mf1", 0
+txn_manifest_b1: db "s-202122232425262728292a2b2c2d2e2f-g-0000000000000001.mf1", 0
+txn_temp_a1: db "txn-a1.tmp", 0
+txn_temp_a2: db "txn-a2.tmp", 0
+txn_temp_b1: db "txn-b1.tmp", 0
+txn_session_a: db 0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f
+txn_session_b: db 0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f
+txn_fingerprint: times 32 db 0x5a
+txn_payload: db "KV!!"
 journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
 fault_journal_name: db "g-102132435465768798a9bacbdcedfe0f.log", 0
 empty_journal_name: db "g-a0a1a2a3a4a5a6a7a8a9aaabacadaeaf.log", 0
@@ -1341,3 +1619,19 @@ journal_saved: resb 64
 fault_syscall: resq 1
 fault_kind: resq 1
 test_stage: resd 1
+txn_generation: resq 1
+txn_existing: resq 1
+txn_temp_ptr: resq 1
+txn_manifest_length: resq 1
+txn_record_metadata: resb 64
+txn_manifest_metadata: resb 72
+txn_entry: resb 24
+txn_record: resb 4096
+txn_manifest_buffer: resb 4096
+txn_dirents: resb 4096
+txn_identity: resb 24
+txn_record_scratch: resb 4096
+txn_bitmap: resb 16
+txn_candidates: resb 4 * 96
+txn_candidate_count: resq 1
+txn_scan_config: resb 112
