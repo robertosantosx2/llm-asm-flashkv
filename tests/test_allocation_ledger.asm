@@ -503,6 +503,31 @@ _start:
     cmp [abs generation], rax
     jne .fail_data
 
+    ; An existing but empty journal is also corruption, not generation zero.
+    mov rdi, r12
+    lea rsi, [abs empty_journal_name]
+    mov edx, O_RDWR | O_CREAT | O_EXCL
+    mov ecx, 0o600
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs empty_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_existing_at
+    cmp rax, -EUCLEAN
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+
     mov dword [abs test_stage], 30
     ; A valid-CRC UINT64_MAX generation must fail with -EOVERFLOW and leave
     ; the output sentinel untouched (rather than wrapping to generation zero).
@@ -994,6 +1019,13 @@ _start:
     js .fail_dir
     mov eax, SYS_unlinkat
     mov edi, r12d
+    lea rsi, [abs empty_journal_name]
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .fail_dir
+    mov eax, SYS_unlinkat
+    mov edi, r12d
     lea rsi, [abs lock_name]
     xor edx, edx
     syscall
@@ -1039,6 +1071,11 @@ _start:
     mov eax, SYS_unlinkat
     mov edi, r12d
     lea rsi, [abs fault_journal_name]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [abs empty_journal_name]
     xor edx, edx
     syscall
     mov eax, SYS_unlinkat
@@ -1274,6 +1311,9 @@ lock_name: db "flashkv-allocation-ledger-test.lock", 0
 data_name: db "flashkv-allocation-ledger-test.data", 0
 journal_name: db "g-00112233445566778899aabbccddeeff.log", 0
 fault_journal_name: db "g-102132435465768798a9bacbdcedfe0f.log", 0
+empty_journal_name: db "g-a0a1a2a3a4a5a6a7a8a9aaabacadaeaf.log", 0
+empty_session_id: db 0xa0,0xa1,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7
+                  db 0xa8,0xa9,0xaa,0xab,0xac,0xad,0xae,0xaf
 fault_session_id: db 0x10,0x21,0x32,0x43,0x54,0x65,0x76,0x87
                   db 0x98,0xa9,0xba,0xcb,0xdc,0xed,0xfe,0x0f
 limit_journal_name: db "g-ffeeddccbbaa99887766554433221100.log", 0
