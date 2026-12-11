@@ -16,6 +16,7 @@ GLOBAL flashkv_writer_lock_at
 GLOBAL flashkv_writer_unlock
 GLOBAL flashkv_slot_reserve_append
 GLOBAL flashkv_generation_reserve_at
+GLOBAL flashkv_generation_validate_at
 
 %define SYS_close       3
 %define SYS_fstat       5
@@ -551,5 +552,178 @@ flashkv_generation_reserve_at:
     pop     rbx
     ret
 .gen_invalid:
+    mov     rax, -EINVAL
+    ret
+
+
+; Read-only validation for a session that is already known to exist.
+; Unlike reserve_at, this routine never creates a missing journal. It accepts
+; only a bounded journal with valid complete records and a repairable partial
+; tail; out_last_generation is written only after full validation and close.
+; flashkv_generation_validate_at(rdi=dirfd, rsi=session_id[16],
+;                                rdx=out_last_generation) -> 0 or -errno.
+flashkv_generation_validate_at:
+    test    rdi, rdi
+    js      .validate_invalid
+    test    rsi, rsi
+    jz      .validate_invalid
+    test    rdx, rdx
+    jz      .validate_invalid
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    sub     rsp, 320
+    mov     r12, rdi                ; trusted directory fd
+    mov     r13, rsi                ; expected session ID
+    mov     r14, rdx                ; output last generation
+    lea     r15, [rsp + 224]        ; canonical journal basename
+    mov     qword [rsp + 288], 0    ; last generation
+    mov     qword [rsp + 304], 0    ; record index
+
+    ; Construct the exact g-<32 lowercase hex>.log basename.
+    mov     byte [r15], 'g'
+    mov     byte [r15 + 1], '-'
+    xor     ecx, ecx
+.validate_name_loop:
+    mov     rdx, rcx
+    shr     rdx, 1
+    movzx   eax, byte [r13 + rdx]
+    test    cl, 1
+    jnz     .validate_low_nibble
+    shr     al, 4
+    jmp     .validate_nibble
+.validate_low_nibble:
+    and     al, 0x0f
+.validate_nibble:
+    cmp     al, 9
+    ja      .validate_alpha_digit
+    add     al, '0'
+    jmp     .validate_store_digit
+.validate_alpha_digit:
+    add     al, 'a' - 10
+.validate_store_digit:
+    mov     [r15 + rcx + 2], al
+    inc     ecx
+    cmp     ecx, 32
+    jne     .validate_name_loop
+    mov     dword [r15 + 34], 0x676f6c2e
+    mov     byte [r15 + 38], 0
+
+    ; Read-only open: ENOENT is preserved so callers cannot confuse a missing
+    ; existing-session journal with a new session's first reservation.
+    mov     rdi, r12
+    mov     rsi, r15
+    xor     edx, edx                ; O_RDONLY
+    xor     ecx, ecx
+    call    flashkv_open_regular_at
+    test    rax, rax
+    js      .validate_return
+    mov     rbx, rax
+
+.validate_fstat:
+    mov     eax, SYS_fstat
+    mov     edi, ebx
+    mov     rsi, rsp
+    FLASHKV_ALLOC_SYSCALL
+    test    rax, rax
+    jns     .validate_fstat_ok
+    cmp     rax, -EINTR
+    je      .validate_fstat
+    jmp     .validate_close_error
+.validate_fstat_ok:
+    mov     r15, [rsp + 48]         ; signed st_size
+    test    r15, r15
+    js      .validate_corrupt
+    cmp     r15, GEN_JOURNAL_MAX_BYTES
+    jae     .validate_too_big
+    mov     rax, r15
+    shr     rax, 6
+    mov     [rsp + 312], rax       ; complete record count
+
+.validate_read_loop:
+    mov     rax, [rsp + 304]
+    cmp     rax, [rsp + 312]
+    jae     .validate_read_done
+    shl     rax, 6
+    mov     rdi, rbx
+    lea     rsi, [rsp + 160]
+    mov     edx, GEN_BYTES
+    mov     rcx, rax
+    call    flashkv_pread_full
+    cmp     rax, GEN_BYTES
+    jne     .validate_io_error
+
+    mov     rax, 0x00314e4547564b46
+    cmp     [rsp + 160], rax
+    jne     .validate_corrupt
+    cmp     dword [rsp + 168], 1
+    jne     .validate_corrupt
+    cmp     dword [rsp + 172], GEN_BYTES
+    jne     .validate_corrupt
+    mov     rsi, r13
+    lea     rdi, [rsp + 176]
+    mov     ecx, 16
+    cld
+    repe cmpsb
+    jne     .validate_corrupt
+    mov     rax, [rsp + 200]
+    or      rax, [rsp + 208]
+    test    rax, rax
+    jnz     .validate_corrupt
+    cmp     dword [rsp + 220], 0
+    jne     .validate_corrupt
+    mov     eax, [rsp + 216]
+    mov     [rsp + 280], eax
+    mov     dword [rsp + 216], 0
+    lea     rdi, [rsp + 160]
+    mov     esi, GEN_BYTES
+    call    flashkv_crc32c
+    cmp     eax, [rsp + 280]
+    jne     .validate_corrupt
+    mov     rax, [rsp + 192]
+    test    rax, rax
+    jz      .validate_corrupt
+    cmp     rax, [rsp + 288]
+    jbe     .validate_corrupt
+    mov     [rsp + 288], rax
+    inc     qword [rsp + 304]
+    jmp     .validate_read_loop
+
+.validate_read_done:
+    mov     rdi, rbx
+    call    flashkv_close
+    test    rax, rax
+    js      .validate_return
+    mov     rax, [rsp + 288]
+    mov     [r14], rax
+    xor     eax, eax
+    jmp     .validate_return
+
+.validate_io_error:
+    test    rax, rax
+    js      .validate_close_error
+    mov     rax, -EIO
+    jmp     .validate_close_error
+.validate_corrupt:
+    mov     rax, -EUCLEAN
+    jmp     .validate_close_error
+.validate_too_big:
+    mov     rax, -E2BIG
+.validate_close_error:
+    mov     [rsp + 280], rax
+    mov     rdi, rbx
+    call    flashkv_close
+    mov     rax, [rsp + 280]
+.validate_return:
+    add     rsp, 320
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+.validate_invalid:
     mov     rax, -EINVAL
     ret
