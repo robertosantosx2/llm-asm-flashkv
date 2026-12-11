@@ -1,6 +1,6 @@
 # Crash-safe append-only allocation ledger v1 — design proposal
 
-Status: **v1 NASM implementation present in PR #14; acceptance remains incomplete**. The current implementation includes global non-blocking `flock`, append-only physical extent reservation, per-session CRC-32C generation journals, torn-tail repair, cross-process lock contention/owner-death tests, multi-session disjoint-range tests, complete-record magic/CRC and CRC-recomputed semantic corruption checks, plus test-only injection for directory `fsync`, `fstat`, `ftruncate`, `pwrite` errors, `fdatasync` errors, `EINTR`, and short writes. It is not yet accepted: end-to-end record/manifest transaction proof remains outstanding. Keep PR #14 in draft.
+Status: **v1 NASM implementation and end-to-end acceptance suite present in draft PR #14**. The implementation includes global non-blocking `flock`, append-only physical extent reservation, per-session CRC-32C generation journals, torn-tail repair, read-only existing-session validation, fail-closed missing/empty/corrupt journal handling, cross-process lock contention/owner-death tests, semantic corruption checks, and test-only injection for directory `fsync`, `fstat`, `ftruncate`, `pwrite`, `fdatasync`, `EINTR`, and short writes. The integrated transaction suite commits records and manifests for two sessions and multiple generations, exercises aborted reservations and failed sync, and verifies read-only recovery. GitHub CI run [#48876059536](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48876059536) passed all 14 executables and static ELF checks. Targeted MSI validation is the remaining qualification step; keep PR #14 open and draft.
 
 Tracking issue: [#10 — Define crash-safe global slot and generation allocation](https://github.com/robertosantosx2/llm-asm-flashkv/issues/10). This is a blocking prerequisite for coordinator issue [#8](https://github.com/robertosantosx2/llm-asm-flashkv/issues/8).
 
@@ -120,7 +120,7 @@ Allocator initialization validates the journals and derives the physical high-wa
 
 ## 8. Required tests
 
-Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). Passing CI is necessary but does not close this issue; the remaining acceptance items below must be implemented and pass before the PR can be considered complete.
+Current coverage is tracked in [PR #14](https://github.com/robertosantosx2/llm-asm-flashkv/pull/14). The GitHub acceptance suite now includes the integrated record/manifest transaction test; targeted MSI validation and review remain before this draft PR can be considered for merge.
 
 - Two sessions and multiple generations never share physical slots.
 - A later failed park cannot corrupt an older committed generation.
