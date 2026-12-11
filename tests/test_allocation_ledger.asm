@@ -25,6 +25,7 @@ GLOBAL _start
 %define O_DIRECTORY 0x10000
 %define EBUSY         16
 %define EIO            5
+%define EOVERFLOW     75
 %define E2BIG          7
 %define EUCLEAN       117
 
@@ -440,6 +441,56 @@ _start:
     cmp qword [abs generation], 4
     jne .fail_data
 
+    ; A valid-CRC UINT64_MAX generation must fail with -EOVERFLOW and leave
+    ; the output sentinel untouched (rather than wrapping to generation zero).
+    mov rdi, r12
+    lea rsi, [abs fault_journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .fail_data
+    mov r15, rax
+    mov rdi, r15
+    lea rsi, [abs journal_work]
+    mov edx, 64
+    mov ecx, 192
+    call flashkv_pread_full
+    cmp rax, 64
+    jne .fail_fault_journal
+    mov qword [abs journal_work + 32], -1
+    mov dword [abs journal_work + 56], 0
+    lea rdi, [abs journal_work]
+    mov esi, 64
+    call flashkv_crc32c
+    mov [abs journal_work + 56], eax
+    mov rdi, r15
+    lea rsi, [abs journal_work]
+    mov edx, 64
+    mov ecx, 192
+    call flashkv_pwrite_full
+    cmp rax, 64
+    jne .fail_fault_journal
+    mov rdi, r15
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .fail_fault_journal
+    mov rdi, r15
+    call flashkv_close
+    test rax, rax
+    jnz .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs fault_session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EOVERFLOW
+    jne .fail_data
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .fail_data
+
     ; Reserve generations 1 and 2 for one exact 16-byte session identity.
     mov rdi, r12
     lea rsi, [abs session_id]
@@ -779,6 +830,10 @@ _start:
     xor edi, edi
     jmp .exit
 
+.fail_fault_journal:
+    mov rdi, r15
+    call flashkv_close
+    jmp .fail_data
 .fail_journal:
     mov rdi, r15
     call flashkv_close
