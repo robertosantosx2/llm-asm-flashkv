@@ -341,7 +341,6 @@ flashkv_generation_reserve_at:
     mov     rbx, rax
 .gen_sync_dir:
     ; Every opener confirms the journal directory entry is durable.
- .gen_sync_dir:
     mov     eax, SYS_fsync
     mov     edi, r12d
     syscall
@@ -351,7 +350,6 @@ flashkv_generation_reserve_at:
     je      .gen_sync_dir
     jmp     .gen_close_error
 
-.gen_stat:
 .gen_fstat:
     mov     eax, SYS_fstat
     mov     edi, ebx
