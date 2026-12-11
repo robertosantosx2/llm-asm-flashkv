@@ -234,6 +234,24 @@ cmp rax, -EINVAL
 jne .fail
 cmp qword [rel error_out], 0x12345678
 jne .fail
+    ; Geometry whose byte stride overflows must fail before touching buffers.
+sub rsp, 32
+mov qword [rsp], 1
+mov qword [rsp + 8], 0xffffffffffffffff
+lea rax, [rel error_out]
+mov [rsp + 16], rax
+lea rdi, [rel k_source]
+lea rsi, [rel k_packed]
+mov edx, 1
+mov ecx, 1
+mov r8, -1
+mov r9d, 1
+call flashkv_qwen3_fastq8_pack_tensor
+add rsp, 32
+cmp rax, -75
+jne .fail
+cmp qword [rel error_out], 0x12345678
+jne .fail
     xor edi, edi
 jmp .exit
 .fail:
