@@ -86,9 +86,10 @@ flashkv_allocator_reserve_slots:
     cmp     rax, r14
     ja      .invalid_stack
 
-    ; extent = end_slot * 4096; require signed off_t and configured limit.
+    ; extent = end_slot * 4096; pre-check before shifting to prevent wrap.
+    cmp     rax, 0x0007ffffffffffff ; INT64_MAX / 4096
+    ja      .overflow
     shl     rax, 12
-    jc      .overflow
     test    rax, rax
     js      .overflow
     cmp     rax, r15
