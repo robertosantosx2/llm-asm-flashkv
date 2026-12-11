@@ -1,6 +1,6 @@
 # Allocation ledger v1 — syscall and binary ABI
 
-Status: frozen v1 implementation contract. NASM implementation is in PR #14; issue #10 remains open until the required cross-process, corruption, and fault-injection tests pass. Refines docs/ALLOCATION_LEDGER.md.
+Status: frozen v1 implementation contract. NASM implementation and the first syscall-fault matrix are in PR #14; issue #10 remains open for generation-overflow, sparse/limit boundary, and end-to-end record/manifest acceptance. Refines docs/ALLOCATION_LEDGER.md.
 
 ## 1. Calling convention and exports
 
@@ -72,7 +72,7 @@ Next generation = max(valid generations)+1, or 1 for empty journal. Checked unsi
 
 ## 6. Required fault tests
 
-EINTR, lock EAGAIN/EBUSY, fstat error, negative/oversized st_size, ftruncate failure, fdatasync failure, exact/short pwrite, generation CRC/identity/order corruption (including valid-CRC semantic mutations of version, record size, identity, reserved fields, zero generation, and duplicate/decreasing generation), partial tail repair, directory fsync failure on journal creation, lock release after child death, sparse extent, exact configured limits, UINT64_MAX generation overflow, and arithmetic overflow. Test hooks exist only in test builds; production code uses direct syscalls.
+Lock EAGAIN/EBUSY, allocator fstat error, negative/oversized st_size, ftruncate failure, fdatasync failure, directory fsync failure, pwrite EIO/EINTR/short write, generation CRC/identity/order corruption (including valid-CRC semantic mutations of version, record size, identity, reserved fields, zero generation, and duplicate/decreasing generation), partial tail repair, directory fsync failure on journal creation, lock release after child death, sparse extent, exact configured limits, UINT64_MAX generation overflow, and arithmetic overflow. Test hooks exist only in test builds; production code uses direct syscalls.
 
 ## 7. Explicit scope
 
