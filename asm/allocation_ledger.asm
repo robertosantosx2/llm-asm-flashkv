@@ -219,7 +219,9 @@ flashkv_slot_reserve_append:
     js      .slot_too_big
     cmp     rax, [rsp + 48]
     jbe     .slot_corrupt
-    mov     rsi, rax
+    mov     [rsp + 136], rax       ; preserve target extent across EINTR
+.slot_truncate:
+    mov     rsi, [rsp + 136]
     mov     edi, r12d
     mov     eax, SYS_ftruncate
     syscall
@@ -228,15 +230,6 @@ flashkv_slot_reserve_append:
     cmp     rax, -EINTR
     je      .slot_truncate
     jmp     .slot_return
-.slot_truncate:
-    mov     rsi, rax                 ; overwritten below by recomputing end extent
-    mov     rax, rbx
-    add     rax, r13
-    shl     rax, 12
-    mov     rsi, rax
-    mov     edi, r12d
-    mov     eax, SYS_ftruncate
-    jmp     .slot_truncate
 .slot_sync:
     mov     eax, SYS_fdatasync
     mov     edi, r12d
@@ -348,11 +341,15 @@ flashkv_generation_reserve_at:
     mov     rbx, rax
 .gen_sync_dir:
     ; Every opener confirms the journal directory entry is durable.
+ .gen_sync_dir:
     mov     eax, SYS_fsync
     mov     edi, r12d
     syscall
     test    rax, rax
-    js      .gen_close_error
+    jns     .gen_stat
+    cmp     rax, -EINTR
+    je      .gen_sync_dir
+    jmp     .gen_close_error
 
 .gen_stat:
 .gen_fstat:
