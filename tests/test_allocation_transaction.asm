@@ -112,6 +112,12 @@ _start:
     js .fail_unlock
     mov r14, rax
     mov [abs data_fd], r14
+    ; Persist the newly created managed data-file directory entry.
+    mov eax, 74
+    mov edi, r12d
+    syscall
+    test rax, rax
+    js .fail_data
 
     ; Commit session A generation 1 into slot 0.
     lea rax, [abs session_a]
@@ -241,6 +247,13 @@ _start:
     mov rdi, r14
     lea rsi, [abs record_scratch]
     mov edx, 4 * 4096
+    mov ecx, FILE_LIMIT
+    call flashkv_record_load
+    cmp rax, -EBADMSG
+    jne .fail_data
+    mov rdi, r14
+    lea rsi, [abs record_scratch]
+    mov edx, 5 * 4096
     mov ecx, FILE_LIMIT
     call flashkv_record_load
     cmp rax, -EBADMSG
@@ -385,7 +398,7 @@ _start:
     cmp rax, -ENOENT
     jne .fail_data
 
-    ; The scanner did not mutate the data-file extent or allocation journals.
+    ; The scanner did not mutate the data-file extent; journal state is checked below.
     mov eax, SYS_fstat
     mov edi, r14d
     lea rsi, [abs stat_buf]
