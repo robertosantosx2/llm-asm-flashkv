@@ -307,6 +307,18 @@ _start:
 
     ; Reserve generations 1 and 2, then validate the journal read-only.
     mov     qword [out_generation], -1
+    mov     dword [fault_syscall], 74
+    mov     dword [fault_kind], 3
+    mov     rdi, r12
+    lea     rsi, [session_id]
+    lea     rdx, [out_generation]
+    call    flashkv_generation_reserve_at
+    cmp     rax, -EIO
+    jne     .fail
+    cmp     qword [out_generation], -1
+    jne     .fail
+    mov     dword [fault_syscall], 74
+    mov     dword [fault_kind], 1
     mov     rdi, r12
     lea     rsi, [session_id]
     lea     rdx, [out_generation]
