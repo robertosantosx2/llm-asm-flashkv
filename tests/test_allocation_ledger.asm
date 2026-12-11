@@ -476,6 +476,52 @@ _start:
     cmp [abs generation], rax
     jne .fail_data
 
+    ; Semantic corruption matrix with valid recomputed CRC32C.
+    mov rdi, r12
+    mov esi, 0
+    mov edx, 8
+    mov ecx, 1
+    call test_corrupt_record
+    test eax, eax
+    jnz .fail_data
+    mov rdi, r12
+    mov esi, 0
+    mov edx, 12
+    mov ecx, 1
+    call test_corrupt_record
+    test eax, eax
+    jnz .fail_data
+    mov rdi, r12
+    mov esi, 0
+    mov edx, 16
+    mov ecx, 1
+    call test_corrupt_record
+    test eax, eax
+    jnz .fail_data
+    mov rdi, r12
+    mov esi, 0
+    mov edx, 40
+    mov ecx, 1
+    call test_corrupt_record
+    test eax, eax
+    jnz .fail_data
+    ; First record generation 1 -> 0.
+    mov rdi, r12
+    mov esi, 0
+    mov edx, 32
+    mov ecx, 1
+    call test_corrupt_record
+    test eax, eax
+    jnz .fail_data
+    ; Second record generation 2 -> 1 (duplicate/decreasing).
+    mov rdi, r12
+    mov esi, 64
+    mov edx, 32
+    mov ecx, 3
+    call test_corrupt_record
+    test eax, eax
+    jnz .fail_data
+
     ; Cleanup only files owned by this test; release lock first.
     mov rdi, r14
     call flashkv_close
@@ -577,6 +623,111 @@ _start:
     syscall
     ud2
 
+; Mutate one byte of a complete record, recompute its CRC, require -EUCLEAN
+; with an unchanged output sentinel, then restore the original 64-byte record.
+; Inputs: rdi=dirfd, esi=file offset, edx=record byte offset, ecx=xor mask.
+; Returns eax=0 on success, 1 on any failed assertion or I/O operation.
+test_corrupt_record:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12, rdi
+    mov r13d, esi
+    mov r14d, edx
+    mov r15d, ecx
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .tcr_fail
+    mov rbx, rax
+    mov rdi, rbx
+    lea rsi, [abs journal_work]
+    mov edx, 64
+    mov ecx, r13d
+    call flashkv_pread_full
+    cmp rax, 64
+    jne .tcr_close_fail
+    lea rsi, [abs journal_work]
+    lea rdi, [abs journal_saved]
+    mov ecx, 64
+    cld
+    rep movsb
+    xor byte [abs journal_work + r14], r15b
+    mov dword [abs journal_work + 56], 0
+    lea rdi, [abs journal_work]
+    mov esi, 64
+    call flashkv_crc32c
+    mov [abs journal_work + 56], eax
+    mov rdi, rbx
+    lea rsi, [abs journal_work]
+    mov edx, 64
+    mov ecx, r13d
+    call flashkv_pwrite_full
+    cmp rax, 64
+    jne .tcr_close_fail
+    mov rdi, rbx
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .tcr_close_fail
+    mov rdi, rbx
+    call flashkv_close
+    test rax, rax
+    jnz .tcr_fail
+    mov rax, 0xeeeeeeeeeeeeeeee
+    mov [abs generation], rax
+    mov rdi, r12
+    lea rsi, [abs session_id]
+    lea rdx, [abs generation]
+    call flashkv_generation_reserve_at
+    cmp rax, -EUCLEAN
+    jne .tcr_fail
+    mov rax, 0xeeeeeeeeeeeeeeee
+    cmp [abs generation], rax
+    jne .tcr_fail
+    ; Restore the original valid record so the next independent case starts clean.
+    mov rdi, r12
+    lea rsi, [abs journal_name]
+    mov edx, O_RDWR
+    xor ecx, ecx
+    call flashkv_open_regular_at
+    test rax, rax
+    js .tcr_fail
+    mov rbx, rax
+    mov rdi, rbx
+    lea rsi, [abs journal_saved]
+    mov edx, 64
+    mov ecx, r13d
+    call flashkv_pwrite_full
+    cmp rax, 64
+    jne .tcr_close_fail
+    mov rdi, rbx
+    call flashkv_fdatasync
+    test rax, rax
+    jnz .tcr_close_fail
+    mov rdi, rbx
+    call flashkv_close
+    test rax, rax
+    jnz .tcr_fail
+    xor eax, eax
+    jmp .tcr_return
+.tcr_close_fail:
+    mov rdi, rbx
+    call flashkv_close
+.tcr_fail:
+    mov eax, 1
+.tcr_return:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 SECTION .rodata
 tmp_dir: db "/tmp", 0
 
@@ -606,3 +757,5 @@ stat_buf: resb 144
 wait_status: resd 1
 marker_readback: resq 1
 corrupt_byte: resb 1
+journal_work: resb 64
+journal_saved: resb 64
