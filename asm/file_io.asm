@@ -20,10 +20,6 @@ GLOBAL flashkv_pwrite_full
 EXTERN flashkv_test_syscall
 %endif
 
-%ifdef FLASHKV_TEST_SYSCALL_HOOKS
-EXTERN flashkv_test_syscall
-%endif
-
 %define SYS_pread64    17
 %define SYS_pwrite64   18
 %define SYS_fdatasync  75
