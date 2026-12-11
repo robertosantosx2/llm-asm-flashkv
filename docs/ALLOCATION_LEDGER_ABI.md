@@ -1,6 +1,6 @@
 # Allocation ledger v1 — syscall and binary ABI
 
-Status: ABI proposal for review; implementation has not started. Refines docs/ALLOCATION_LEDGER.md.
+Status: frozen v1 implementation contract. NASM implementation is in PR #14; issue #10 remains open until the required cross-process, corruption, and fault-injection tests pass. Refines docs/ALLOCATION_LEDGER.md.
 
 ## 1. Calling convention and exports
 
