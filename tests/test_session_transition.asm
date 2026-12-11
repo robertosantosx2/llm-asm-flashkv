@@ -109,7 +109,12 @@ _start:
 
     xor     edi, edi
     jmp     .exit
-.fail_1: mov edi, 1
+.fail_1:
+    cmp rax, -EINVAL
+    je .fail_12
+    cmp rax, -ESTALE
+    je .fail_13
+    mov edi, 14
     jmp .fail
 .fail_2: mov edi, 2
     jmp .fail
@@ -131,6 +136,12 @@ _start:
     jmp .fail
 .fail_11: mov edi, 11
     jmp .fail
+.fail_12: mov edi, 12
+    jmp .fail
+.fail_13: mov edi, 13
+    jmp .fail
+.fail_14: mov edi, 14
+    jmp .fail
 .fail:
     ; Emit a compact stage marker so CI logs identify the first bad assertion.
     mov     r12d, edi
@@ -140,6 +151,10 @@ _start:
     lea     rsi, [rel fail_messages]
     add     rsi, r10
     mov     edx, 8
+    cmp     r12d, 12
+    jb      .write_message
+    sub     edx, 1
+.write_message:
     mov     edi, 2
     mov     eax, 1
     syscall
@@ -163,6 +178,9 @@ fail_messages:
     db "FAIL 09", 10
     db "FAIL 10", 10
     db "FAIL 11", 10
+    db "RET EINVAL", 10
+    db "RET ESTALE", 10
+    db "RET OTHER ", 10
 expected_matrix:
     db 0,1,0,0,0,0,0,0,0,0,0
     db 1,0,1,0,0,0,0,0,1,0,0
