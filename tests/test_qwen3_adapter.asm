@@ -198,7 +198,7 @@ inc r8d
 jmp .restore_heads
 .error_cases:
     ; Capacity error must not publish the output-length sentinel.
-mov qword [rel error_out], 0xfeedface
+mov qword [rel error_out], 0x12345678
 sub rsp, 32
 mov qword [rsp], 3
 mov qword [rsp + 8], 95
@@ -214,7 +214,7 @@ call flashkv_qwen3_fastq8_pack_tensor
 add rsp, 32
 cmp rax, -ENOSPC
 jne .fail
-cmp qword [rel error_out], 0xfeedface
+cmp qword [rel error_out], 0x12345678
 jne .fail
     ; Invalid valid-position bound also preserves the output sentinel.
 sub rsp, 32
@@ -232,7 +232,7 @@ call flashkv_qwen3_fastq8_pack_tensor
 add rsp, 32
 cmp rax, -EINVAL
 jne .fail
-cmp qword [rel error_out], 0xfeedface
+cmp qword [rel error_out], 0x12345678
 jne .fail
     xor edi, edi
 jmp .exit
@@ -251,7 +251,7 @@ SECTION .data
 k_out: dq 0
 v_out: dq 0
 restore_out: dq 0
-error_out: dq 0xfeedface
+error_out: dq 0x12345678
 SECTION .bss
 align 16
 k_source: resb 160
