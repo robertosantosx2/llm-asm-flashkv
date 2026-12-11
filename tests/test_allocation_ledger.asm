@@ -616,6 +616,7 @@ _start:
     mov rax, 0xbbbbbbbbbbbbbbbb
     cmp [abs slot_count], rax
     jne .fail_data
+    mov dword [abs test_stage], 0
 
     ; Reserve generations 1 and 2 for one exact 16-byte session identity.
     mov rdi, r12
