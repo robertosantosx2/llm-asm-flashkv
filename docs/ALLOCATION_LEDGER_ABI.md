@@ -37,6 +37,8 @@ After successful fdatasync the whole range is consumed forever, including after 
 
 ## 4. Per-session generation journal v1
 
+The v1 journal is bounded to 16 MiB (262,144 records). A larger journal fails closed with -EFBIG; v1 does not compact or rotate journals.
+
 For session ID 16 bytes, basename is `g-` + 32 lowercase hex digits + `.log` (38 bytes excluding NUL). Open relative to dirfd with O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC|O_NOFOLLOW, mode 0600; EEXIST reopens O_RDWR|O_CLOEXEC|O_NOFOLLOW. Validate regular file. New journal requires fsync(dirfd) before returning a generation.
 
 Each reservation is a fixed 64-byte little-endian record:
