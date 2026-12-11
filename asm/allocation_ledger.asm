@@ -314,9 +314,13 @@ flashkv_generation_reserve_at:
 .gen_low_nibble:
     and     al, 0x0f
 .gen_nibble:
-    lea     rdx, [rel hex_digits]
-    movzx   eax, al
-    mov     al, [rdx + rax]
+    cmp     al, 9
+    ja      .gen_alpha_digit
+    add     al, '0'
+    jmp     .gen_store_digit
+.gen_alpha_digit:
+    add     al, 'a' - 10
+.gen_store_digit:
     mov     [r15 + rcx + 2], al
     inc     ecx
     cmp     ecx, 32
@@ -351,7 +355,7 @@ flashkv_generation_reserve_at:
     mov     edi, r12d
     syscall
     test    rax, rax
-    jns     .gen_stat
+    jns     .gen_fstat
     cmp     rax, -EINTR
     je      .gen_sync_dir
     jmp     .gen_close_error
@@ -441,7 +445,8 @@ flashkv_generation_reserve_at:
     inc     rax
 .gen_build:
     ; Build canonical reservation record at stack offset 160.
-    mov     qword [rsp + 160], 0x00314e4547564b46
+    mov     rax, 0x00314e4547564b46
+    mov     [rsp + 160], rax
     mov     dword [rsp + 168], 1
     mov     dword [rsp + 172], GEN_BYTES
     mov     rsi, r13
@@ -516,6 +521,3 @@ flashkv_generation_reserve_at:
 .gen_invalid:
     mov     rax, -EINVAL
     ret
-
-SECTION .rodata
-hex_digits: db "0123456789abcdef"
