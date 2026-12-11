@@ -1,11 +1,10 @@
 ; Durable append-only physical slot reservation.
-; The data file is caller-opened and must be a managed regular file.
+; Caller MUST hold the global writer lock through all record writes and
+; manifest publication. Out parameters are unchanged on error.
 ;
 ; flashkv_slot_reserve_append(rdi=data_fd, rsi=requested_count,
 ;   rdx=max_slots_exclusive, rcx=max_file_bytes, r8=out_first_slot,
 ;   r9=out_count) -> 0 or -errno.
-; Caller MUST hold the global writer lock through all record writes and
-; manifest publication. Out parameters are unchanged on error.
 BITS 64
 DEFAULT REL
 GLOBAL flashkv_slot_reserve_append
@@ -15,6 +14,7 @@ GLOBAL flashkv_slot_reserve_append
 %define SYS_fdatasync   75
 %define S_IFMT          0xf000
 %define S_IFREG         0x8000
+%define EINTR           4
 %define EINVAL          22
 %define EFBIG           27
 %define ENOSPC          28
@@ -32,14 +32,16 @@ flashkv_slot_reserve_append:
     push    r13
     push    r14
     push    r15
-    sub     rsp, 160                 ; x86-64 struct stat scratch
-    mov     r12, rdi                ; fd
+    sub     rsp, 160                 ; struct stat scratch + locals
+    mov     r12, rdi                ; data fd
     mov     r13, rsi                ; requested count
     mov     r14, rdx                ; exclusive max slots
     mov     r15, rcx                ; max file bytes
     mov     [rsp + 144], r8         ; output first
     mov     [rsp + 152], r9         ; output count
 
+    test    r12d, r12d
+    js      .invalid
     test    r13, r13
     jz      .invalid
     test    r14, r14
@@ -58,7 +60,7 @@ flashkv_slot_reserve_append:
     cmp     qword [rsp + 152], 0
     je      .invalid
 
-    ; fstat(data_fd, &stat)
+.stat_retry:
     mov     eax, SYS_fstat
     mov     edi, r12d
     mov     rsi, rsp
@@ -67,8 +69,11 @@ flashkv_slot_reserve_append:
 %else
     syscall
 %endif
+    cmp     rax, -EINTR
+    je      .stat_retry
     test    rax, rax
     js      .return
+
     mov     eax, dword [rsp + STAT_MODE_OFF]
     and     eax, S_IFMT
     cmp     eax, S_IFREG
@@ -87,8 +92,8 @@ flashkv_slot_reserve_append:
     inc     rax
     jc      .overflow
 .aligned:
-    mov     rdx, rax                ; first_slot
-    add     rax, r13               ; exclusive end slot
+    mov     [rsp + 112], rax        ; immutable first slot
+    add     rax, r13                ; exclusive end slot
     jc      .overflow
     cmp     rax, r14
     ja      .no_space
@@ -102,18 +107,24 @@ flashkv_slot_reserve_append:
     ja      .no_space
     cmp     rax, rbx
     jbe     .corrupt_extent
+    mov     [rsp + 128], rax        ; durable end extent
 
     ; Extend then fdatasync. Never write records unless both succeed.
+.truncate_retry:
     mov     rdi, r12
-    mov     rsi, rax
+    mov     rsi, [rsp + 128]
     mov     eax, SYS_ftruncate
 %ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
     call    flashkv_allocator_test_syscall
 %else
     syscall
 %endif
+    cmp     rax, -EINTR
+    je      .truncate_retry
     test    rax, rax
     js      .return
+
+.sync_retry:
     mov     edi, r12d
     mov     eax, SYS_fdatasync
 %ifdef FLASHKV_TEST_ALLOCATOR_HOOKS
@@ -121,23 +132,20 @@ flashkv_slot_reserve_append:
 %else
     syscall
 %endif
+    cmp     rax, -EINTR
+    je      .sync_retry
     test    rax, rax
     js      .return
 
     ; Publish outputs only after the extent is durable.
-    ; Recompute first_slot from the original file size; syscall results may clobber RDX.
-    mov     rcx, rbx
-    shr     rcx, SLOT_SHIFT
-    test    rbx, SLOT_MASK
-    jz      .store_outputs
-    inc     rcx
-.store_outputs:
     mov     rdx, [rsp + 144]
-    mov     [rdx], rcx
+    mov     rax, [rsp + 112]
+    mov     [rdx], rax
     mov     rdx, [rsp + 152]
     mov     [rdx], r13
     xor     eax, eax
     jmp     .return
+
 .invalid:
     mov     rax, -EINVAL
     jmp     .return
