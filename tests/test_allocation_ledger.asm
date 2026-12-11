@@ -524,6 +524,7 @@ _start:
     jnz .semantic_failure
 
 .semantic_failure:
+    mov edi, eax
     add edi, 40
     jmp .exit
 
@@ -638,10 +639,12 @@ test_corrupt_record:
     push r13
     push r14
     push r15
+    sub rsp, 16
+    mov [rsp], ecx
     mov r12, rdi
     mov r13d, esi
     mov r14d, edx
-    mov r15d, ecx
+    mov r15d, 1
     mov rdi, r12
     lea rsi, [abs journal_name]
     mov edx, O_RDWR
@@ -664,7 +667,8 @@ test_corrupt_record:
     mov ecx, 64
     cld
     rep movsb
-    xor byte [abs journal_work + r14], r15b
+    mov al, [rsp]
+    xor byte [abs journal_work + r14], al
     mov dword [abs journal_work + 56], 0
     lea rdi, [abs journal_work]
     mov esi, 64
@@ -737,6 +741,7 @@ test_corrupt_record:
     jnz .tcr_return
     mov eax, 1
 .tcr_return:
+    add rsp, 16
     pop r15
     pop r14
     pop r13
