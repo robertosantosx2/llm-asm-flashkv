@@ -123,12 +123,7 @@ flashkv_slot_reserve_append:
     js      .return
 
     ; Publish outputs only after the extent is durable.
-    mov     rdx, [rsp + 144]
-    mov     rax, rdx                ; restore pointer below
-    mov     rdx, [rsp + 144]
-    mov     rax, [rsp + 144]
-    mov     rdx, [rsp + 152]
-    ; first_slot was in RDX before syscalls; recompute from old st_size.
+    ; Recompute first_slot from the original file size; syscall results may clobber RDX.
     mov     rcx, rbx
     shr     rcx, SLOT_SHIFT
     test    rbx, SLOT_MASK
