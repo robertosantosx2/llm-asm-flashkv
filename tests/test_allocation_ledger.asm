@@ -149,6 +149,20 @@ _start:
     cmp     qword [rel out_count], 2
     jne     .fail
 
+    ; Simulate a committed record in session A / generation 1 at physical slot 0.
+    ; Later reservations and aborted writes must never overwrite these bytes.
+    mov     rdi, r15
+    lea     rsi, [rel old_slot_expected]
+    mov     edx, 4096
+    xor     ecx, ecx
+    call    flashkv_pwrite_full
+    cmp     rax, 4096
+    jne     .fail
+    mov     rdi, r15
+    call    flashkv_fdatasync
+    test    rax, rax
+    jnz     .fail
+
     ; A second reservation starts after the durable high-water extent.
     mov     rdi, r15
     mov     esi, 1
@@ -390,6 +404,22 @@ _start:
     cmp     rax, -EBADMSG
     jne     .fail
 
+    ; Verify the earlier committed physical slot is byte-identical after all
+    ; subsequent reservations, a partial tail, and an injected failed park.
+    mov     rdi, r15
+    lea     rsi, [rel old_slot_snapshot]
+    mov     edx, 4096
+    xor     ecx, ecx
+    call    flashkv_pread_full
+    cmp     rax, 4096
+    jne     .fail
+    lea     rsi, [rel old_slot_expected]
+    lea     rdi, [rel old_slot_snapshot]
+    mov     ecx, 4096
+    cld
+    repe    cmpsb
+    jne     .fail
+
     ; Remove test journals. The permanent lock inode is intentionally retained.
     mov     eax, SYS_unlinkat
     mov     edi, r12d
@@ -508,6 +538,10 @@ corrupt_name:  db "g-11111111111111111111111111111111.log", 0
 memfd_name:    db "flashkv-allocation-test", 0
 session_id:    db 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 corrupt_session: times 16 db 0x11
+old_slot_expected: times 4096 db 0xa5
+
+SECTION .bss
+old_slot_snapshot: resb 4096
 
 SECTION .data
 fault_syscall: dd 0
