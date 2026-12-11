@@ -35,10 +35,6 @@ EXTERN flashkv_crc32c
 GLOBAL flashkv_manifest_build
 GLOBAL flashkv_manifest_validate
 GLOBAL flashkv_manifest_matches
-%ifdef FLASHKV_STANDALONE_OBJECT
-EXTERN flashkv_crc32c
-%endif
-
 
 %define MANIFEST_HEADER_BYTES 128
 %define MANIFEST_ENTRY_BYTES 24
