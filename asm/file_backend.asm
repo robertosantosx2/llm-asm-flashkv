@@ -64,6 +64,7 @@ flashkv_open_regular_at:
     or      r8, O_CLOEXEC | O_NOFOLLOW
 
     ; openat(dirfd, basename, flags, mode)
+.openat_retry:
     mov     eax, SYS_openat
     mov     rdx, r8
     mov     r10, r9
@@ -72,11 +73,14 @@ flashkv_open_regular_at:
     %else
     syscall
     %endif
+    cmp     rax, -4
+    je      .openat_retry
     test    rax, rax
     js      .return
     mov     ebx, eax
 
     ; fstat(fd, &stat)
+.fstat_retry:
     mov     eax, SYS_fstat
     mov     edi, ebx
     mov     rsi, rsp
@@ -85,6 +89,8 @@ flashkv_open_regular_at:
     %else
     syscall
     %endif
+    cmp     rax, -4
+    je      .fstat_retry
     test    rax, rax
     js      .close_and_return_error
 

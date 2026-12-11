@@ -1,6 +1,6 @@
 # Crash-safe append-only allocation ledger v1 — design proposal
 
-Status: **design proposal; no allocator or generation-ledger implementation yet**.
+Status: **v1 design frozen; implementation is being validated in the allocation-ledger implementation branch.**
 
 Tracking issue: [#10 — Define crash-safe global slot and generation allocation](https://github.com/robertosantosx2/llm-asm-flashkv/issues/10). This is a blocking prerequisite for coordinator issue [#8](https://github.com/robertosantosx2/llm-asm-flashkv/issues/8).
 
@@ -26,7 +26,7 @@ A separate open file description is required for each writer attempt. Acquire an
 
 The lock is held across generation reservation, physical extent reservation, record writes, record readback, and the final manifest publication attempt. It is released on every return path and automatically by the kernel when the process exits. The initial implementation is single-writer globally, even for different sessions.
 
-The exact lock syscall wrapper, lock-file creation durability, descriptor ownership, and close-error policy must be frozen in the ABI before implementation. Advisory locking protects cooperating FlashKV writers; the managed directory and data file must not be modified by non-cooperating processes.
+The exact lock syscall wrapper, lock-file creation durability, descriptor ownership, and close-error policy are frozen in docs/ALLOCATION_LEDGER_ABI.md. Each acquisition syncs the directory entry before taking flock; an existing lock inode is never unlinked or replaced. Advisory locking protects cooperating FlashKV writers; the managed directory and data file must not be modified by non-cooperating processes.
 
 ## 3. Physical slot high-water reservation
 
@@ -139,3 +139,7 @@ The append-only policy trades capacity efficiency for a much simpler proof: no o
 
 
 The callable x86-64 ABI, flock lifecycle, exact slot reservation syscall sequence, generation journal record layout, torn-tail repair rule, and fault-hook requirements are specified in [ALLOCATION_LEDGER_ABI.md](ALLOCATION_LEDGER_ABI.md).
+
+## 10. Implementation status
+
+The v1 NASM modules are `asm/file_lock.asm`, `asm/slot_allocator.asm`, and `asm/generation_ledger.asm`. The deterministic integration suite is `tests/test_allocation_ledger.asm`, included in `make check` and `make inspect`. The implementation remains provisional until GitHub Actions passes the new suite and the supported MSI filesystem is validated. No slot reuse, GC, or coordinator integration is implemented.
