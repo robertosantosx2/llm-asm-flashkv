@@ -14,8 +14,10 @@ GLOBAL flashkv_allocator_reserve_slots
 %define SYS_fdatasync   75
 %define SYS_ftruncate   77
 %define EINVAL          22
-%define EIO              5
 %define EOVERFLOW       75
+%define EINTR            4
+%define S_IFMT        0xf000
+%define S_IFREG       0x8000
 
 SECTION .text
 flashkv_allocator_reserve_slots:
@@ -42,16 +44,27 @@ flashkv_allocator_reserve_slots:
     mov     r13, rsi                 ; requested slots
     mov     r14, rdx                 ; max slots
     mov     r15, rcx                 ; max file bytes
+    test    r15, r15
+    js      .invalid_stack
     mov     [rsp + 144], r8          ; output first slot
     mov     [rsp + 152], r9          ; output count
 
     ; fstat(data_fd, stat). st_size is signed 64-bit at offset 48.
+.fstat_retry:
     mov     eax, SYS_fstat
     mov     edi, r12d
     mov     rsi, rsp
     syscall
+    cmp     rax, -EINTR
+    je      .fstat_retry
     test    rax, rax
     js      .return
+
+    ; Only managed regular files may be extended by this allocator.
+    mov     eax, dword [rsp + 24]
+    and     eax, S_IFMT
+    cmp     eax, S_IFREG
+    jne     .invalid_stack
 
     mov     rbx, [rsp + 48]
     test    rbx, rbx
@@ -82,16 +95,22 @@ flashkv_allocator_reserve_slots:
     ja      .invalid_stack
 
     ; Extend first, then force metadata/data extent before exposing the range.
+.ftruncate_retry:
     mov     rdi, r12
     mov     rsi, rax
     mov     eax, SYS_ftruncate
     syscall
+    cmp     rax, -EINTR
+    je      .ftruncate_retry
     test    rax, rax
     js      .return
 
+.fdatasync_retry:
     mov     edi, r12d
     mov     eax, SYS_fdatasync
     syscall
+    cmp     rax, -EINTR
+    je      .fdatasync_retry
     test    rax, rax
     js      .return
 
