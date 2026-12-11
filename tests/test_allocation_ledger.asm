@@ -218,6 +218,40 @@ _start:
     cmp     qword [out_first], 3
     jne     .fail
 
+    ; fstat and ftruncate errors fail closed and leave outputs untouched.
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    mov     [out_first], rax
+    mov     rax, 0xbbbbbbbbbbbbbbbb
+    mov     [out_count], rax
+    mov     dword [fault_syscall], 5
+    mov     dword [fault_kind], 3
+    mov     rdi, r15
+    mov     esi, 1
+    mov     edx, 8
+    mov     ecx, 32768
+    lea     r8, [out_first]
+    lea     r9, [out_count]
+    call    flashkv_slot_reserve_append
+    cmp     rax, -EIO
+    jne     .fail
+    mov     dword [fault_syscall], 77
+    mov     dword [fault_kind], 3
+    mov     rdi, r15
+    mov     esi, 1
+    mov     edx, 8
+    mov     ecx, 32768
+    lea     r8, [out_first]
+    lea     r9, [out_count]
+    call    flashkv_slot_reserve_append
+    cmp     rax, -EIO
+    jne     .fail
+    mov     rax, 0xaaaaaaaaaaaaaaaa
+    cmp     [out_first], rax
+    jne     .fail
+    mov     rax, 0xbbbbbbbbbbbbbbbb
+    cmp     [out_count], rax
+    jne     .fail
+
     ; fdatasync failure returns no slot range. ftruncate may have extended the
     ; file, so the next attempt derives the high-water mark from fstat.
     mov     rax, 0xaaaaaaaaaaaaaaaa
