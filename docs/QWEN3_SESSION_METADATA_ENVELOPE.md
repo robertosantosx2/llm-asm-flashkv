@@ -34,29 +34,38 @@ The v1 semantic contract includes:
 | n_kv_heads:u32 | Exact runtime KV-head count. |
 | head_dim:u32 | Exact runtime head dimension. |
 | max_seq:u32 | Effective configured context capacity, not a model-family default. |
-| chat_pos:u32 | Number of committed valid KV positions; must be <= max_seq. |
-| session_flags:u32 | Explicit bitset for audited opt_chat, opt_think, and opt_raw semantics. Unknown bits are rejected. |
-| temperature_f32_bits:u32 | Exact IEEE-754 binary32 bit pattern, not a decimal reformatting. |
-| top_p_f32_bits:u32 | Exact IEEE-754 binary32 bit pattern. |
-| sampling_mode:u32 | Explicit greedy/sampling mode. Unsupported modes fail closed. |
-| rng_algorithm_id:u32 | Stable identifier for the exact PRNG algorithm/state ABI. |
-| rng_state_len:u32 + rng_state[] | Opaque, pointer-free serialized PRNG state bytes; length bounded by the envelope format. |
+| chat_pos:u32 | Number of committed valid KV positions; for a parkable manifest-v1 snapshot, 1..max_seq. |
+| max_gen_tokens:u32 | Exact opt_max_tok limit governing the next generation turn. |
+| session_flags:u32 | Explicit bitset for opt_chat, opt_think, and opt_raw semantics. A resumable interactive chat requires opt_chat=1. Unknown bits are rejected. |
+| temperature_f32_bits:u32 | Exact IEEE-754 binary32 bit pattern of opt_temp. |
+| top_p_f32_bits:u32 | Exact IEEE-754 binary32 bit pattern of opt_topp. |
+| sampling_mode:u32 | Derived mode: greedy when opt_temp <= 0.0f; sampling when opt_temp > 0.0f. |
+| rng_algorithm_id:u32 | Stable identifier for the exact PRNG algorithm/state ABI below. |
+| rng_state:u64 | Exact current opt_rng state, not the original seed and not a pointer. |
 
-All integer fields are little-endian. Floating-point values are preserved as raw binary32 bits and validated for the supported finite/range constraints before restore. No pointer, virtual address, arena offset, file descriptor, thread ID, or process-local handle may be serialized.
+All integer fields are little-endian. Floating-point values are preserved as raw binary32 bits and validated for finite, supported semantic ranges before restore. No pointer, virtual address, arena offset, file descriptor, thread ID, or process-local handle may be serialized.
 
-## 3. PRNG gate — intentionally unresolved until source ABI is pinned
+## 3. Audited PRNG ABI
 
-The adapter audit established that saving only an RNG seed is insufficient; continuation requires the actual opt_rng state. It did not establish a stable, serializable PRNG state structure or algorithm identifier.
+The exact audited runtime source is robertosantosx2/llm.asm commit 677cd6c893ae884842c21d3776f44d4b0663148d:
 
-Consequently:
+- 01-qwen3-inference/main.asm stores opt_rng as one 64-bit state word. The --seed parser maps a zero seed to 1.
+- pick_next_token passes the address of opt_rng to sample_top_p only when opt_temp > 0.0f. Greedy argmax does not advance the PRNG.
+- shared/math.asm sample_top_p uses xorshift64* and writes the updated state back before converting the generated value to a 24-bit uniform sample.
 
-- The envelope format reserves an algorithm ID and bounded opaque state blob.
-- A producer MUST provide a documented serializer for the exact PRNG implementation and version.
-- A consumer MUST reject unknown algorithm IDs, unsupported state lengths, or invalid state encodings.
-- A pointer to an RNG object, an address-derived token, or the original seed alone is never acceptable.
-- If the exact runtime PRNG state ABI cannot be captured and restored, only deterministic greedy continuation may be supported; non-greedy session resume MUST fail closed.
+For this exact audited implementation, reserve rng_algorithm_id=1 for xorshift64* with this transition (all operations modulo 2^64):
 
-Do not invent an RNG algorithm ID or state size from the option name. Pin these from the exact llm.asm source revision before implementing the producer/consumer.
+1. x = state XOR (state >> 12)
+2. x = x XOR (x << 25)
+3. x = x XOR (x >> 27)
+4. state' = x
+5. output_word = x * 0x2545F4914F6CDD1D
+
+The persisted state is the 64-bit state' after the last completed sampling call. The multiplication output is not the state. State zero is invalid. The serialized state length is exactly 8 bytes, little-endian.
+
+This algorithm ID is scoped to the audited source revision and exact transition above. Any change to the PRNG algorithm, state transition, sampling-consumption behavior, or state representation requires a new algorithm ID or envelope compatibility version. A model seed alone is never sufficient. Greedy sessions still carry the current state word so a later supported switch to sampling has the same state, although greedy inference itself does not consume it.
+
+The audited code does not establish a safe atomic publication primitive for changing opt_rng together with cache pointers and chat options. That remains a separate runtime synchronization gate.
 
 ## 4. Geometry and byte-count validation
 
@@ -71,7 +80,9 @@ For the supported Qwen3 FAST_Q8=1 layout:
 
 All products and additions MUST use checked arithmetic. The computed byte count MUST equal the manifest's total_kv_bytes and the sum of manifest entry valid_bytes. The physical source/destination extent MUST be independently checked using max_seq strides. Do not serialize unused positions [chat_pos,max_seq).
 
-A restore MUST validate every metadata field, model/tokenizer digest, manifest identity, exact dimensions, layout ID, element representation, context bounds, RNG contract, record identity, record CRC, inventory coverage, and reconstructed byte count before publishing any destination pointers or session state.
+A parkable manifest-v1 snapshot cannot have chat_pos=0 because manifest v1 requires non-zero total_kv_bytes. An empty chat after /clear is therefore not a KV snapshot under this format; it needs a separate empty-session representation or must remain unparked.
+
+A restore MUST validate every metadata field, model/tokenizer digest, manifest identity, exact dimensions, layout ID, element representation, context bounds, RNG algorithm/state, record identity, record CRC, inventory coverage, and reconstructed byte count before publishing any destination pointers or session state.
 
 ## 5. Serialization and storage rules
 
@@ -79,10 +90,10 @@ The implementation PR MUST freeze a canonical binary encoding with:
 
 - magic, major/minor version, header length, total encoded length;
 - explicit fixed-width field offsets and zero-reserved regions;
-- a maximum total envelope size and maximum RNG-state length;
+- a maximum total envelope size;
 - CRC-32C over the canonical envelope with the CRC field zeroed;
 - exact-length validation (no trailing bytes);
-- rejection of unknown major versions, unknown flags, non-zero reserved bytes, malformed floats, and integer overflow.
+- rejection of unknown major versions, unknown flags, non-zero reserved bytes, malformed floats, zero PRNG state, and integer overflow.
 
 The envelope MUST be stored as a generation-specific sidecar under a basename derived only from the session ID and generation. Use the existing trusted-dirfd/basename-only file APIs. Publish it through temp-file creation, full write, fdatasync, close, renameat2(RENAME_NOREPLACE), and directory fsync. A post-rename directory-sync error is indeterminate: retain the in-memory source KV and reconcile on restart.
 
@@ -104,7 +115,7 @@ Restore is a two-phase operation:
 Prepare (no live-state mutation):
 - load and validate manifest and envelope;
 - verify exact session/generation/fingerprint and model/tokenizer digests;
-- verify runtime geometry, supported layout, options, context position, and PRNG serializer;
+- verify runtime geometry, supported layout, options, context position, and PRNG algorithm/state;
 - load and validate every referenced record;
 - reconstruct K and V into a separate staging arena/buffer;
 - verify exact canonical byte coverage and any staging guard regions.
@@ -123,9 +134,9 @@ The current llm.asm source audit does not yet establish a safe atomic publicatio
 3. Sentinel-preserving failure tests for every invalid field and insufficient capacity.
 4. Overflow tests for every geometry and length calculation.
 5. Model digest, tokenizer digest, session ID, generation, and fingerprint mismatch matrix.
-6. Context boundary tests: chat_pos=0, chat_pos=max_seq, and chat_pos=max_seq+1.
-7. FP32 bit-pattern validation, including NaN, infinity, negative temperature/top-p, and values outside the accepted semantic range.
-8. RNG known-answer roundtrip for every supported algorithm/state version; unknown algorithm and malformed state must fail closed.
+6. Context boundary tests: chat_pos=1, chat_pos=max_seq, and chat_pos=max_seq+1; empty chat is explicitly not parkable in manifest v1.
+7. FP32 bit-pattern validation, including NaN, infinity, negative temperature, invalid top-p, and values outside the accepted semantic range.
+8. PRNG known-answer tests for algorithm ID 1, exact 8-byte state roundtrip, zero-state rejection, and unknown algorithm rejection.
 9. File-backed sidecar commit/readback and corruption tests, including ambiguous post-rename directory-sync handling.
 10. Separate-staging restore test proving the destination/live sentinel remains unchanged on every pre-publication failure.
 11. Greedy continuation parity against uninterrupted inference; sampling parity only after exact PRNG state restore is proven.
@@ -136,4 +147,4 @@ The existing synthetic KV roundtrip remains useful but does not satisfy these se
 
 This contract does not implement runtime probing, metadata capture, PRNG serialization, sidecar I/O, session management, worker quiescence, live pointer publication, or inference parity. It does not modify llm.asm, FAST_Q8, AVX2, AVX-VNNI, or batched prefill.
 
-The next implementation step is to pin the exact runtime option and PRNG state ABI from the audited llm.asm revision, then implement the pure NASM envelope codec and its golden/corruption tests. Only after that should file-backed sidecar I/O and separate-arena restore be added.
+The next implementation step is to implement the pure NASM envelope codec and its golden/corruption tests against this pinned state ABI. File-backed sidecar I/O and separate-arena restore follow only after that codec passes review.
