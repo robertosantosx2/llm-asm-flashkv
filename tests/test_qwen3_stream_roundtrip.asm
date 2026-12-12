@@ -46,7 +46,7 @@ _start:
     syscall
     test rax, rax
     js .fail
-    lea rdi, [rel fixture_name + 10]
+    lea rdi, [rel fixture_name + 9]
     mov ecx, 8
     mov ebx, eax
 .pid_hex:
@@ -148,7 +148,7 @@ _start:
     cmp ebx, STREAM_BYTES
     jb .fill_stream
 
-    mov [rel metadata], qword 1
+    mov qword [rel metadata], 1
     lea rsi, [rel session_id]
     lea rdi, [rel metadata + 8]
     mov ecx, 16
@@ -192,7 +192,7 @@ _start:
     test rax, rax
     jnz .fail
     mov eax, [rel record_scratch + 80]
-    cmp eax, [rel payload0]
+    cmp eax, dword [rel payload0]
     jne .fail
     lea rsi, [rel record_scratch + 128]
     lea rdi, [rel reconstructed]
@@ -234,7 +234,7 @@ _start:
     test rax, rax
     jnz .fail
     mov eax, [rel record_scratch + 80]
-    cmp eax, [rel payload1]
+    cmp eax, dword [rel payload1]
     jne .fail
     lea rsi, [rel record_scratch + 128]
     lea rdi, [rel reconstructed + PAYLOAD_BYTES]
