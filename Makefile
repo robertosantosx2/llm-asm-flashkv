@@ -194,7 +194,7 @@ $(QWEN_STREAM_BIN): $(QWEN_STREAM_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 $(QWEN_ROUNDTRIP_OBJ): $(QWEN_ROUNDTRIP_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/slotmap.asm asm/block_index.asm asm/record_store.asm asm/session_manifest.asm asm/session_manifest_io.asm asm/allocation_ledger.asm asm/qwen3_record_stream.asm | $(BUILD)
-	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
 
 $(QWEN_ROUNDTRIP_BIN): $(QWEN_ROUNDTRIP_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
