@@ -20,6 +20,7 @@ ALLOC_TEST := tests/test_allocation_ledger.asm
 ALLOC_TXN_TEST := tests/test_allocation_transaction.asm
 QWEN_ADAPTER_TEST := tests/test_qwen3_adapter.asm
 QWEN_STREAM_TEST := tests/test_qwen3_record_stream.asm
+QWEN_ROUNDTRIP_TEST := tests/test_qwen3_stream_roundtrip.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -53,10 +54,12 @@ QWEN_ADAPTER_OBJ := $(BUILD)/test_qwen3_adapter.o
 QWEN_ADAPTER_BIN := $(BUILD)/test-qwen3-adapter
 QWEN_STREAM_OBJ := $(BUILD)/test_qwen3_record_stream.o
 QWEN_STREAM_BIN := $(BUILD)/test-qwen3-record-stream
+QWEN_ROUNDTRIP_OBJ := $(BUILD)/test_qwen3_stream_roundtrip.o
+QWEN_ROUNDTRIP_BIN := $(BUILD)/test-qwen3-stream-roundtrip
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -190,6 +193,12 @@ $(QWEN_STREAM_OBJ): $(QWEN_STREAM_TEST) asm/qwen3_record_stream.asm asm/block_re
 $(QWEN_STREAM_BIN): $(QWEN_STREAM_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(QWEN_ROUNDTRIP_OBJ): $(QWEN_ROUNDTRIP_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/block_record.asm asm/slotmap.asm asm/block_index.asm asm/record_store.asm asm/session_manifest.asm asm/session_manifest_io.asm asm/allocation_ledger.asm asm/qwen3_record_stream.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -o $@ $<
+
+$(QWEN_ROUNDTRIP_BIN): $(QWEN_ROUNDTRIP_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -221,11 +230,13 @@ check: all
 	@echo "PASS: cross-session append-only allocation, durable records/manifests, aborted park isolation and read-only recovery"
 	@$(QWEN_ADAPTER_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 FAST_Q8 adapter test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 FAST_Q8 canonical KV tensor pack/unpack and bounds"
-	@$(QWEN_STREAM_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 record framing test exit=$$rc"; exit $$rc; fi
+	@$(QWEN_STREAM_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 record framing test exit=$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 canonical stream framing into FlashKV v1 records"
+	@$(QWEN_ROUNDTRIP_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 file-backed stream roundtrip test exit=$rc"; exit $rc; fi
+	@echo "PASS: Qwen3 file-backed record commit/readback, byte-exact reconstruction, and manifest publication"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -242,6 +253,7 @@ inspect: all
 	@readelf -h $(ALLOC_TXN_BIN)
 	@readelf -h $(QWEN_ADAPTER_BIN)
 	@readelf -h $(QWEN_STREAM_BIN)
+	@readelf -h $(QWEN_ROUNDTRIP_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -258,6 +270,7 @@ inspect: all
 	@readelf -d $(ALLOC_TXN_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: allocation transaction test has no dynamic section"
 	@readelf -d $(QWEN_ADAPTER_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 adapter test has no dynamic section"
 	@readelf -d $(QWEN_STREAM_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 record stream test has no dynamic section"
+	@readelf -d $(QWEN_ROUNDTRIP_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 stream roundtrip test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
