@@ -28,7 +28,7 @@ flashkv_qwen3_stream_build_record:
     push r13
     push r14
     push r15
-    sub rsp,64
+    sub rsp,80
     mov r12,rdi
     mov r13,rsi
     mov r14,rdx
@@ -53,14 +53,14 @@ flashkv_qwen3_stream_build_record:
     jnz .overflow
     cmp rax,r14
     jae .invalid_stack
-    mov [rsp+56],rax
+    mov [rsp+64],rax
     mov rdx,r14
     sub rdx,rax
     cmp rdx,PAYLOAD_BYTES
     jbe .length_ready
     mov edx,PAYLOAD_BYTES
 .length_ready:
-    mov [rsp+48],rdx
+    mov [rsp+72],rdx
     mov rsi,rbx
     mov rdi,rsp
     mov ecx,7
@@ -68,18 +68,18 @@ flashkv_qwen3_stream_build_record:
     mov rax,[rbx+56]
     add rax,r15
     jc .overflow
-    mov [rsp+56],rax
+    mov [rsp+64],rax
     mov rax,r15
     mov ecx,PAYLOAD_BYTES
     mul rcx
     lea rsi,[r13+rax]
     mov rdi,r12
-    mov rdx,[rsp+48]
+    mov rdx,[rsp+72]
     mov rcx,rsp
     call flashkv_record_build
     test rax,rax
     js .return
-    mov rax,[rsp+48]
+    mov rax,[rsp+72]
     jmp .return
 .invalid_stack:
     mov rax,-EINVAL
@@ -87,7 +87,7 @@ flashkv_qwen3_stream_build_record:
 .overflow:
     mov rax,-EOVERFLOW
 .return:
-    add rsp,64
+    add rsp,80
     pop r15
     pop r14
     pop r13
