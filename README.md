@@ -113,3 +113,8 @@ See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+### Qwen3 record-stream framing
+
+`asm/qwen3_record_stream.asm` frames the canonical K-then-V byte stream into consecutive FlashKV v1 payloads (3968 bytes maximum), assigning logical block IDs from the supplied base. It constructs validated in-memory records only; durable record-store integration and manifest publication remain the next stage. See [`docs/QWEN3_RECORD_STREAM.md`](docs/QWEN3_RECORD_STREAM.md).
