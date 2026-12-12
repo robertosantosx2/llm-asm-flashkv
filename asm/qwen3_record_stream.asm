@@ -68,7 +68,7 @@ flashkv_qwen3_stream_build_record:
     mov rax,[rbx+56]
     add rax,r15
     jc .overflow
-    mov [rsp+64],rax
+    mov [rsp+56],rax
     mov rax,r15
     mov ecx,PAYLOAD_BYTES
     mul rcx
