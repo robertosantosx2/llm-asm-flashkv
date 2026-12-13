@@ -6,7 +6,7 @@
 
 Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
 
-[Architecture](docs/ARCHITECTURE.md) · [Qwen3 session commit ordering](docs/QWEN3_SESSION_COMMIT_ORDER_V1.md) · [Qwen3 metadata sidecar I/O](docs/QWEN3_METADATA_SIDECAR_IO_V1.md) · [Qwen3 metadata codec ABI](docs/QWEN3_SESSION_METADATA_CODEC_ABI_V1.md) · [Model-neutral state objects](docs/MODEL_NEUTRAL_STATE_OBJECT_ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Allocation ledger](docs/ALLOCATION_LEDGER.md) · [Allocation ABI](docs/ALLOCATION_LEDGER_ABI.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Qwen3 recovery metadata gate](docs/QWEN3_RECOVERY_METADATA_GATE_V1.md) · [Qwen3 session commit ordering](docs/QWEN3_SESSION_COMMIT_ORDER_V1.md) · [Qwen3 metadata sidecar I/O](docs/QWEN3_METADATA_SIDECAR_IO_V1.md) · [Qwen3 metadata codec ABI](docs/QWEN3_SESSION_METADATA_CODEC_ABI_V1.md) · [Model-neutral state objects](docs/MODEL_NEUTRAL_STATE_OBJECT_ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Allocation ledger](docs/ALLOCATION_LEDGER.md) · [Allocation ABI](docs/ALLOCATION_LEDGER_ABI.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
 
 </div>
 
