@@ -23,6 +23,8 @@ _start:
     jnz .fail
     cmp qword [rel out_bytes], 224
     jne .fail
+    cmp dword [rel encoded+20], 0x3886f98c
+    jne .fail
 
     mov r15d, 2
     ; Decode verifies CRC and preserves every serialized byte.
