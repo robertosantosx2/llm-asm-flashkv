@@ -49,7 +49,9 @@ flashkv_qwen3_metadata_validate_internal:
     ; Session ID, generation, fingerprint, model and tokenizer digests nonzero.
     lea r8, [rdi+24]
     mov ecx, 16
+    sub rsp, 8
     call .any_nonzero
+    add rsp, 8
     test eax, eax
     jz .corrupt
     cmp qword [rdi+40], 0
@@ -201,7 +203,7 @@ flashkv_qwen3_metadata_encode:
     push rbx
     push r12
     push r13
-    sub rsp, 8
+    sub rsp, 16
     mov r12, rdi
     mov r13, rsi
     mov rbx, rcx
@@ -226,7 +228,7 @@ flashkv_qwen3_metadata_encode:
     mov qword [rbx], META_BYTES
     xor eax, eax
 .encode_return:
-    add rsp, 8
+    add rsp, 16
     pop r13
     pop r12
     pop rbx
@@ -254,7 +256,7 @@ flashkv_qwen3_metadata_decode:
     mov rdi, r12
     mov esi, META_BYTES
     mov edx, 1
-    call .flashkv_qwen3_metadata_validate
+    call flashkv_qwen3_metadata_validate_internal
     test eax, eax
     jnz .decode_return
     mov rdi, r13
