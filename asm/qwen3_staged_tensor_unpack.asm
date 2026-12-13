@@ -171,7 +171,7 @@ flashkv_qwen3_restore_unpack_tensors:
     rep stosb
     mov rdi, rbx
     xor eax, eax
-    mov rcx, [rsp + 24]
+    mov rcx, [rsp + 32]
     rep stosb
 
     ; SysV stack arguments for adapter: valid_positions, source_bytes, out_bytes.
