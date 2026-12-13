@@ -14,8 +14,6 @@ _start:
     mov qword [rel manifest+16], 9
     mov qword [rel manifest+24], 0x0706050403020100
     mov qword [rel manifest+32], 0x0f0e0d0c0b0a0908
-    lea rdi, [rel candidate]
-    mov dword [rdi], 0x2d303173 ; "s10-" placeholder
     ; Parser stub verifies the descriptor name pointer and supplies identity.
     mov rdi, 3
     lea rsi, [rel candidate]
