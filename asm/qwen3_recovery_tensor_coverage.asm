@@ -100,7 +100,8 @@ flashkv_qwen3_recovery_verify_tensor_coverage:
     mul rbx
     test rdx, rdx
     jnz .overflow
-    cmp rax, 0x1fffffffffffffff
+    mov rbx, 0x1fffffffffffffff
+    cmp rax, rbx
     ja .overflow
     shl rax, 3
     mov rbp, rax
