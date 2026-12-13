@@ -79,7 +79,7 @@ This split-mapping strategy avoids copying the restored K/V arrays a second time
 ## Runtime model and tokenizer identity gate
 ## Canonical model/layout fingerprint
 
-The runtime-side fingerprint algorithm is fixed to the same 103-byte descriptor used by the metadata codec ABI: 39-byte domain tag `llm.asm/flashkv/qwen3-fastq8-layout/v1\\0`, 32-byte exact model digest, then eight LE32 values in order: adapter schema 1, Qwen3 FAST_Q8=1 head-major layout ID 1, FP32 element type 1, little-endian ID 1, n_layers, n_kv_heads, head_dim, and effective max_seq. SHA-256 of those 103 bytes is the manifest/envelope `model_layout_fingerprint`. The runtime helper caches this independently from the model and tokenizer digests. Any change to this descriptor requires a new fingerprint domain/version.
+The runtime-side fingerprint algorithm is fixed to the same 103-byte descriptor used by the metadata codec ABI: 39-byte domain tag `llm.asm/flashkv/qwen3-fastq8-layout/v1\0`, 32-byte exact model digest, then eight LE32 values in order: adapter schema 1, Qwen3 FAST_Q8=1 head-major layout ID 1, FP32 element type 1, little-endian ID 1, n_layers, n_kv_heads, head_dim, and effective max_seq. SHA-256 of those 103 bytes is the manifest/envelope `model_layout_fingerprint`. The runtime helper caches this independently from the model and tokenizer digests. Any change to this descriptor requires a new fingerprint domain/version.
 
 
 The runtime must compare the sidecar's `model_digest` and `tokenizer_digest` against the exact artifact currently loaded by `model_init`. The FlashKV recovery metadata gate only proves that the sidecar agrees with its manifest; it does not prove that the loaded process has the same model or tokenizer.
