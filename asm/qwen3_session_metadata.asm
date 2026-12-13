@@ -51,9 +51,7 @@ flashkv_qwen3_metadata_validate_internal:
     lea r8, [rdi+24]
     mov ecx, 16
     sub rsp, 8
-    sub rsp, 8
     call .any_nonzero
-    add rsp, 8
     add rsp, 8
     test eax, eax
     jz .corrupt
@@ -259,7 +257,7 @@ flashkv_qwen3_metadata_decode:
     push rbx
     push r12
     push r13
-    sub rsp, 8
+    sub rsp, 16
     mov r12, rdi
     mov r13, rdx
     mov rdi, r12
@@ -275,7 +273,7 @@ flashkv_qwen3_metadata_decode:
     rep movsb
     xor eax, eax
 .decode_return:
-    add rsp, 8
+    add rsp, 16
     pop r13
     pop r12
     pop rbx
