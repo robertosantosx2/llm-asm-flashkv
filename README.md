@@ -6,7 +6,7 @@
 
 Zero libc · Zero C/C++/Rust · Zero dynamic runtime dependencies · CPU-first
 
-[Architecture](docs/ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Allocation ledger](docs/ALLOCATION_LEDGER.md) · [Allocation ABI](docs/ALLOCATION_LEDGER_ABI.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Model-neutral state objects](docs/MODEL_NEUTRAL_STATE_OBJECT_ARCHITECTURE.md) · [Block format](docs/BLOCK_FORMAT.md) · [Session manifest format](docs/SESSION_MANIFEST_FORMAT.md) · [Session lifecycle](docs/SESSION_LIFECYCLE.md) · [Restart recovery](docs/RESTART_RECOVERY.md) · [Allocation ledger](docs/ALLOCATION_LEDGER.md) · [Allocation ABI](docs/ALLOCATION_LEDGER_ABI.md) · [Integration contract](docs/INTEGRATION_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Tests](tests/README.md)
 
 </div>
 
@@ -99,6 +99,10 @@ bash scripts/msi_validate.sh
 ```
 
 It records the commit, kernel, NASM/binutils versions, complete build/test/ELF-inspection log, and a PASS/FAIL result under `~/logs/flashkv-msi/`. It does not download models, use CUDA, benchmark inference, or access raw NVMe devices.
+
+## Model portability
+
+The storage core is intended to remain model-neutral. Qwen3 FAST_Q8=1 is the first narrow adapter; future architectures must describe all required inference state as typed objects rather than assuming every model is KV-only. The proposed adapter/object boundary, Qwen3 reference contract, Qwen4 requirements, and versioning rules are documented in [Model-neutral state-object architecture v1](docs/MODEL_NEUTRAL_STATE_OBJECT_ARCHITECTURE.md). This is a design proposal, not an implemented Qwen4 adapter or resumable-session feature.
 
 ## Planned components
 
