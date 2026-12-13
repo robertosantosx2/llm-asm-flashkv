@@ -36,10 +36,12 @@ flashkv_recovery_scan_qwen3:
     js .invalid
     test rsi, rsi
     jz .invalid
-    cmp qword [rsi + 112], 0
+    cmp qword [rsi + 104], 0
     je .invalid
+    cmp qword [rsi + 112], 0
+    je .invalid_workspace
     cmp qword [rsi + 120], META_BYTES
-    jb .invalid
+    jb .invalid_workspace
 
     push rbx
     push rbp
@@ -143,6 +145,9 @@ flashkv_recovery_scan_qwen3:
     pop rbx
     ret
 
+.invalid_workspace:
+    mov rax, [rsi + 104]
+    mov qword [rax], 0
 .invalid:
     mov rax, -EINVAL
     ret
