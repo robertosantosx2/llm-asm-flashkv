@@ -122,7 +122,7 @@ fields:
     dd 1, 1, 1, 1
     dd 36, 8, 128, 4096
     dd 128, 256, 1
-    dd 0x3f800000, 0
+    dd 0, 0x3f800000
     dd 0, 1
     dq 0x123456789abcdef
     times 12 db 0
