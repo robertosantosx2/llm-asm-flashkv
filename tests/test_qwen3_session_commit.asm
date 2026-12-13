@@ -47,6 +47,41 @@ _start:
     lea rsi, [rel manifest_final]
     xor edx, edx
     syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel meta_temp]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel manifest_temp]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel meta8_temp]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel meta8_final]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel meta2_temp]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel manifest2_temp]
+    xor edx, edx
+    syscall
+    mov eax, SYS_unlinkat
+    mov edi, r12d
+    lea rsi, [rel manifest2_final]
+    xor edx, edx
+    syscall
 
     ; Build a small synthetic manifest v1. This test exercises ordering and
     ; identity binding only; it does not claim the referenced KV record exists.
