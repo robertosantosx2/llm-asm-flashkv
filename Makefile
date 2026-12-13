@@ -244,9 +244,11 @@ check: all
 	@echo "PASS: Qwen3 canonical stream framing into FlashKV v1 records"
 	@if $(QWEN_ROUNDTRIP_BIN); then :; else echo "FAIL: Qwen3 file-backed stream roundtrip test"; exit 1; fi
 	@echo "PASS: Qwen3 file-backed record commit/readback, byte-exact reconstruction, and manifest publication"
+	@$(QWEN_METADATA_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 session metadata codec exit=$$rc"; exit $$rc; fi
+	@echo "PASS: Qwen3 session metadata envelope encode/decode, CRC, identity and failure atomicity"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -264,6 +266,7 @@ inspect: all
 	@readelf -h $(QWEN_ADAPTER_BIN)
 	@readelf -h $(QWEN_STREAM_BIN)
 	@readelf -h $(QWEN_ROUNDTRIP_BIN)
+	@readelf -h $(QWEN_METADATA_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -281,6 +284,7 @@ inspect: all
 	@readelf -d $(QWEN_ADAPTER_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 adapter test has no dynamic section"
 	@readelf -d $(QWEN_STREAM_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 record stream test has no dynamic section"
 	@readelf -d $(QWEN_ROUNDTRIP_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 stream roundtrip test has no dynamic section"
+	@readelf -d $(QWEN_METADATA_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 metadata codec test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
