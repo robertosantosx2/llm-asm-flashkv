@@ -40,32 +40,31 @@ flashkv_qwen3_restore_stream_at:
     jz .invalid
     cmp qword [rdi + 88], 0
     je .invalid
-    mov r12, rdi
-    mov rax, [r12 + 88]
+    mov rax, [rdi + 88]
     mov qword [rax], 0           ; never expose a partial byte count
 
     ; Validate every required pointer/extent before calling any subsystem.
-    cmp qword [r12 + 0], 0
+    cmp qword [rdi + 0], 0
     js .invalid_out
-    cmp qword [r12 + 8], 0
+    cmp qword [rdi + 8], 0
     je .invalid_out
-    cmp qword [r12 + 16], 0
+    cmp qword [rdi + 16], 0
     je .invalid_out
-    cmp qword [r12 + 24], 0
+    cmp qword [rdi + 24], 0
     je .invalid_out
-    cmp qword [r12 + 32], 0
+    cmp qword [rdi + 32], 0
     je .invalid_out
-    cmp qword [r12 + 40], 0
+    cmp qword [rdi + 40], 0
     je .invalid_out
-    cmp qword [r12 + 48], 0
+    cmp qword [rdi + 48], 0
     je .invalid_out
-    cmp qword [r12 + 56], 0
+    cmp qword [rdi + 56], 0
     je .invalid_out
-    cmp qword [r12 + 64], 0
+    cmp qword [rdi + 64], 0
     je .invalid_out
-    cmp qword [r12 + 72], 0
+    cmp qword [rdi + 72], 0
     je .invalid_out
-    cmp qword [r12 + 80], 0
+    cmp qword [rdi + 80], 0
     je .invalid_out
 
     push rbx
@@ -230,8 +229,6 @@ flashkv_qwen3_restore_stream_at:
     ret
 
 .invalid_out:
-    mov rax, [r12 + 88]
-    mov qword [rax], 0
 .invalid:
     mov rax, -EINVAL
     ret
