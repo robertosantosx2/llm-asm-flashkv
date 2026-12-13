@@ -45,7 +45,7 @@ _start:
     jnz .fail
 
     ; Different generation must fail stale.
-    mov qword [rel expected], 8
+    mov qword [rel expected+40], 8
     lea rdi, [rel decoded]
     lea rsi, [rel expected]
     call flashkv_qwen3_metadata_matches
