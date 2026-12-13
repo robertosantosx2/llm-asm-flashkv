@@ -11,10 +11,7 @@ GLOBAL flashkv_recovery_verify_qwen3_metadata_at
 SECTION .text
 _start:
     ; Candidate descriptor and manifest share session 00..0f, generation 9.
-    mov qword [rel candidate+64], 9
     mov qword [rel manifest+16], 9
-    mov qword [rel candidate+72], 0x0706050403020100
-    mov qword [rel candidate+80], 0x0f0e0d0c0b0a0908
     mov qword [rel manifest+24], 0x0706050403020100
     mov qword [rel manifest+32], 0x0f0e0d0c0b0a0908
     lea rdi, [rel candidate]
@@ -27,7 +24,7 @@ _start:
     call flashkv_qwen3_recovery_candidate_gate_at
     test rax, rax
     jnz .fail1
-    cmp dword [rel observed_name], 0x716d3371 ; "q3mq" little endian prefix
+    cmp dword [rel observed_name], 0x2d6d3371 ; "q3m-" little endian prefix
     jne .fail2
     cmp byte [rel observed_name+60], 0
     jne .fail3
@@ -91,9 +88,10 @@ flashkv_recovery_parse_name:
 flashkv_recovery_verify_qwen3_metadata_at:
     cmp rdi, 3
     jne .gate_bad
-    mov rsi, observed_name
-    ; rsi overwritten for destination; copy caller basename from stack? The
-    ; gate's basename is passed in RSI and copied before this stub returns.
+    mov rdi, observed_name
+    mov ecx, 61
+    rep movsb
+    mov rax, [rel gate_result]
     ret
 .gate_bad:
     mov rax, -22
@@ -101,7 +99,10 @@ flashkv_recovery_verify_qwen3_metadata_at:
 
 SECTION .data
 align 16
-candidate: times 96 db 0
+candidate: db "s-000102030405060708090a0b0c0d0e0f-g-0000000000000009.mf1",0
+times 64-($-candidate) db 0
+dq 9
+dq 0x0706050403020100, 0x0f0e0d0c0b0a0908
 manifest: times 128 db 0
 metadata: times 224 db 0
 observed_name: times 64 db 0
