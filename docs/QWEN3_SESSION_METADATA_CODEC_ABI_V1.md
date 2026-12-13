@@ -1,6 +1,6 @@
 # Qwen3 session metadata envelope v1 — binary codec ABI
 
-Status: frozen proposed wire ABI for the pure NASM codec. This document refines the semantic contract in `QWEN3_SESSION_METADATA_ENVELOPE.md`. It does not claim that the codec or sidecar I/O is implemented.
+Status: wire ABI for the pure NASM codec. The codec is implemented and CI-tested in PR #24; generation-specific sidecar I/O remains future work. This document refines the semantic contract in `QWEN3_SESSION_METADATA_ENVELOPE.md`.
 
 ## 1. Fixed envelope
 
@@ -33,7 +33,7 @@ Version 1 is exactly 224 bytes. There are no optional extensions, variable-lengt
 | 184 | 4 | session_flags | Bit 0 opt_chat, bit 1 opt_think, bit 2 opt_raw; other bits rejected; bit 0 required for resumable interactive chat |
 | 188 | 4 | temperature_f32_bits | Exact finite binary32; finite values <= 0.0 are greedy, values > 0.0 are sampling; preserve the original bits |
 | 192 | 4 | top_p_f32_bits | Exact finite binary32 in (0,1] |
-| 196 | 4 | sampling_mode | 0 = greedy (+0 temperature), 1 = sampling (positive temperature) |
+| 196 | 4 | sampling_mode | 0 = greedy (finite temperature <= 0), 1 = sampling (positive temperature) |
 | 200 | 4 | rng_algorithm_id | 1 = audited xorshift64* state transition |
 | 204 | 8 | rng_state | Exact nonzero current 64-bit state |
 | 212 | 12 | reserved | All zero |
@@ -57,7 +57,7 @@ The v1 decoder/encoder must reject:
 - zero geometry fields, `chat_pos=0`, or `chat_pos>max_seq`;
 - zero `max_gen_tokens`;
 - unknown session flag bits or `opt_chat=0` for the resumable-chat profile;
-- NaN, infinity, negative temperature, negative zero, or temperature/mode disagreement;
+- NaN, infinity, or temperature/mode disagreement; finite negative temperatures and negative zero are preserved as greedy modes;
 - top-p that is NaN, infinity, zero, negative, or greater than one;
 - sampling mode other than 0/1;
 - RNG algorithm other than 1 or zero RNG state;
