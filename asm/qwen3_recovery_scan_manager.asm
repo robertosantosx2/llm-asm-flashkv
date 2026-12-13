@@ -19,6 +19,7 @@ EXTERN flashkv_recovery_scan
 EXTERN flashkv_recovery_load_candidate
 EXTERN flashkv_manifest_verify_records
 EXTERN flashkv_qwen3_recovery_candidate_gate_at
+EXTERN flashkv_qwen3_recovery_verify_tensor_coverage
 %endif
 GLOBAL flashkv_recovery_scan_qwen3
 
@@ -112,6 +113,15 @@ flashkv_recovery_scan_qwen3:
     mov rdx, [r13 + 40]
     mov rcx, [r13 + 112]
     call flashkv_qwen3_recovery_candidate_gate_at
+    test rax, rax
+    jnz .candidate_error
+
+    ; The validated metadata now supplies exact Qwen3 geometry. Require the
+    ; manifest inventory to cover the full canonical K-then-V byte stream.
+    mov rdi, [r13 + 40]
+    mov rsi, rbp
+    mov rdx, [r13 + 112]
+    call flashkv_qwen3_recovery_verify_tensor_coverage
     test rax, rax
     jnz .candidate_error
 
