@@ -28,7 +28,7 @@ GLOBAL flashkv_qwen3_recovery_candidate_gate_at
 %define META_BYTES 224
 
 SECTION .rodata
-.q3_hex: db "0123456789abcdef"
+qwen3_recovery_hex_digits: db "0123456789abcdef"
 
 SECTION .text
 flashkv_qwen3_recovery_candidate_gate_at:
@@ -85,7 +85,7 @@ flashkv_qwen3_recovery_candidate_gate_at:
     mov dword [rdi], 0x2d6d3371 ; "q3m-" little endian
     add rdi, 4
     lea rsi, [r13 + DESC_SESSION]
-    lea r10, [rel .q3_hex]
+    lea r10, [rel qwen3_recovery_hex_digits]
     mov ecx, 16
 .session_hex:
     movzx eax, byte [rsi]
