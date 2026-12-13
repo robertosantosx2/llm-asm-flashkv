@@ -65,10 +65,13 @@ QWEN_METADATA_IO_OBJ := $(BUILD)/test_qwen3_metadata_sidecar.o
 QWEN_METADATA_IO_BIN := $(BUILD)/test-qwen3-metadata-sidecar
 QWEN_SESSION_COMMIT_OBJ := $(BUILD)/test_qwen3_session_commit.o
 QWEN_SESSION_COMMIT_BIN := $(BUILD)/test-qwen3-session-commit
+QWEN_RECOVERY_META_TEST := tests/test_qwen3_recovery_metadata.asm
+QWEN_RECOVERY_META_OBJ := $(BUILD)/test_qwen3_recovery_metadata.o
+QWEN_RECOVERY_META_BIN := $(BUILD)/test-qwen3-recovery-metadata
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN) $(QWEN_RECOVERY_META_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -228,6 +231,12 @@ $(QWEN_SESSION_COMMIT_OBJ): $(QWEN_SESSION_COMMIT_TEST) asm/file_backend.asm asm
 $(QWEN_SESSION_COMMIT_BIN): $(QWEN_SESSION_COMMIT_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(QWEN_RECOVERY_META_OBJ): $(QWEN_RECOVERY_META_TEST) asm/qwen3_recovery_metadata.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(QWEN_RECOVERY_META_BIN): $(QWEN_RECOVERY_META_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -269,9 +278,11 @@ check: all
 	@echo "PASS: Qwen3 metadata sidecar atomic publish, exact reload, corruption and no-replace"
 	@$(QWEN_SESSION_COMMIT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 session commit ordering exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 metadata identity cross-binding and manifest-last commit ordering"
+	@$(QWEN_RECOVERY_META_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$rc"; exit $rc; fi
+	@echo "PASS: Qwen3 recovery sidecar identity gate rejects stale session, generation and fingerprint"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN) $(QWEN_RECOVERY_META_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -292,6 +303,7 @@ inspect: all
 	@readelf -h $(QWEN_METADATA_BIN)
 	@readelf -h $(QWEN_METADATA_IO_BIN)
 	@readelf -h $(QWEN_SESSION_COMMIT_BIN)
+	@readelf -h $(QWEN_RECOVERY_META_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
