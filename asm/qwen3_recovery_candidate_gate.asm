@@ -46,7 +46,7 @@ flashkv_qwen3_recovery_candidate_gate_at:
     push r13
     push r14
     push r15
-    sub rsp, 104                 ; aligned call frame; identity[24], name[64]
+    sub rsp, 96                  ; aligned call frame; identity[24], name[64]
     mov r12, rdi                 ; trusted dirfd
     mov r13, rsi                 ; candidate descriptor
     mov r14, rdx                 ; validated manifest
@@ -135,7 +135,7 @@ flashkv_qwen3_recovery_candidate_gate_at:
 .stale:
     mov rax, -ESTALE
 .return:
-    add rsp, 104
+    add rsp, 96
     pop r15
     pop r14
     pop r13
