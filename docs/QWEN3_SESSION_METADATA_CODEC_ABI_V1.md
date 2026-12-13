@@ -86,7 +86,7 @@ The implementation should expose:
 - `flashkv_qwen3_metadata_decode(src, src_bytes, dst_fields)`: returns 0 or negative errno; publishes the complete decoded fields only on success.
 - `flashkv_qwen3_metadata_matches(decoded_fields, expected_identity)`: returns 0 or `-ESTALE`.
 
-The exact in-memory input/output field structure and stack/register ABI must be documented beside the implementation before code is accepted. Callers own buffer mapping, non-overlap, runtime quiescence, digest production, and checked tensor-geometry arithmetic.
+The input field block is a 224-byte wire-shaped structure at the offsets above. It must contain the fixed magic/version/length/flags and semantic fields; its CRC field is ignored by encode. Encode writes the canonical 224-byte envelope to a distinct destination and publishes `out_bytes=224` only after success. Decode requires exactly 224 source bytes and writes the complete validated envelope to a distinct destination only after success. The match routine compares session ID, generation, and model/layout fingerprint at their wire offsets against an expected 224-byte wire-shaped identity block. All three routines use SysV AMD64; the exact register contracts are listed above. Callers own buffer mapping, non-overlap, runtime quiescence, digest production, and checked tensor-geometry arithmetic.
 
 ## 6. Required codec tests
 
