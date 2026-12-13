@@ -74,10 +74,13 @@ QWEN_RECOVERY_MANAGER_BIN := $(BUILD)/test-qwen3-recovery-candidate-gate
 QWEN_RECOVERY_SCAN_TEST := tests/test_qwen3_recovery_scan_manager.asm
 QWEN_RECOVERY_SCAN_OBJ := $(BUILD)/test_qwen3_recovery_scan_manager.o
 QWEN_RECOVERY_SCAN_BIN := $(BUILD)/test-qwen3-recovery-scan-manager
+QWEN_TENSOR_COVERAGE_TEST := tests/test_qwen3_recovery_tensor_coverage.asm
+QWEN_TENSOR_COVERAGE_OBJ := $(BUILD)/test_qwen3_recovery_tensor_coverage.o
+QWEN_TENSOR_COVERAGE_BIN := $(BUILD)/test-qwen3-recovery-tensor-coverage
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN) $(QWEN_RECOVERY_META_BIN) $(QWEN_RECOVERY_MANAGER_BIN) $(QWEN_RECOVERY_SCAN_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN) $(QWEN_RECOVERY_META_BIN) $(QWEN_RECOVERY_MANAGER_BIN) $(QWEN_RECOVERY_SCAN_BIN) $(QWEN_TENSOR_COVERAGE_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -255,6 +258,12 @@ $(QWEN_RECOVERY_SCAN_OBJ): $(QWEN_RECOVERY_SCAN_TEST) asm/qwen3_recovery_scan_ma
 $(QWEN_RECOVERY_SCAN_BIN): $(QWEN_RECOVERY_SCAN_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
+$(QWEN_TENSOR_COVERAGE_OBJ): $(QWEN_TENSOR_COVERAGE_TEST) asm/qwen3_recovery_tensor_coverage.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(QWEN_TENSOR_COVERAGE_BIN): $(QWEN_TENSOR_COVERAGE_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 check: all
 	@$(MATH_BIN); rc=$$?; test $$rc -eq 0
 	@echo "PASS: checked arithmetic and CRC-32C primitives"
@@ -302,6 +311,8 @@ check: all
 	@echo "PASS: Qwen3 recovery candidate canonical sidecar naming and identity binding"
 	@$(QWEN_RECOVERY_SCAN_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery scan manager exit=$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 recovery scan revalidates manifests/records and fails closed on metadata errors"
+	@$(QWEN_TENSOR_COVERAGE_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 tensor coverage test exit=$rc"; exit $rc; fi
+	@echo "PASS: Qwen3 geometry-derived byte count, contiguous logical IDs, and exact chunk/tail coverage"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN) $(QWEN_RECOVERY_META_BIN) $(QWEN_RECOVERY_MANAGER_BIN)
@@ -328,6 +339,7 @@ inspect: all
 	@readelf -h $(QWEN_RECOVERY_META_BIN)
 	@readelf -h $(QWEN_RECOVERY_MANAGER_BIN)
 	@readelf -h $(QWEN_RECOVERY_SCAN_BIN)
+	@readelf -h $(QWEN_TENSOR_COVERAGE_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -351,6 +363,7 @@ inspect: all
 	@readelf -d $(QWEN_RECOVERY_META_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 recovery metadata gate test has no dynamic section"
 	@readelf -d $(QWEN_RECOVERY_MANAGER_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 recovery candidate gate test has no dynamic section"
 	@readelf -d $(QWEN_RECOVERY_SCAN_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 recovery scan manager test has no dynamic section"
+	@readelf -d $(QWEN_TENSOR_COVERAGE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 tensor coverage test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
