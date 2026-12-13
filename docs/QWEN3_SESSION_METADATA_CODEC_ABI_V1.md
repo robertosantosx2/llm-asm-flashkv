@@ -82,7 +82,7 @@ against the validated manifest and generation journal. Model and tokenizer diges
 
 For the audited Qwen3 FAST_Q8=1 adapter, the 32-byte `model_layout_fingerprint` is no longer an opaque caller-selected value. It is SHA-256 of exactly 103 bytes:
 
-1. 39-byte domain tag: `llm.asm/flashkv/qwen3-fastq8-layout/v1\\0`.
+1. 39-byte domain tag: `llm.asm/flashkv/qwen3-fastq8-layout/v1\0`.
 2. The exact 32-byte `model_digest`.
 3. Eight little-endian u32 values, in order: `adapter_schema=1`, `kv_layout_id=1`, `kv_element_type=1`, `endianness=1`, `n_layers`, `n_kv_heads`, `head_dim`, `max_seq`.
 
