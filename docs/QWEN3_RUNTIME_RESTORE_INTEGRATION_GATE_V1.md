@@ -76,6 +76,24 @@ This split-mapping strategy avoids copying the restored K/V arrays a second time
 - Repeated restore and `model_free`: every superseded/current KV mapping and the scratch/model mappings are unmapped exactly once.
 - BARE_METAL build retains its existing allocation path and does not accidentally unmap an arena subrange as an independent mapping.
 
+## Runtime model and tokenizer identity gate
+
+The runtime must compare the sidecar's `model_digest` and `tokenizer_digest` against the exact artifact currently loaded by `model_init`. The FlashKV recovery metadata gate only proves that the sidecar agrees with its manifest; it does not prove that the loaded process has the same model or tokenizer.
+
+For the current `.asmbin` v1/v2 layout, the canonical identity inputs are:
+
+- `model_digest = SHA-256(file_bytes[0:HDR_FILE_SIZE])`, over the exact loaded `.asmbin` artifact.
+- `tokenizer_digest = SHA-256(file_bytes[HDR_OFF_TOKENIZER:HDR_OFF_EMBED])`, over the packed tokenizer blob actually consumed by the NASM tokenizer.
+- Before hashing, require the declared `HDR_FILE_SIZE` to equal the mapped file size and validate `0 <= HDR_OFF_TOKENIZER < HDR_OFF_EMBED <= HDR_FILE_SIZE`. Reject malformed offsets and integer overflow.
+
+These are two distinct digests even though the tokenizer blob is contained in the full model artifact. They must be compared byte-for-byte with the decoded metadata before any candidate K/V mapping is published. A model name, path, file size, header geometry, or manifest fingerprint alone is not a substitute for either digest.
+
+The exact `.asmbin` digest definition intentionally binds quantization, scale representation, tokenizer packing, weights, and model header. The tokenizer subrange digest makes tokenizer identity independently diagnosable. Any future format that changes tokenizer section boundaries must version this derivation rather than silently reinterpret it.
+
+Implementation consequence: the Linux runtime needs a pure-NASM SHA-256 routine (no libc or external runtime dependency), cached in `g_ctx` after successful `model_init`. Hashing is a one-time load cost, not per-turn work. Benchmark its startup cost separately on the reference MSI before making performance claims. The Bare Metal path must not gain an unconditional multi-gigabyte hash pass; keep the digest operation behind the Linux restore-capable path or a future explicit build option.
+
+Until these two runtime digests are computed and compared, the runtime publication adapter must fail closed. Geometry/layout matching alone is insufficient to resume a session safely.
+
 ## Required prepare/publish protocol
 
 Prepare phase, with no live-state mutation:
