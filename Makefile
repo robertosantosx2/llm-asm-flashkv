@@ -21,6 +21,7 @@ ALLOC_TXN_TEST := tests/test_allocation_transaction.asm
 QWEN_ADAPTER_TEST := tests/test_qwen3_adapter.asm
 QWEN_STREAM_TEST := tests/test_qwen3_record_stream.asm
 QWEN_ROUNDTRIP_TEST := tests/test_qwen3_stream_roundtrip.asm
+QWEN_METADATA_TEST := tests/test_qwen3_session_metadata.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -56,10 +57,12 @@ QWEN_STREAM_OBJ := $(BUILD)/test_qwen3_record_stream.o
 QWEN_STREAM_BIN := $(BUILD)/test-qwen3-record-stream
 QWEN_ROUNDTRIP_OBJ := $(BUILD)/test_qwen3_stream_roundtrip.o
 QWEN_ROUNDTRIP_BIN := $(BUILD)/test-qwen3-stream-roundtrip
+QWEN_METADATA_OBJ := $(BUILD)/test_qwen3_session_metadata.o
+QWEN_METADATA_BIN := $(BUILD)/test-qwen3-session-metadata
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -197,6 +200,13 @@ $(QWEN_ROUNDTRIP_OBJ): $(QWEN_ROUNDTRIP_TEST) asm/file_backend.asm asm/file_io.a
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-abs-dword -w-reloc-rel-dword -o $@ $<
 
 $(QWEN_ROUNDTRIP_BIN): $(QWEN_ROUNDTRIP_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
+
+$(QWEN_METADATA_OBJ): $(QWEN_METADATA_TEST) asm/qwen3_session_metadata.asm asm/crc32c.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(QWEN_METADATA_BIN): $(QWEN_METADATA_OBJ)
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: all
