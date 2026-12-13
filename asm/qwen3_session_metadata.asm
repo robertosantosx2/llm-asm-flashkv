@@ -293,8 +293,8 @@ flashkv_qwen3_metadata_matches:
     mov rax, [rdi+40]
     cmp rax, [rsi+40]
     jne .matches_stale
-    lea r8, [rdi+24]
-    lea r9, [rsi+24]
+    lea rdi, [rdi+24]
+    lea rsi, [rsi+24]
     mov ecx, 56
     cld
     repe cmpsb
