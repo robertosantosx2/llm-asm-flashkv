@@ -93,7 +93,8 @@ flashkv_qwen3_restore_unpack_tensors:
     mul rbp
     test rdx, rdx
     jnz .overflow
-    cmp rax, 0x3fffffffffffffff
+    mov r10, 0x3fffffffffffffff
+    cmp rax, r10
     ja .overflow
     shl rax, 2
     mov rbp, rax                 ; one canonical tensor byte length
@@ -125,8 +126,6 @@ flashkv_qwen3_restore_unpack_tensors:
     jne .bad_stream
 
     ; Both physical destinations must have their complete max_seq extent.
-    cmp qword [r12 + 32], rax
-    ; The comparison above is intentionally replaced by the physical extent.
     mov rdx, [rsp + 24]
     cmp rdx, [r12 + 32]
     ja .no_space
