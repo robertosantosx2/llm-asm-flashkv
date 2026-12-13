@@ -74,7 +74,8 @@ _start:
     loop .sentinel
 
     ; Insufficient capacity leaves output-length sentinel unchanged.
-    mov qword [rel out_bytes], 0x1122334455667788
+    mov rax, 0x1122334455667788
+    mov [rel out_bytes], rax
     lea rdi, [rel fields]
     lea rsi, [rel encoded]
     mov edx, 223
