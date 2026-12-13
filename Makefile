@@ -210,11 +210,12 @@ $(QWEN_METADATA_OBJ): $(QWEN_METADATA_TEST) asm/qwen3_session_metadata.asm asm/c
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(QWEN_METADATA_BIN): $(QWEN_METADATA_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
+
 $(QWEN_METADATA_IO_OBJ): $(QWEN_METADATA_IO_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/qwen3_session_metadata.asm asm/qwen3_metadata_sidecar_io.asm | $(BUILD)
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(QWEN_METADATA_IO_BIN): $(QWEN_METADATA_IO_OBJ)
-	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: all
