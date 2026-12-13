@@ -50,7 +50,7 @@ flashkv_qwen3_restore_unpack_tensors:
     push r13
     push r14
     push r15
-    sub rsp, 40                  ; call args[24], physical bytes, stream bytes
+    sub rsp, 56                  ; call args[24], out_bytes[8], physical and stream extents
     mov r12, rdi                 ; config
     mov r13, [r12 + 0]           ; canonical K-then-V stream
     mov r14, [r12 + 16]          ; validated metadata
@@ -115,7 +115,7 @@ flashkv_qwen3_restore_unpack_tensors:
     cmp rax, 0x3fffffffffffffff
     ja .overflow
     shl rax, 2
-    mov [rsp + 24], rax         ; physical bytes per K/V destination
+    mov [rsp + 32], rax         ; physical bytes per K/V destination
 
     ; Stream must be exactly K tensor followed by V tensor.
     mov rax, rbp
@@ -134,7 +134,7 @@ flashkv_qwen3_restore_unpack_tensors:
 
     ; Check all active ranges for arithmetic wrap and mutual overlap.
     mov rax, r13
-    add rax, [rsp + 32]
+    add rax, [rsp + 40]
     jc .overflow                 ; stream_end
     mov rcx, r15
     add rcx, rdx
@@ -177,7 +177,9 @@ flashkv_qwen3_restore_unpack_tensors:
     mov eax, [r14 + 176]
     mov [rsp], rax
     mov [rsp + 8], rbp
-    mov qword [rsp + 16], 0
+    lea rax, [rsp + 24]
+    mov [rsp + 16], rax
+    mov qword [rsp + 24], 0
     mov rdi, r13
     mov rsi, r15
     mov edx, [r14 + 160]
@@ -187,7 +189,7 @@ flashkv_qwen3_restore_unpack_tensors:
     call flashkv_qwen3_fastq8_unpack_tensor
     test rax, rax
     js .return
-    cmp [rsp + 16], rbp
+    cmp [rsp + 24], rbp
     jne .bad_stream
 
     ; V starts exactly one canonical tensor after K.
@@ -222,7 +224,7 @@ flashkv_qwen3_restore_unpack_tensors:
 .invalid_stack:
     mov rax, -EINVAL
 .return:
-    add rsp, 40
+    add rsp, 56
     pop r15
     pop r14
     pop r13
