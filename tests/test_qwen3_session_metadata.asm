@@ -12,6 +12,7 @@ GLOBAL _start
 
 SECTION .text
 _start:
+    mov r15d, 1
     ; Encode a canonical field block; source CRC is deliberately zero/ignored.
     lea rdi, [rel fields]
     lea rsi, [rel encoded]
@@ -23,6 +24,7 @@ _start:
     cmp qword [rel out_bytes], 224
     jne .fail
 
+    mov r15d, 2
     ; Decode verifies CRC and preserves every serialized byte.
     lea rdi, [rel encoded]
     mov esi, 224
@@ -37,6 +39,7 @@ _start:
     repe cmpsb
     jne .fail
 
+    mov r15d, 3
     ; Session/generation/fingerprint identity matches the expected descriptor.
     lea rdi, [rel decoded]
     lea rsi, [rel fields]
@@ -44,6 +47,7 @@ _start:
     test rax, rax
     jnz .fail
 
+    mov r15d, 4
     ; Different generation must fail stale.
     mov qword [rel expected+40], 8
     lea rdi, [rel decoded]
@@ -52,6 +56,7 @@ _start:
     cmp rax, -ESTALE
     jne .fail
 
+    mov r15d, 5
     ; Corrupt payload without updating CRC; decode must reject and not touch dst.
     xor byte [rel encoded+80], 1
     lea rdi, [rel decoded]
@@ -73,6 +78,7 @@ _start:
     inc rdi
     loop .sentinel
 
+    mov r15d, 6
     ; Insufficient capacity leaves output-length sentinel unchanged.
     mov rax, 0x1122334455667788
     mov [rel out_bytes], rax
@@ -87,6 +93,7 @@ _start:
     cmp [rel out_bytes], rax
     jne .fail
 
+    mov r15d, 7
     ; Invalid chat position is rejected before output publication.
     mov dword [rel fields+176], 4097
     lea rdi, [rel fields]
@@ -103,7 +110,7 @@ _start:
     xor edi, edi
     jmp .exit
 .fail:
-    mov edi, 1
+    mov edi, r15d
 .exit:
     mov eax, SYS_exit
     syscall
