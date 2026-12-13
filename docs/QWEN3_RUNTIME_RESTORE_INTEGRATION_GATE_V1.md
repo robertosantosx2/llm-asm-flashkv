@@ -52,6 +52,30 @@ The pinned runtime stores chat/session execution state in main-thread globals, i
 
 The audited PRNG is xorshift64* with one mutable 64-bit state word. These fields must be restored consistently with K/V pointers before the next call to `run_tokens`. A KV-only pointer swap is not a resumable chat restore.
 
+## Refined KV allocation ownership design
+
+The source audit identifies a concrete ownership strategy for the Linux Qwen3 runtime. Avoid replacing only `CTX_BUF_K_CACHE` and `CTX_BUF_V_CACHE` while they remain subranges of the original activation arena: `model_free` owns and unmaps that entire arena, which also contains scratch buffers.
+
+For the Linux restore-capable path, split the KV cache into one dedicated anonymous mapping:
+- Keep the activation/scratch arena for the other 18 buffers.
+- Allocate one contiguous KV mapping of `2 * tensor_bytes`, where `tensor_bytes = n_layers * max_seq * kv_dim * sizeof(float)`, with checked multiplication/addition and page-aligned mapping semantics.
+- Set K to the mapping base and V to base + tensor_bytes. Store the mapping base and full mapping length in explicit context ownership fields appended after the existing context fields; increase `CTX_SIZE` accordingly.
+- Do not include the two KV pointers in the scratch-arena offset-relocation loop. Preserve the existing combined-arena path for BARE_METAL until that allocator's ownership semantics are separately audited.
+- Extend `model_free` to release the active KV mapping exactly once in addition to the scratch arena and model mapping. Error paths in `model_init` must unwind any successfully allocated mapping before returning.
+
+A restore candidate can then be unpacked directly into a newly allocated private contiguous KV mapping (K at base, V at base + tensor_bytes). The prepare phase owns this mapping but does not touch live context fields. At the turn boundary, publication installs both KV pointers and the mapping base/length together with session globals; only after publication succeeds is the old KV mapping unmapped. A failed prepare discards only the candidate mapping and leaves the active mapping and every live global untouched.
+
+This split-mapping strategy avoids copying the restored K/V arrays a second time, avoids retaining one leaked mapping per restore, keeps scratch buffers stable, and gives repeated park/restore a simple single-owner lifecycle. It is a proposed runtime change, not an implemented capability in the current FlashKV PR stack.
+
+### Additional ownership acceptance tests
+
+- Initial `model_init`: both K/V pointers lie within the dedicated KV mapping, do not overlap the scratch arena, and have exact non-overlapping tensor extents.
+- Allocation failure at every mapping step: all earlier mappings are released once and no partially initialized ownership fields escape.
+- Restore prepare failure (metadata, stream read, unpack, geometry, capacity): active K/V pointers, mapping owner, chat position, options and PRNG remain byte-for-byte unchanged.
+- Successful publish: new K/V pointers and owner fields agree; old KV mapping is unmapped exactly once after publication.
+- Repeated restore and `model_free`: every superseded/current KV mapping and the scratch/model mappings are unmapped exactly once.
+- BARE_METAL build retains its existing allocation path and does not accidentally unmap an arena subrange as an independent mapping.
+
 ## Required prepare/publish protocol
 
 Prepare phase, with no live-state mutation:
