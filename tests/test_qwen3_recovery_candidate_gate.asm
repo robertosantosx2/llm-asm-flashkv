@@ -24,10 +24,11 @@ _start:
     call flashkv_qwen3_recovery_candidate_gate_at
     test rax, rax
     jnz .fail1
-    cmp dword [rel observed_name], 0x2d6d3371 ; "q3m-" little endian prefix
+    lea rsi, [rel observed_name]
+    lea rdi, [rel expected_name]
+    mov ecx, 61
+    repe cmpsb
     jne .fail2
-    cmp byte [rel observed_name+60], 0
-    jne .fail3
 
     ; A descriptor/manifest generation mismatch must fail before sidecar I/O.
     mov qword [rel candidate+64], 10
@@ -69,6 +70,9 @@ _start:
 ; Isolate the already independently-tested canonical manifest parser.
 ; It returns generation=9 and session bytes 00..0f for the fixture.
 flashkv_recovery_parse_name:
+    lea rax, [rel candidate]
+    cmp rdi, rax
+    jne .parse_bad
     cmp rsi, 57
     jne .parse_bad
     mov qword [rdx], 9
@@ -106,4 +110,5 @@ dq 0x0706050403020100, 0x0f0e0d0c0b0a0908
 manifest: times 128 db 0
 metadata: times 224 db 0
 observed_name: times 64 db 0
+expected_name: db "q3m-000102030405060708090a0b0c0d0e0f-g-0000000000000009.meta",0
 gate_result: dq 0
