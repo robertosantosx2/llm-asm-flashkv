@@ -22,6 +22,7 @@ QWEN_ADAPTER_TEST := tests/test_qwen3_adapter.asm
 QWEN_STREAM_TEST := tests/test_qwen3_record_stream.asm
 QWEN_ROUNDTRIP_TEST := tests/test_qwen3_stream_roundtrip.asm
 QWEN_METADATA_TEST := tests/test_qwen3_session_metadata.asm
+QWEN_METADATA_IO_TEST := tests/test_qwen3_metadata_sidecar.asm
 MATH_OBJ := $(BUILD)/test_checked_math.o
 FILE_OBJ := $(BUILD)/test_file_backend.o
 RECORD_OBJ := $(BUILD)/test_block_record.o
@@ -59,10 +60,12 @@ QWEN_ROUNDTRIP_OBJ := $(BUILD)/test_qwen3_stream_roundtrip.o
 QWEN_ROUNDTRIP_BIN := $(BUILD)/test-qwen3-stream-roundtrip
 QWEN_METADATA_OBJ := $(BUILD)/test_qwen3_session_metadata.o
 QWEN_METADATA_BIN := $(BUILD)/test-qwen3-session-metadata
+QWEN_METADATA_IO_OBJ := $(BUILD)/test_qwen3_metadata_sidecar.o
+QWEN_METADATA_IO_BIN := $(BUILD)/test-qwen3-metadata-sidecar
 
 .PHONY: all check clean inspect
 
-all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN)
+all: $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN)
 
 $(BUILD):
 	mkdir -p $@
@@ -207,6 +210,11 @@ $(QWEN_METADATA_OBJ): $(QWEN_METADATA_TEST) asm/qwen3_session_metadata.asm asm/c
 	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
 
 $(QWEN_METADATA_BIN): $(QWEN_METADATA_OBJ)
+$(QWEN_METADATA_IO_OBJ): $(QWEN_METADATA_IO_TEST) asm/file_backend.asm asm/file_io.asm asm/crc32c.asm asm/qwen3_session_metadata.asm asm/qwen3_metadata_sidecar_io.asm | $(BUILD)
+	$(NASM) -f elf64 -Wall -Werror -w-reloc-rel-dword -o $@ $<
+
+$(QWEN_METADATA_IO_BIN): $(QWEN_METADATA_IO_OBJ)
+	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 	$(LD) -static -nostdlib -z noexecstack -o $@ $^
 
 check: all
@@ -246,9 +254,11 @@ check: all
 	@echo "PASS: Qwen3 file-backed record commit/readback, byte-exact reconstruction, and manifest publication"
 	@$(QWEN_METADATA_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 session metadata codec exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 session metadata envelope encode/decode, CRC, identity and failure atomicity"
+	@$(QWEN_METADATA_IO_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 metadata sidecar I/O exit=$$rc"; exit $$rc; fi
+	@echo "PASS: Qwen3 metadata sidecar atomic publish, exact reload, corruption and no-replace"
 
 inspect: all
-	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN)
+	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN)
 	@readelf -h $(MATH_BIN)
 	@readelf -h $(FILE_BIN)
 	@readelf -h $(RECORD_BIN)
@@ -267,6 +277,7 @@ inspect: all
 	@readelf -h $(QWEN_STREAM_BIN)
 	@readelf -h $(QWEN_ROUNDTRIP_BIN)
 	@readelf -h $(QWEN_METADATA_BIN)
+	@readelf -h $(QWEN_METADATA_IO_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -285,6 +296,7 @@ inspect: all
 	@readelf -d $(QWEN_STREAM_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 record stream test has no dynamic section"
 	@readelf -d $(QWEN_ROUNDTRIP_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 stream roundtrip test has no dynamic section"
 	@readelf -d $(QWEN_METADATA_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 metadata codec test has no dynamic section"
+	@readelf -d $(QWEN_METADATA_IO_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 metadata sidecar test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
