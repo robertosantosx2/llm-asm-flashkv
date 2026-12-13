@@ -113,6 +113,13 @@ _start:
 .fail8: mov edi, 8
     jmp .exit
 .fail9: mov edi, 9
+    jmp .exit
+.fail10: mov edi, 10
+    jmp .exit
+.fail11: mov edi, 11
+    jmp .exit
+.fail12: mov edi, 12
+    jmp .exit
 .exit:
     mov eax, SYS_exit
     syscall
