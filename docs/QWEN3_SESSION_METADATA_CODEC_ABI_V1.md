@@ -31,7 +31,7 @@ Version 1 is exactly 224 bytes. There are no optional extensions, variable-lengt
 | 176 | 4 | chat_pos | 1..max_seq |
 | 180 | 4 | max_gen_tokens | Nonzero |
 | 184 | 4 | session_flags | Bit 0 opt_chat, bit 1 opt_think, bit 2 opt_raw; other bits rejected; bit 0 required for resumable interactive chat |
-| 188 | 4 | temperature_f32_bits | Exact finite binary32; v1 accepts +0.0 or finite positive values |
+| 188 | 4 | temperature_f32_bits | Exact finite binary32; finite values <= 0.0 are greedy, values > 0.0 are sampling; preserve the original bits |
 | 192 | 4 | top_p_f32_bits | Exact finite binary32 in (0,1] |
 | 196 | 4 | sampling_mode | 0 = greedy (+0 temperature), 1 = sampling (positive temperature) |
 | 200 | 4 | rng_algorithm_id | 1 = audited xorshift64* state transition |
@@ -64,7 +64,7 @@ The v1 decoder/encoder must reject:
 - nonzero envelope flags or reserved bytes;
 - any arithmetic overflow when the adapter separately computes expected KV byte counts.
 
-The temperature rule deliberately canonicalizes greedy mode to positive zero only. The semantic contract's broader `temperature <= 0` rule is narrowed here to avoid multiple encodings of the same mode. If the audited runtime requires negative-temperature greedy semantics, that must be resolved at the runtime boundary before implementation; do not silently normalize a bit pattern.
+The temperature rule follows the audited runtime branch: sampling is selected only when `opt_temp > 0.0f`; finite values <= 0.0f are greedy. Preserve the exact binary32 bits, including negative values and negative zero, because the runtime parser stores the parsed value without normalization. NaN and infinities are rejected by the persistence contract even though the CLI parser itself does not establish that validation. The sampling_mode field must agree with this numeric comparison; the codec must not rewrite temperature bits.
 
 The codec does not calculate the KV tensor byte count in v1. The adapter/coordinator must use checked multiplication for `2 * n_layers * n_kv_heads * chat_pos * head_dim * 4`, compare it to manifest v1 total bytes and inventory sum, and independently validate physical extents using `max_seq` strides.
 
@@ -96,7 +96,7 @@ The exact in-memory input/output field structure and stack/register ABI must be 
 - Mutate each fixed header field, flags, every reserved byte, and CRC.
 - Zero identity/generation/digest cases and mismatched manifest identity.
 - Geometry boundaries: chat_pos 1, chat_pos max_seq, chat_pos max_seq+1, and zero geometry.
-- FP32: +0 greedy, positive sampling, negative, negative zero, NaN, ±infinity, top-p 0, top-p 1, and top-p >1.
+- FP32: +0 and -0 greedy, finite negative greedy, positive sampling, NaN, ±infinity, top-p 0, top-p 1, and top-p >1.
 - Unknown adapter/layout/type/endian/PRNG IDs and zero RNG state.
 - Sentinel-preserving decode failure for every malformed case; encode destination and output-length sentinels unchanged on failure.
 - Static no-libc ELF and integration into `make check`.
