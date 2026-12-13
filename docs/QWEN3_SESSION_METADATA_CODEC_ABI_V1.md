@@ -78,6 +78,18 @@ After structural decode, a separate match routine compares:
 
 against the validated manifest and generation journal. Model and tokenizer digests must then match the exact runtime-loaded artifacts. The manifest v1 format does not bind the sidecar CRC/digest cryptographically; this remains accidental-corruption protection plus identity cross-check, not authenticity.
 
+### Canonical model/layout fingerprint derivation
+
+For the audited Qwen3 FAST_Q8=1 adapter, the 32-byte `model_layout_fingerprint` is no longer an opaque caller-selected value. It is SHA-256 of exactly 103 bytes:
+
+1. 39-byte domain tag: `llm.asm/flashkv/qwen3-fastq8-layout/v1\\0`.
+2. The exact 32-byte `model_digest`.
+3. Eight little-endian u32 values, in order: `adapter_schema=1`, `kv_layout_id=1`, `kv_element_type=1`, `endianness=1`, `n_layers`, `n_kv_heads`, `head_dim`, `max_seq`.
+
+The model digest is SHA-256 of the exact `.asmbin` artifact bytes `[0:HDR_FILE_SIZE]`; the tokenizer digest is independently SHA-256 of the packed tokenizer bytes `[HDR_OFF_TOKENIZER:HDR_OFF_EMBED]`. The full model digest already binds the tokenizer bytes, while the separate tokenizer digest provides an explicit independent compatibility check.
+
+The geometry uses the effective runtime `max_seq`, not a model-family default. Any change to the domain tag, field order, identifiers, widths, or geometry definition requires a new fingerprint domain/version. Manifest creation, metadata encoding, recovery matching, and the llm.asm runtime must use these exact bytes.
+
 ## 5. NASM API contract
 
 The implementation should expose:
