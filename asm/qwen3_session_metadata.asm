@@ -180,10 +180,10 @@ flashkv_qwen3_metadata_validate_internal:
     pop r12
     pop rbx
 .corrupt:
-    mov eax, -EBADMSG
+    mov rax, -EBADMSG
     ret
 .bad:
-    mov eax, -EINVAL
+    mov rax, -EINVAL
     ret
 
 .any_nonzero:
@@ -241,10 +241,10 @@ flashkv_qwen3_metadata_encode:
     pop rbx
     ret
 .encode_space:
-    mov eax, -ENOSPC
+    mov rax, -ENOSPC
     ret
 .encode_bad:
-    mov eax, -EINVAL
+    mov rax, -EINVAL
     ret
 
 flashkv_qwen3_metadata_decode:
@@ -279,7 +279,7 @@ flashkv_qwen3_metadata_decode:
     pop rbx
     ret
 .decode_bad:
-    mov eax, -EINVAL
+    mov rax, -EINVAL
     ret
 
 flashkv_qwen3_metadata_matches:
@@ -300,8 +300,8 @@ flashkv_qwen3_metadata_matches:
     xor eax, eax
     ret
 .matches_stale:
-    mov eax, -ESTALE
+    mov rax, -ESTALE
     ret
 .matches_bad:
-    mov eax, -EINVAL
+    mov rax, -EINVAL
     ret
