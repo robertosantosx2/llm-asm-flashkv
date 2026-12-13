@@ -50,7 +50,9 @@ flashkv_qwen3_metadata_validate_internal:
     lea r8, [rdi+24]
     mov ecx, 16
     sub rsp, 8
+    sub rsp, 8
     call .any_nonzero
+    add rsp, 8
     add rsp, 8
     test eax, eax
     jz .corrupt
@@ -58,17 +60,23 @@ flashkv_qwen3_metadata_validate_internal:
     je .corrupt
     lea r8, [rdi+48]
     mov ecx, 32
+    sub rsp, 8
     call .any_nonzero
+    add rsp, 8
     test eax, eax
     jz .corrupt
     lea r8, [rdi+80]
     mov ecx, 32
+    sub rsp, 8
     call .any_nonzero
+    add rsp, 8
     test eax, eax
     jz .corrupt
     lea r8, [rdi+112]
     mov ecx, 32
+    sub rsp, 8
     call .any_nonzero
+    add rsp, 8
     test eax, eax
     jz .corrupt
     cmp dword [rdi+144], 1
