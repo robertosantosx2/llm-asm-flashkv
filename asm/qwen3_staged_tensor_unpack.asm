@@ -112,7 +112,8 @@ flashkv_qwen3_restore_unpack_tensors:
     mul rcx
     test rdx, rdx
     jnz .overflow
-    cmp rax, 0x3fffffffffffffff
+    mov r10, 0x3fffffffffffffff
+    cmp rax, r10
     ja .overflow
     shl rax, 2
     mov [rsp + 32], rax         ; physical bytes per K/V destination
@@ -121,12 +122,12 @@ flashkv_qwen3_restore_unpack_tensors:
     mov rax, rbp
     add rax, rbp
     jc .overflow
-    mov [rsp + 32], rax
+    mov [rsp + 40], rax
     cmp rax, [r12 + 8]
     jne .bad_stream
 
     ; Both physical destinations must have their complete max_seq extent.
-    mov rdx, [rsp + 24]
+    mov rdx, [rsp + 32]
     cmp rdx, [r12 + 32]
     ja .no_space
     cmp rdx, [r12 + 48]
@@ -165,7 +166,7 @@ flashkv_qwen3_restore_unpack_tensors:
     ; Zero the complete physical staging extents; unpack writes valid prefixes.
     mov rdi, r15
     xor eax, eax
-    mov rcx, [rsp + 24]
+    mov rcx, [rsp + 32]
     cld
     rep stosb
     mov rdi, rbx
@@ -193,7 +194,7 @@ flashkv_qwen3_restore_unpack_tensors:
     jne .bad_stream
 
     ; V starts exactly one canonical tensor after K.
-    mov qword [rsp + 16], 0
+    mov qword [rsp + 24], 0
     lea rdi, [r13 + rbp]
     mov rsi, rbx
     mov edx, [r14 + 160]
@@ -203,7 +204,7 @@ flashkv_qwen3_restore_unpack_tensors:
     call flashkv_qwen3_fastq8_unpack_tensor
     test rax, rax
     js .return
-    cmp [rsp + 16], rbp
+    cmp [rsp + 24], rbp
     jne .bad_stream
 
     xor eax, eax
