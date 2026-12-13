@@ -98,6 +98,30 @@ Implementation consequence: the Linux runtime needs a pure-NASM SHA-256 routine 
 
 Until these two runtime digests are computed and compared, the runtime publication adapter must fail closed. Geometry/layout matching alone is insufficient to resume a session safely.
 
+## Runtime publication adapter ABI (llm.asm draft PR #12)
+
+The current runtime-side publication adapter is defined as `qwen3_publish_restore(cfg)`, with a 64-byte config:
+
+| Offset | Field |
+|---:|---|
+| 0 | candidate contiguous K/V mapping base |
+| 8 | mapping length |
+| 16 | candidate K pointer (must equal base) |
+| 24 | candidate V pointer (must equal base + aligned tensor stride) |
+| 32 | aligned physical tensor stride |
+| 40 | pointer to the decoded 224-byte metadata envelope |
+| 48 | metadata length (must be 224) |
+| 56 | reserved zero |
+
+The caller must supply a candidate mapping already populated by staged restore/unpack and a metadata envelope already accepted by the FlashKV decoder/CRC and recovery gates. The publisher independently checks metadata identity, layout fingerprint, geometry, chat position, sampling/PRNG fields, K/V extents, pointer relationships, alignment, and non-overlap with all live mappings.
+
+Return semantics:
+- `0`: publication completed and the previous KV mapping was unmapped.
+- `1`: publication completed, but unmapping the previous mapping failed; the new mapping is live and ownership has transferred.
+- Negative: validation/prepare failure; live KV pointers and session globals remain unchanged, and the caller retains ownership of the candidate mapping.
+
+This is a synchronous logical transition, not a lock-free atomic pointer swap. It may only be called by the sole session-manager thread between completed `run_tokens` calls, after worker dispatches have returned. It does not perform storage I/O, invoke the FlashKV manager, capture a live session, or prove resumed inference parity. The code remains in an unmerged draft PR and is not wired to a user-facing restore command.
+
 ## Required prepare/publish protocol
 
 Prepare phase, with no live-state mutation:
