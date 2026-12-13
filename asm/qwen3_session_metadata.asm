@@ -29,7 +29,7 @@ SECTION .text
 
 ; Internal validator: rdi=buffer, esi=length, edx=check_crc.
 ; Returns 0 or negative errno. Clobbers caller-saved registers only.
-.flashkv_qwen3_metadata_validate:
+flashkv_qwen3_metadata_validate_internal:
     test rdi, rdi
     jz .bad
     cmp esi, META_BYTES
@@ -204,11 +204,12 @@ flashkv_qwen3_metadata_encode:
     sub rsp, 8
     mov r12, rdi
     mov r13, rsi
+    mov rbx, rcx
     ; Validate fields while ignoring the source CRC.
     mov rdi, r12
     mov esi, META_BYTES
     xor edx, edx
-    call .flashkv_qwen3_metadata_validate
+    call flashkv_qwen3_metadata_validate_internal
     test eax, eax
     jnz .encode_return
     ; Copy full envelope, zero CRC, calculate canonical checksum.
@@ -222,7 +223,7 @@ flashkv_qwen3_metadata_encode:
     mov esi, META_BYTES
     call flashkv_crc32c
     mov [r13+20], eax
-    mov qword [rcx], META_BYTES
+    mov qword [rbx], META_BYTES
     xor eax, eax
 .encode_return:
     add rsp, 8
