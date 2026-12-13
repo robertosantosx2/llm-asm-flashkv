@@ -34,7 +34,8 @@ flashkv_qwen3_metadata_validate_internal:
     jz .bad
     cmp esi, META_BYTES
     jne .bad
-    cmp qword [rdi], META_MAGIC
+    mov rax, META_MAGIC
+    cmp qword [rdi], rax
     jne .corrupt
     cmp word [rdi+8], 1
     jne .corrupt
