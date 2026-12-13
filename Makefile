@@ -280,6 +280,8 @@ check: all
 	@echo "PASS: Qwen3 metadata identity cross-binding and manifest-last commit ordering"
 	@$(QWEN_RECOVERY_META_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 recovery sidecar identity gate rejects stale session, generation and fingerprint"
+	@$(QWEN_RECOVERY_META_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$rc"; exit $rc; fi
+	@echo "PASS: Qwen3 recovery sidecar identity gate rejects stale session, generation and fingerprint"
 
 inspect: all
 	@file $(MATH_BIN) $(FILE_BIN) $(RECORD_BIN) $(SLOT_BIN) $(SLOT_CONCURRENCY_BIN) $(INDEX_BIN) $(REQUEST_BIN) $(IO_FAULT_BIN) $(COMMIT_FAULT_BIN) $(MANIFEST_BIN) $(MANIFEST_IO_BIN) $(RECOVERY_BIN) $(ALLOC_BIN) $(ALLOC_TXN_BIN) $(QWEN_ADAPTER_BIN) $(QWEN_STREAM_BIN) $(QWEN_ROUNDTRIP_BIN) $(QWEN_METADATA_BIN) $(QWEN_METADATA_IO_BIN) $(QWEN_SESSION_COMMIT_BIN) $(QWEN_RECOVERY_META_BIN)
@@ -304,6 +306,7 @@ inspect: all
 	@readelf -h $(QWEN_METADATA_IO_BIN)
 	@readelf -h $(QWEN_SESSION_COMMIT_BIN)
 	@readelf -h $(QWEN_RECOVERY_META_BIN)
+	@readelf -h $(QWEN_RECOVERY_META_BIN)
 	@readelf -d $(MATH_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: math test has no dynamic section"
 	@readelf -d $(FILE_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: file test has no dynamic section"
 	@readelf -d $(RECORD_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: record test has no dynamic section"
@@ -323,7 +326,8 @@ inspect: all
 	@readelf -d $(QWEN_ROUNDTRIP_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 stream roundtrip test has no dynamic section"
 	@readelf -d $(QWEN_METADATA_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 metadata codec test has no dynamic section"
 	@readelf -d $(QWEN_METADATA_IO_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 metadata sidecar test has no dynamic section"
-	@readelf -d $(QWEN_SESSION_COMMIT_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 session commit test has no dynamic section"
+	@readelf -d $(QWEN_SESSION_COMMIT_BIN) 2>&1 | grep -q "There is no dynamic section"
+	@readelf -d $(QWEN_RECOVERY_META_BIN) 2>&1 | grep -q "There is no dynamic section" && echo "PASS: Qwen3 recovery metadata gate test has no dynamic section" && echo "PASS: Qwen3 session commit test has no dynamic section"
 
 clean:
 	rm -rf $(BUILD)
