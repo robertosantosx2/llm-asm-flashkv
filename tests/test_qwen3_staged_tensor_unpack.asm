@@ -12,6 +12,17 @@ GLOBAL flashkv_qwen3_fastq8_unpack_tensor
 SECTION .text
 _start:
     ; One layer, one KV head, head_dim=2, max_seq=5, chat_pos=3.
+    lea rax, [rel stream]
+    mov [rel cfg+0], rax
+    mov qword [rel cfg+8], 48
+    lea rax, [rel metadata]
+    mov [rel cfg+16], rax
+    lea rax, [rel k_staging]
+    mov [rel cfg+24], rax
+    mov qword [rel cfg+32], 40
+    lea rax, [rel v_staging]
+    mov [rel cfg+40], rax
+    mov qword [rel cfg+48], 40
     mov dword [rel metadata+144], 1
     mov dword [rel metadata+148], 1
     mov dword [rel metadata+152], 1
@@ -176,7 +187,7 @@ flashkv_qwen3_fastq8_unpack_tensor:
 
 SECTION .data
 align 16
-cfg: dq stream,48,metadata,k_staging,40,v_staging,40
+cfg: times 7 dq 0
 metadata: times 224 db 0
 stream: times 48 db 0
 k_staging: times 40 db 0
