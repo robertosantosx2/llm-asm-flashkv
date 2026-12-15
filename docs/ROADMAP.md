@@ -14,7 +14,9 @@ Effort estimates are engineering estimates, not measured durations. A phase is c
 | 7a | Canonical session manifest codec | Complete | Bounded inventory, identity binding, exact byte accounting and CRC-32C validation |
 | 7b | Atomic manifest publication and bounded loading | Complete | Durable publisher/loader, no-replace semantics, exact-size checks and post-rename directory-sync fault injection |
 | 7c | Restart enumeration/recovery design | Complete | Canonical generation filename, bounded fail-closed scan, candidate selection and record-set verification contract documented in [RESTART_RECOVERY.md](RESTART_RECOVERY.md) |
-| 7d | Directory-wide restart enumeration and record verification | Pending | NASM implementation, bounded getdents64 parser, safe opens, manifest identity checks, complete record-set validation and fault-injection tests |
+| 7d1 | Restart parser foundation | Complete | Bounded Linux dirent64 record parser, canonical manifest filename decoder, and live bounded getdents64 syscall reader; 13-test CI and static ELF pass (PR #4) |
+| 7d2 | Directory-wide restart enumeration | Pending | Directory scanner state machine, safe manifest opens, filename/header identity checks, incremental candidate output and enumeration fault injection |
+| 7d3 | Complete record-set verification | Pending | Slot uniqueness/range, exact record identity/length/CRC validation and complete inventory coverage |
 | 7e | Transactional park/restore and residency policy | Pending | Complete inventory, staged restore, exact KV/token parity; prefetch only if beneficial |
 | 8 | Upstream PR preparation | 2–4 days | Focused diff, tests, evidence, Ecosystem/integration discussion |
 
@@ -34,7 +36,8 @@ The standalone repository now has the following CI-backed milestones:
 | Durability fault injection | Deterministic failure at each commit barrier; recovery accepts only a complete valid record or a cache miss | Complete — GitHub CI run [#179](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48198560734) |
 | Session manifest v1 codec | Bounded canonical inventory, exact byte accounting, identity binding, CRC-32C, stale/corrupt rejection | Complete — GitHub CI run [#199](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48199704473) |
 | Durable manifest publication/load | Exclusive temp file, file fdatasync, no-replace rename, directory fsync, bounded regular-file load, exact-size validation, conflict cleanup and indeterminate-sync handling | Complete — GitHub CI run [#221](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48200811562) |
-| Restart recovery contract | Canonical session/generation filename, bounded enumeration, fail-closed candidate validation and record-set verification | Complete — [RESTART_RECOVERY.md](RESTART_RECOVERY.md) |
+| Restart recovery contract | Canonical session/generation filename, bounded enumeration, fail-closed candidate validation and record-set verification | Design complete — [RESTART_RECOVERY.md](RESTART_RECOVERY.md); implementation pending |
+| Restart parser foundation | Bounded `getdents64` dirent parser, canonical filename decoder, and bounded syscall reader | Complete — PR #4, CI run [#309](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48290213828) |
 | Read/recovery primitives | Bounded exact record load and bounded identity-filtered scan | Complete |
 | Slot allocation | Atomic bitmap alloc/release/recovery reservation; forked-worker uniqueness test | Complete |
 | Crash-state validation | Invalid header, payload-only, and torn-header states rejected | Complete |
@@ -44,11 +47,11 @@ The standalone repository now has the following CI-backed milestones:
 | Request descriptor pool | Bounded atomic lifecycle and generation-safe completion | Complete |
 | Synchronous batch dispatcher | Bounded queued read/write execution and per-request completion | Complete |
 | Async overlap | Kernel async I/O and measured compute/I/O overlap | Pending |
-| Directory-wide restart recovery | Enumerate committed manifest generations and reconstruct only complete valid sessions | Pending |
+| Directory-wide restart recovery | Enumerate and verify all committed manifest generations, report conflicts, then apply an explicit selection policy | Partial — bounded verified-candidate pipeline and generation catalog are implemented; live directory-wide orchestration and selection policy remain |
 | llm.asm adapter | Explicit opt-in and unchanged default inference path | Pending |
 | MSI validation | Standalone build, deterministic tests, and static ELF inspection on real MSI hardware | **PASS** — commit `602cc1d`; eleven executables, eleven correctness tests, and static ELF inspection. See [MSI validation report](MSI_VALIDATION.md). Filesystem/SSD and end-to-end inference measurements remain pending |
 
-“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. The recovery design is documented, but its enumerator, record-set verifier, session transaction, filesystem/SSD performance, and end-to-end inference remain pending.
+“Complete” means the standalone NASM component and its current deterministic checks are implemented; it does not mean production qualification or upstream integration. The eleven-test standalone build, correctness suite and static ELF inspection passed on the MSI at commit `602cc1d`. GitHub CI also passes the manifest codec, publisher and loader. The dirent parser, live bounded syscall reader, stateful candidate iterator, record-set verifier and bounded generation catalog are implemented and GitHub-CI tested. The model-adapter tensor-range coverage validator is specified in ADAPTER_CONTRACT.md but not yet implemented. Live directory-wide orchestration, selection policy, transactional restore, filesystem/SSD performance, and end-to-end inference remain pending.
 
 ## Priority order
 
