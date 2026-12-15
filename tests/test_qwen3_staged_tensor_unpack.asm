@@ -112,6 +112,20 @@ _start:
     jne .fail10
     mov dword [rel metadata+148], 1
 
+    ; Metadata must not alias a staging destination that is zeroed before unpack.
+    mov byte [rel metadata+223], 0x5a
+    lea rax, [rel metadata]
+    mov [rel cfg+24], rax
+    mov byte [rel fail_code], 12
+    lea rdi, [rel cfg]
+    call flashkv_qwen3_restore_unpack_tensors
+    cmp rax, -22
+    jne .fail12
+    cmp byte [rel metadata+223], 0x5a
+    jne .fail12
+    lea rax, [rel k_staging]
+    mov [rel cfg+24], rax
+
     ; A failure during V unpack leaves private staging unpublishable.
     mov qword [rel unpack_calls], 0
     mov qword [rel unpack_fail_at], 2
@@ -144,6 +158,8 @@ _start:
 .fail10: mov edi, 10
     jmp .exit
 .fail11: mov edi, 11
+    jmp .exit
+.fail12: mov edi, 12
 .exit:
     mov eax, SYS_exit
     syscall
