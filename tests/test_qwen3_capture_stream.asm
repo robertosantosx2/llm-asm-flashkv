@@ -222,7 +222,8 @@ _start:
     mov qword [rel metadata + 56], 700
 
     ; Unsigned u32 geometry bounds are enforced before any multiplication.
-    mov qword [rel cfg + 24], 0x100000000
+    mov rax, 0x100000000
+    mov [rel cfg + 24], rax
     lea rdi, [rel cfg]
     call flashkv_qwen3_capture_build_record
     cmp rax, -22
