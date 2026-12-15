@@ -30,7 +30,7 @@ GLOBAL flashkv_qwen3_capture_build_record
 %define PAYLOAD_BYTES 3968
 %define META_BYTES 64
 %define U32_MAX 0xffffffff
-%define MAX_BYTES_BEFORE_SHIFT 0x3fffffffffffffff
+%define MAX_BYTES_BEFORE_SHIFT 0x1fffffffffffffff
 
 SECTION .text
 flashkv_qwen3_capture_build_record:
@@ -113,6 +113,8 @@ flashkv_qwen3_capture_build_record:
     mul     qword [rsp + 4040]
     test    rdx, rdx
     jnz     .overflow
+    test    rax, rax
+    js      .overflow
     mov     [rsp + 4072], rax
 
     ; Canonical bytes per head = valid_positions * head_dim * sizeof(FP32).
@@ -140,15 +142,21 @@ flashkv_qwen3_capture_build_record:
     mul     qword [rsp + 4080]
     test    rdx, rdx
     jnz     .overflow
+    test    rax, rax
+    js      .overflow
     mov     [rsp + 4096], rax           ; tensor_bytes
     add     rax, rax
     jc      .overflow
+    test    rax, rax
+    js      .overflow
     mov     [rsp + 4104], rax           ; total K+V canonical bytes
 
     mov     rax, [rsp + 4072]
     mul     qword [rsp + 4088]
     test    rdx, rdx
     jnz     .overflow
+    test    rax, rax
+    js      .overflow
     mov     [rsp + 4112], rax           ; physical_bytes per tensor
 
     ; Validate K/V physical ranges and the record destination before copying.
