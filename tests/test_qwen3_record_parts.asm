@@ -105,7 +105,8 @@ _start:
     mov eax, ebx
     imul eax, VALID_VECTOR_BYTES
     add eax, TENSOR_BYTES
-    lea rdi, [rel expected + rax]
+    lea rdi, [rel expected]
+    add rdi, rax
     mov ecx, VALID_VECTOR_BYTES
     rep movsb
     inc ebx
