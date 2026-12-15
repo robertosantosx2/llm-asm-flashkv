@@ -3,12 +3,17 @@
 ; byte count or negative errno through generation-safe completion.
 ; This does not provide kernel async I/O or compute/I/O overlap.
 ;
-; flashkv_batch_execute(rdi=managed_file_fd, rsi=descriptor_table,
-;                       rdx=capacity) -> number processed / negative errno.
+; flashkv_batch_execute(rdi=fd, rsi=descriptors, rdx=capacity)
+; flashkv_batch_execute_counted(rdi=fd, rsi=descriptors, rdx=capacity,
+;                               rcx=caller-owned metrics[8])
+; metrics qwords: read_attempts, read_completed, read_bytes, read_errors,
+;                 write_attempts, write_completed, write_bytes, write_errors.
+; All counters saturate at UINT64_MAX. Caller initializes/owns/synchronizes block.
 
 BITS 64
 DEFAULT REL
 GLOBAL flashkv_batch_execute
+GLOBAL flashkv_batch_execute_counted
 
 %define REQ_QUEUED 2
 %define OP_READ 1
@@ -16,8 +21,25 @@ GLOBAL flashkv_batch_execute
 %define EINVAL 22
 %define EAGAIN 11
 
+%macro FLASHKV_SAT_INC 1
+    mov     r10, [rsp + 16]
+    test    r10, r10
+    jz      %%done
+    add     qword [r10 + %1], 1
+    jnc     %%done
+    mov     qword [r10 + %1], -1
+%%done:
+%endmacro
+
 SECTION .text
 flashkv_batch_execute:
+    xor     r8d, r8d
+    jmp     flashkv_batch_execute_worker
+flashkv_batch_execute_counted:
+    mov     r8, rcx
+    jmp     flashkv_batch_execute_worker
+
+flashkv_batch_execute_worker:
     test    rdi, rdi
     js      .batch_invalid
     test    rsi, rsi
@@ -37,6 +59,7 @@ flashkv_batch_execute:
     mov     r12, rdi                 ; fd
     mov     r13, rsi                 ; table
     mov     r14, rdx                 ; capacity
+    mov     [rsp + 16], r8           ; optional metrics block
     xor     r15d, r15d               ; descriptor index
     xor     ebp, ebp                 ; processed count
 
@@ -71,9 +94,25 @@ flashkv_batch_execute:
     jmp     .batch_finish
 
 .batch_read:
+    FLASHKV_SAT_INC 0
+    mov     r10, [rsp + 16]
+    test    r10, r10
+    jz      .batch_read_plain
+    lea     r8, [r10 + 16]            ; {read_bytes, read_errors}
+    call    flashkv_pread_full_counted
+    jmp     .batch_finish
+.batch_read_plain:
     call    flashkv_pread_full
     jmp     .batch_finish
 .batch_write:
+    FLASHKV_SAT_INC 32
+    mov     r10, [rsp + 16]
+    test    r10, r10
+    jz      .batch_write_plain
+    lea     r8, [r10 + 48]             ; {write_bytes, write_errors}
+    call    flashkv_pwrite_full_counted
+    jmp     .batch_finish
+.batch_write_plain:
     call    flashkv_pwrite_full
 
 .batch_finish:
@@ -82,13 +121,28 @@ flashkv_batch_execute:
     mov     rdx, rax
     call    flashkv_request_finish
     test    rax, rax
-    jz      .batch_count
+    jz      .batch_completed
     cmp     rax, -EAGAIN
     je      .batch_next
     cmp     rax, -116               ; stale completion: descriptor belongs to newer generation
     je      .batch_next
     jmp     .batch_return
 
+.batch_completed:
+    mov     r10, [rsp + 16]
+    test    r10, r10
+    jz      .batch_count
+    mov     r11, [rsp]                 ; descriptor
+    cmp     qword [r11 + 8], OP_READ
+    je      .batch_read_completed
+    cmp     qword [r11 + 8], OP_WRITE
+    je      .batch_write_completed
+    jmp     .batch_count
+.batch_read_completed:
+    FLASHKV_SAT_INC 8
+    jmp     .batch_count
+.batch_write_completed:
+    FLASHKV_SAT_INC 40
 .batch_count:
     inc     rbp
 .batch_next:
