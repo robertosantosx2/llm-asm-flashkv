@@ -4,7 +4,7 @@ Status: source-audited integration contract only. No `llm.asm` files are modifie
 
 ## Pinned runtime source
 
-Audit target: `robertosantosx2/llm.asm` commit `231ab4d0375d6f27683a4d9aaf66a192f0f70406`.
+Audit target: `robertosantosx2/llm.asm` commit `563389e5eba835d697db4e55dc4794bb5e30e6ea`.
 
 Relevant source files:
 - `01-qwen3-inference/main.asm`
