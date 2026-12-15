@@ -51,8 +51,7 @@ _start:
     mov dword [rel manifest+168], 8
 
     ; Successful restore publishes exact byte count only after both records.
-    mov rdi, 3
-    lea rsi, [rel cfg]
+    lea rdi, [rel cfg]
     call flashkv_qwen3_restore_stream_at
     cmp rax, 3976
     jne .fail1
@@ -81,8 +80,7 @@ _start:
     mov qword [rel load_fail_at], 2
     mov qword [rel load_error], -EIO
     mov qword [rel out_bytes], 123
-    mov rdi, 3
-    lea rsi, [rel cfg]
+    lea rdi, [rel cfg]
     call flashkv_qwen3_restore_stream_at
     cmp rax, -EIO
     jne .fail7
@@ -93,8 +91,7 @@ _start:
     mov qword [rel load_calls], 0
     mov qword [rel load_fail_at], 0
     mov qword [rel cfg+80], 3975
-    mov rdi, 3
-    lea rsi, [rel cfg]
+    lea rdi, [rel cfg]
     call flashkv_qwen3_restore_stream_at
     cmp rax, -ENOSPC
     jne .fail9
@@ -109,8 +106,7 @@ _start:
     mov qword [rel match_calls], 0
     mov qword [rel match_fail_at], 1
     mov qword [rel match_error], -ESTALE
-    mov rdi, 3
-    lea rsi, [rel cfg]
+    lea rdi, [rel cfg]
     call flashkv_qwen3_restore_stream_at
     cmp rax, -ESTALE
     jne .fail12
