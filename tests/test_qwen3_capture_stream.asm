@@ -73,7 +73,8 @@ _start:
     lea rsi, [rel v_phys]
     add rsi, rax
     ; r13 is already the K tensor byte count; append each valid V head.
-    lea rdi, [rel expected_stream + r13]
+    lea rdi, [rel expected_stream]
+    add rdi, r13
     mov ecx, VALID_HEAD_BYTES
     rep movsb
     add r13d, VALID_HEAD_BYTES
