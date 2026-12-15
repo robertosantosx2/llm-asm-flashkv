@@ -184,6 +184,24 @@ _start:
     cmp byte [rel record_buffer], 0xa5
     jne .fail11
 
+    ; Output record must not overwrite metadata or its own config descriptor.
+    lea rax, [rel metadata]
+    mov [rel cfg + 0], rax
+    lea rdi, [rel cfg]
+    call flashkv_qwen3_capture_build_record
+    cmp rax, -22
+    jne .fail19
+    cmp qword [rel metadata], 9
+    jne .fail19
+    lea rax, [rel cfg]
+    mov [rel cfg + 0], rax
+    lea rdi, [rel cfg]
+    call flashkv_qwen3_capture_build_record
+    cmp rax, -22
+    jne .fail20
+    lea rax, [rel record_buffer]
+    mov [rel cfg + 0], rax
+
     ; K and V source extents may not overlap.
     lea rax, [rel k_phys]
     mov [rel cfg + 16], rax
@@ -271,6 +289,10 @@ _start:
 .fail17: mov edi, 17
     jmp .exit
 .fail18: mov edi, 18
+    jmp .exit
+.fail19: mov edi, 19
+    jmp .exit
+.fail20: mov edi, 20
 .exit:
     mov eax, SYS_exit
     syscall
