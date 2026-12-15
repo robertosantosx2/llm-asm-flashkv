@@ -12,8 +12,10 @@ SECTION .text
 _start:
     ; Candidate descriptor and manifest share session 00..0f, generation 9.
     mov qword [rel manifest+16], 9
-    mov qword [rel manifest+24], 0x0706050403020100
-    mov qword [rel manifest+32], 0x0f0e0d0c0b0a0908
+    mov rax, 0x0706050403020100
+    mov [rel manifest+24], rax
+    mov rax, 0x0f0e0d0c0b0a0908
+    mov [rel manifest+32], rax
     ; Parser stub verifies the descriptor name pointer and supplies identity.
     mov rdi, 3
     lea rsi, [rel candidate]
@@ -90,7 +92,7 @@ flashkv_recovery_parse_name:
 flashkv_recovery_verify_qwen3_metadata_at:
     cmp rdi, 3
     jne .gate_bad
-    mov rdi, observed_name
+    lea rdi, [rel observed_name]
     mov ecx, 61
     rep movsb
     mov rax, [rel gate_result]

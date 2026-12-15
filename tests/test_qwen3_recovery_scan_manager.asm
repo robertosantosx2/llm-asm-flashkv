@@ -6,6 +6,7 @@ GLOBAL flashkv_recovery_scan
 GLOBAL flashkv_recovery_load_candidate
 GLOBAL flashkv_manifest_verify_records
 GLOBAL flashkv_qwen3_recovery_candidate_gate_at
+GLOBAL flashkv_qwen3_recovery_verify_tensor_coverage
 %include "asm/qwen3_recovery_scan_manager.asm"
 %define SYS_exit 60
 %define EINVAL 22
@@ -52,6 +53,8 @@ _start:
     jne .fail4
     cmp qword [rel verify_calls], 2
     jne .fail5
+    cmp qword [rel coverage_calls], 2
+    jne .fail10
 
     ; A failure on candidate two invalidates the entire result, not a subset.
     mov qword [rel gate_calls], 0
@@ -65,8 +68,23 @@ _start:
     cmp qword [rel countout], 0
     jne .fail7
 
+    ; Tensor-coverage failure also invalidates the complete candidate set.
+    mov qword [rel gate_calls], 0
+    mov qword [rel coverage_calls], 0
+    mov qword [rel gate_fail_at], 0
+    mov qword [rel coverage_fail_at], 2
+    mov qword [rel coverage_error], -EBADMSG
+    mov rdi, 3
+    lea rsi, [rel cfg]
+    call flashkv_recovery_scan_qwen3
+    cmp rax, -EBADMSG
+    jne .fail11
+    cmp qword [rel countout], 0
+    jne .fail12
+
     ; An undersized metadata staging buffer is rejected and clears the count.
     mov qword [rel countout], 2
+    mov qword [rel coverage_fail_at], 0
     mov qword [rel cfg+120], 223
     mov rdi, 3
     lea rsi, [rel cfg]
@@ -95,6 +113,13 @@ _start:
 .fail8: mov edi, 8
     jmp .exit
 .fail9: mov edi, 9
+    jmp .exit
+.fail10: mov edi, 10
+    jmp .exit
+.fail11: mov edi, 11
+    jmp .exit
+.fail12: mov edi, 12
+    jmp .exit
 .exit:
     mov eax, SYS_exit
     syscall
@@ -191,6 +216,29 @@ flashkv_qwen3_recovery_candidate_gate_at:
     mov rax, -EINVAL
     ret
 
+; Verify that the manager passes the reloaded manifest and validated sidecar.
+flashkv_qwen3_recovery_verify_tensor_coverage:
+    lea rax, [rel manifest]
+    cmp rdi, rax
+    jne .coverage_bad
+    cmp rsi, 128
+    jne .coverage_bad
+    lea rax, [rel metadata]
+    cmp rdx, rax
+    jne .coverage_bad
+    inc qword [rel coverage_calls]
+    mov rax, [rel coverage_fail_at]
+    cmp [rel coverage_calls], rax
+    jne .coverage_ok
+    mov rax, [rel coverage_error]
+    ret
+.coverage_ok:
+    xor eax, eax
+    ret
+.coverage_bad:
+    mov rax, -EINVAL
+    ret
+
 SECTION .data
 align 16
 cfg: times 16 dq 0
@@ -198,6 +246,9 @@ countout: dq 0
 gate_calls: dq 0
 load_calls: dq 0
 verify_calls: dq 0
+coverage_calls: dq 0
+coverage_fail_at: dq 0
+coverage_error: dq 0
 gate_fail_at: dq 0
 gate_error: dq 0
 dirbuf: times 128 db 0
