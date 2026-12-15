@@ -308,8 +308,8 @@ metadata: times 8 dq 0
 SECTION .bss align=4096
 align 8
 k_phys: resb PHYSICAL_BYTES
-align 4096
+alignb 4096
 v_phys: resb PHYSICAL_BYTES
-align 4096
+alignb 4096
 record_buffer: resb 4096
 expected_stream: resb TOTAL_BYTES
