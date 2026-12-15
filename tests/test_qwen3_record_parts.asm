@@ -178,6 +178,11 @@ _start:
     add rax, rbx
     cmp [rel record + 72], rax
     jne .fail4
+    cmp ebx, RECORD_COUNT-1
+    jne .record_no_tail_check
+    cmp byte [rel record + 128 + (TOTAL_BYTES - (RECORD_COUNT-1)*PAYLOAD)], 0
+    jne .fail10
+.record_no_tail_check:
     inc ebx
     cmp ebx, RECORD_COUNT
     jb .record_loop
@@ -203,6 +208,21 @@ _start:
     jne .fail7
     lea rax, [rel k_data]
     mov [rel cfg + 8], rax
+
+    mov qword [rel cfg + 16], -8
+    lea rdi, [rel cfg]
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -75
+    jne .fail11
+    lea rax, [rel v_data]
+    mov [rel cfg + 16], rax
+
+    mov dword [rel cfg + 44], 1
+    lea rdi, [rel cfg]
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -22
+    jne .fail12
+    mov dword [rel cfg + 44], 0
 
     mov rax, 0x8000000000000000
     mov [rel cfg + 48], rax
@@ -237,6 +257,12 @@ _start:
 .fail8: mov edi, 8
     jmp .exit
 .fail9: mov edi, 9
+    jmp .exit
+.fail10: mov edi, 10
+    jmp .exit
+.fail11: mov edi, 11
+    jmp .exit
+.fail12: mov edi, 12
 .exit:
     mov eax, 60
     syscall
