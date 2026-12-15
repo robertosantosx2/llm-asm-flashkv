@@ -323,17 +323,17 @@ check: all
 	@echo "PASS: Qwen3 metadata sidecar atomic publish, exact reload, corruption and no-replace"
 	@$(QWEN_SESSION_COMMIT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 session commit ordering exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 metadata identity cross-binding and manifest-last commit ordering"
-	@$(QWEN_RECOVERY_META_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$rc"; exit $rc; fi
+	@$(QWEN_RECOVERY_META_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 recovery sidecar identity gate rejects stale session, generation and fingerprint"
-	@$(QWEN_RECOVERY_MANAGER_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery candidate gate exit=$rc"; exit $rc; fi
+	@$(QWEN_RECOVERY_MANAGER_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery candidate gate exit=$$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 recovery candidate canonical sidecar naming and identity binding"
-	@$(QWEN_RECOVERY_SCAN_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery scan manager exit=$rc"; exit $rc; fi
+	@$(QWEN_RECOVERY_SCAN_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery scan manager exit=$$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 recovery scan revalidates manifests/records and fails closed on metadata errors"
-	@$(QWEN_TENSOR_COVERAGE_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 tensor coverage test exit=$rc"; exit $rc; fi
+	@$(QWEN_TENSOR_COVERAGE_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 tensor coverage test exit=$$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 geometry-derived byte count, contiguous logical IDs, and exact chunk/tail coverage"
-	@$(QWEN_STAGED_RESTORE_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 staged restore test exit=$rc"; exit $rc; fi
+	@$(QWEN_STAGED_RESTORE_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 staged restore test exit=$$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 private staging reconstruction, record identity, and failure-safe publication count"
-	@$(QWEN_TENSOR_UNPACK_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 staged tensor unpack test exit=$rc"; exit $rc; fi
+	@$(QWEN_TENSOR_UNPACK_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 staged tensor unpack test exit=$$rc"; exit $rc; fi
 	@echo "PASS: Qwen3 private K/V tensor unpack, geometry bounds, and zeroed unused context tails"
 
 inspect: all
