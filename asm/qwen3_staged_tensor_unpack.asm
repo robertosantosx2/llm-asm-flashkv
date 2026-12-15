@@ -100,8 +100,9 @@ flashkv_qwen3_restore_unpack_tensors:
     mov rbp, rax                 ; one canonical tensor byte length
 
     ; Full physical tensor extent includes max_seq positions.
-    mov eax, [r14 + 172]
-    mul qword [r14 + 160]        ; max_seq * layers
+    mov eax, [r14 + 172]         ; max_seq
+    mov ecx, [r14 + 160]         ; layers (32-bit field; do not read kv_heads)
+    mul rcx
     test rdx, rdx
     jnz .overflow
     mov ecx, [r14 + 164]
