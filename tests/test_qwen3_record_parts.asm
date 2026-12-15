@@ -36,7 +36,8 @@ _start:
 .k_vector:
     mov eax, ebx
     imul eax, PHYS_STRIDE
-    lea rdi, [rel k_data + rax]
+    lea rdi, [rel k_data]
+    add rdi, rax
     xor ecx, ecx
 .k_byte:
     mov eax, ecx
@@ -58,7 +59,8 @@ _start:
 .v_vector:
     mov eax, ebx
     imul eax, PHYS_STRIDE
-    lea rdi, [rel v_data + rax]
+    lea rdi, [rel v_data]
+    add rdi, rax
     xor ecx, ecx
 .v_byte:
     mov eax, ecx
@@ -81,10 +83,12 @@ _start:
 .ref_k:
     mov eax, ebx
     imul eax, PHYS_STRIDE
-    lea rsi, [rel k_data + rax]
+    lea rsi, [rel k_data]
+    add rsi, rax
     mov eax, ebx
     imul eax, VALID_VECTOR_BYTES
-    lea rdi, [rel expected + rax]
+    lea rdi, [rel expected]
+    add rdi, rax
     mov ecx, VALID_VECTOR_BYTES
     cld
     rep movsb
@@ -96,7 +100,8 @@ _start:
 .ref_v:
     mov eax, ebx
     imul eax, PHYS_STRIDE
-    lea rsi, [rel v_data + rax]
+    lea rsi, [rel v_data]
+    add rsi, rax
     mov eax, ebx
     imul eax, VALID_VECTOR_BYTES
     add eax, TENSOR_BYTES
@@ -153,15 +158,18 @@ _start:
     cmp rax, PAYLOAD
     jne .fail1
     mov ecx, PAYLOAD
-.record_length_ready:
+ .record_length_ready:
+    mov [rel record_len], rcx
     lea rdi, [rel record]
     call flashkv_record_validate
     test rax, rax
     jnz .fail2
 
+    mov rcx, [rel record_len]
     mov eax, ebx
     imul rax, PAYLOAD
-    lea rsi, [rel expected + rax]
+    lea rsi, [rel expected]
+    add rsi, rax
     lea rdi, [rel record + 128]
     repe cmpsb
     jne .fail3
@@ -195,7 +203,8 @@ _start:
     lea rax, [rel k_data]
     mov [rel cfg + 8], rax
 
-    mov qword [rel cfg + 48], 0x8000000000000000
+    mov rax, 0x8000000000000000
+    mov [rel cfg + 48], rax
     lea rdi, [rel cfg]
     call flashkv_qwen3_stream_build_record_parts
     cmp rax, -75
@@ -238,6 +247,7 @@ fingerprint: times 32 db 0x7c
 SECTION .data
 cfg: times 8 dq 0
 metadata: times 8 dq 0
+record_len: dq 0
 SECTION .bss align=4096
 k_data: resb PHYSICAL_BYTES
 v_data: resb PHYSICAL_BYTES
