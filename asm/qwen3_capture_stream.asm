@@ -69,35 +69,40 @@ flashkv_qwen3_capture_build_record:
     mov     rax, [r12 + 24]
     test    rax, rax
     jz      .invalid_stack
-    cmp     rax, U32_MAX
+    mov     rdx, U32_MAX
+    cmp     rax, rdx
     ja      .invalid_stack
     mov     [rsp + 4032], rax           ; layers
 
     mov     rax, [r12 + 32]
     test    rax, rax
     jz      .invalid_stack
-    cmp     rax, U32_MAX
+    mov     rdx, U32_MAX
+    cmp     rax, rdx
     ja      .invalid_stack
     mov     [rsp + 4040], rax           ; KV heads
 
     mov     rax, [r12 + 40]
     test    rax, rax
     jz      .invalid_stack
-    cmp     rax, U32_MAX
+    mov     rdx, U32_MAX
+    cmp     rax, rdx
     ja      .invalid_stack
     mov     [rsp + 4048], rax           ; max_seq
 
     mov     rax, [r12 + 48]
     test    rax, rax
     jz      .invalid_stack
-    cmp     rax, U32_MAX
+    mov     rdx, U32_MAX
+    cmp     rax, rdx
     ja      .invalid_stack
     mov     [rsp + 4056], rax           ; head_dim
 
     mov     rax, [r12 + 56]
     test    rax, rax
     jz      .invalid_stack
-    cmp     rax, U32_MAX
+    mov     rdx, U32_MAX
+    cmp     rax, rdx
     ja      .invalid_stack
     cmp     rax, [rsp + 4048]
     ja      .invalid_stack
