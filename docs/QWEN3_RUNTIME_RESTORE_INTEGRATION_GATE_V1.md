@@ -28,7 +28,7 @@ The pinned runtime exposes the following context fields in `g_ctx`:
 
 The K and V caches are separate FP32 arrays. Under `FAST_Q8=1`, `transformer_forward` stores them in head-major order `[layer][kv_head][position][head_dim]`, with `max_seq * head_dim * 4` bytes between adjacent KV heads. This matches the narrow FlashKV Qwen3 adapter contract.
 
-`model_init` builds one anonymous arena containing scratch buffers and both KV caches, records its base/size in `CTX_ARENA_BASE/SIZE`, and relocates twenty `CTX_BUF_*` offsets to absolute pointers. `model_free` releases the active KV mapping, any retained superseded KV mapping, the scratch arena, and the model-file mapping. It clears an owner only after `munmap` succeeds and returns nonzero if any mapping remains owned, allowing a later cleanup retry. Replacing only the K/V pointers without the associated owner fields would leak memory and make ownership ambiguous.
+On Linux, `model_init` allocates the scratch arena for the other 18 buffers and a separate contiguous K+V mapping. The two K/V pointers and mapping owner are tracked independently from `CTX_ARENA_BASE/SIZE`; the Linux relocation loop skips the K/V pointer slots. The BARE_METAL build retains the original arena-backed allocation. `model_free` releases the active KV mapping, any retained superseded KV mapping, the scratch arena, and the model-file mapping. It clears an owner only after `munmap` succeeds and returns nonzero if any mapping remains owned, allowing a later cleanup retry. Replacing only the K/V pointers without the associated owner fields would leak memory and make ownership ambiguous.
 
 ### Safe turn boundary
 
@@ -54,7 +54,7 @@ The pinned runtime stores chat/session execution state in main-thread globals, i
 
 The audited PRNG is xorshift64* with one mutable 64-bit state word. These fields must be restored consistently with K/V pointers before the next call to `run_tokens`. A KV-only pointer swap is not a resumable chat restore.
 
-## Refined KV allocation ownership design
+## Implemented Linux KV allocation ownership
 
 The source audit identifies a concrete ownership strategy for the Linux Qwen3 runtime. Avoid replacing only `CTX_BUF_K_CACHE` and `CTX_BUF_V_CACHE` while they remain subranges of the original activation arena: `model_free` owns and unmaps that entire arena, which also contains scratch buffers.
 
@@ -67,7 +67,7 @@ For the Linux restore-capable path, split the KV cache into one dedicated anonym
 
 A restore candidate can then be unpacked directly into a newly allocated private contiguous KV mapping (K at base, V at base + tensor_bytes). The prepare phase owns this mapping but does not touch live context fields. At the turn boundary, publication installs both KV pointers and the mapping base/length together with session globals; only after publication succeeds is the old KV mapping unmapped. A failed prepare discards only the candidate mapping and leaves the active mapping and every live global untouched.
 
-This split-mapping strategy avoids copying the restored K/V arrays a second time and keeps scratch buffers stable. A single retired-owner slot records the previous mapping if its post-publication `munmap` fails. Further restores first retry that cleanup and return `-EBUSY` without publishing if the retired mapping still cannot be released. `model_free` also retries the retired owner. This bounds retained ownership to one mapping rather than leaking one mapping per restore. It is a proposed runtime change, not an implemented capability in the current FlashKV PR stack.
+This split-mapping strategy avoids copying the restored K/V arrays a second time and keeps scratch buffers stable. PR #8 implements the separate active mapping; PR #12 adds a single retired-owner slot that records the previous mapping if its post-publication `munmap` fails. Further restores first retry that cleanup and return `-EBUSY` without publishing if the retired mapping still cannot be released. `model_free` also retries the retired owner. This bounds retained ownership to one mapping rather than leaking one mapping per restore. It is a proposed runtime change, not an implemented capability in the current FlashKV PR stack.
 
 ### Additional ownership acceptance tests
 
