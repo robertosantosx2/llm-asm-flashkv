@@ -1,14 +1,17 @@
-; Frame the logical K||V stream directly from two separate physical spans.
-; No full-size canonical stream copy is required. Handles a record that straddles
-; the K-to-V boundary by gathering at most one 3968-byte payload on the stack.
+; Build one canonical Qwen3 K||V record directly from physical FAST_Q8=1
+; cache arrays. Each [layer][kv_head] vector has max_seq capacity, but only
+; valid_positions are serialized. At most one 3968-byte record is staged.
 ;
-; flashkv_qwen3_stream_build_record_parts(
-;   rdi=record[4096], rsi=K_base, rdx=V_base, rcx=tensor_bytes,
-;   r8=block_index, r9=metadata_template[64])
+; Config (64 bytes):
+;   +0 record[4096], +8 physical K base, +16 physical V base,
+;   +24 layers u32, +28 kv_heads u32, +32 max_seq u32, +36 head_dim u32,
+;   +40 valid_positions u32, +44 reserved u32=0,
+;   +48 block_index u64, +56 metadata_template[64].
+; flashkv_qwen3_stream_build_record_parts(rdi=config[64])
 ; -> payload length (1..3968) or negative errno.
 ;
-; K and V each expose exactly tensor_bytes readable bytes. record and metadata
-; must be caller-owned and must not alias either source span.
+; Metadata template: generation, session_id[16], model fingerprint[32],
+; logical block ID base. The helper increments the logical ID by block_index.
 BITS 64
 DEFAULT REL
 %ifdef FLASHKV_MODULAR_BUILD
@@ -23,124 +26,199 @@ GLOBAL flashkv_qwen3_stream_build_record_parts
 %define STAGE_OFF 0
 %define META_OFF 3968
 %define LENGTH_OFF 4032
-%define OFFSET_OFF 4040
-%define K_COPY_OFF 4048
+%define TENSOR_OFF 4040
+%define VECTOR_OFF 4048
+%define STRIDE_OFF 4056
+%define REMAIN_OFF 4064
+%define LOGICAL_OFF 4072
+%define WITHIN_OFF 4080
+%define COPIED_OFF 4088
+%define TOTAL_OFF 4096
 
 SECTION .text
 flashkv_qwen3_stream_build_record_parts:
     test rdi, rdi
     jz .invalid
-    test rsi, rsi
-    jz .invalid
-    test rdx, rdx
-    jz .invalid
-    test rcx, rcx
-    jz .invalid
-    test r9, r9
-    jz .invalid
-
     push rbx
     push rbp
     push r12
     push r13
     push r14
     push r15
-    sub rsp, 4168                 ; stage + metadata + locals; 16-byte aligned
+    sub rsp, 4168                 ; one payload + metadata + checked locals
 
-    mov r12, rdi                  ; output record
-    mov r13, rsi                  ; K base
-    mov r14, rdx                  ; V base
-    mov r15, rcx                  ; bytes per tensor
-    mov rbp, r8                   ; block index
-    mov rbx, r9                   ; metadata template
+    mov r12, rdi                  ; config
+    mov r15, [r12 + 0]            ; output record
+    mov r13, [r12 + 8]            ; physical K
+    mov r14, [r12 + 16]           ; physical V
+    mov rbx, [r12 + 48]           ; block index
+    mov rbp, [r12 + 56]           ; record metadata template
 
-    ; Prove all caller-provided ranges and total stream length cannot wrap.
-    mov rax, r12
+    test r15, r15
+    jz .invalid_stack
+    test r13, r13
+    jz .invalid_stack
+    test r14, r14
+    jz .invalid_stack
+    test rbp, rbp
+    jz .invalid_stack
+    cmp dword [r12 + 44], 0
+    jne .invalid_stack
+
+    ; All dimensions are explicit, nonzero and bounded by valid<=max_seq.
+    mov eax, [r12 + 24]            ; layers
+    test eax, eax
+    jz .invalid_stack
+    mov ecx, [r12 + 28]            ; KV heads
+    test ecx, ecx
+    jz .invalid_stack
+    mov edx, [r12 + 32]            ; max_seq
+    test edx, edx
+    jz .invalid_stack
+    mov esi, [r12 + 36]            ; head_dim
+    test esi, esi
+    jz .invalid_stack
+    mov edi, [r12 + 40]            ; valid_positions
+    test edi, edi
+    jz .invalid_stack
+    cmp edi, edx
+    ja .invalid_stack
+
+    ; Canonical vector bytes = valid_positions * head_dim * sizeof(FP32).
+    mov eax, [r12 + 40]
+    mov ecx, [r12 + 36]
+    mul rcx
+    test rdx, rdx
+    jnz .overflow
+    mov r10, 0x3fffffffffffffff
+    cmp rax, r10
+    ja .overflow
+    shl rax, 2
+    mov [rsp + VECTOR_OFF], rax
+
+    ; Physical vector stride = max_seq * head_dim * sizeof(FP32).
+    mov eax, [r12 + 32]
+    mov ecx, [r12 + 36]
+    mul rcx
+    test rdx, rdx
+    jnz .overflow
+    cmp rax, r10
+    ja .overflow
+    shl rax, 2
+    mov [rsp + STRIDE_OFF], rax
+
+    ; Exact canonical tensor bytes and full physical tensor extent.
+    mov eax, [r12 + 24]
+    mul qword [r12 + 28]
+    test rdx, rdx
+    jnz .overflow
+    mul qword [rsp + VECTOR_OFF]
+    test rdx, rdx
+    jnz .overflow
+    mov [rsp + TENSOR_OFF], rax
+    mov r10, rax
+    add rax, r10
+    jc .overflow
+    mov [rsp + TOTAL_OFF], rax
+
+    mov eax, [r12 + 24]
+    mul qword [r12 + 28]
+    test rdx, rdx
+    jnz .overflow
+    mul qword [rsp + STRIDE_OFF]
+    test rdx, rdx
+    jnz .overflow
+    mov r10, rax                 ; physical extent per K or V
+
+    ; Check every caller-owned pointer end before any memory access.
+    mov rax, r15
     add rax, RECORD_BYTES
     jc .overflow
     mov rax, r13
-    add rax, r15
+    add rax, r10
     jc .overflow
     mov rax, r14
-    add rax, r15
+    add rax, r10
     jc .overflow
-    mov rax, rbx
+    mov rax, rbp
     add rax, 64
     jc .overflow
 
-    mov rax, r15
-    add rax, r15
-    jc .overflow
-    mov [rsp + OFFSET_OFF], rax    ; total logical K||V bytes
-
-    ; offset = block_index * payload, checked before any source access.
-    mov rax, rbp
+    ; offset = block_index * payload, and it must address a nonempty chunk.
+    mov rax, rbx
     mov ecx, PAYLOAD_BYTES
     mul rcx
     test rdx, rdx
     jnz .overflow
-    cmp rax, [rsp + OFFSET_OFF]
+    cmp rax, [rsp + TOTAL_OFF]
     jae .invalid_stack
-    mov [rsp + K_COPY_OFF], rax   ; logical stream offset
-
-    ; payload_len = min(3968, total_bytes - offset).
-    mov rdx, [rsp + OFFSET_OFF]
+    mov [rsp + LOGICAL_OFF], rax
+    mov rdx, [rsp + TOTAL_OFF]
     sub rdx, rax
     cmp rdx, PAYLOAD_BYTES
     jbe .length_ready
     mov edx, PAYLOAD_BYTES
 .length_ready:
     mov [rsp + LENGTH_OFF], rdx
+    mov [rsp + REMAIN_OFF], rdx
+    mov qword [rsp + COPIED_OFF], 0
 
-    ; Copy metadata and derive this record's checked logical block ID.
+    ; Copy metadata and increment its logical block ID with overflow checking.
     lea rdi, [rsp + META_OFF]
-    mov rsi, rbx
+    mov rsi, rbp
     mov ecx, 7
     cld
     rep movsq
-    mov rax, [rbx + 56]
-    add rax, rbp
+    mov rax, [rbp + 56]
+    add rax, rbx
     jc .overflow
     mov [rsp + META_OFF + 56], rax
 
-    ; Gather this logical stream window from K, V, or both.
-    mov rax, [rsp + K_COPY_OFF]
-    lea rdi, [rsp + STAGE_OFF]
-    cmp rax, r15
-    jae .from_v
-    ; First segment is within K.
-    mov rdx, r15
-    sub rdx, rax                    ; K bytes remaining
-    mov rcx, [rsp + LENGTH_OFF]
-    cmp rcx, rdx
-    jbe .copy_k_all
-    mov [rsp + K_COPY_OFF], rdx     ; K segment length
+    ; Gather the virtual canonical K||V stream. For each logical vector,
+    ; translate its valid-prefix offset to the larger physical max_seq stride.
+.gather_loop:
+    cmp qword [rsp + REMAIN_OFF], 0
+    je .gather_done
+    mov rax, [rsp + LOGICAL_OFF]
+    cmp rax, [rsp + TENSOR_OFF]
+    jae .select_v
     mov rsi, r13
-    add rsi, rax
+    jmp .select_vector
+.select_v:
+    sub rax, [rsp + TENSOR_OFF]
+    mov rsi, r14
+.select_vector:
+    xor edx, edx
+    div qword [rsp + VECTOR_OFF] ; rax=vector index, rdx=within-vector offset
+    mov [rsp + WITHIN_OFF], rdx
+    mul qword [rsp + STRIDE_OFF]
+    test rdx, rdx
+    jnz .overflow
+    add rax, [rsp + WITHIN_OFF]
+    jc .overflow
+    add rax, rsi
+    jc .overflow
+    mov rsi, rax
+
+    mov rdx, [rsp + VECTOR_OFF]
+    sub rdx, [rsp + WITHIN_OFF]
+    cmp rdx, [rsp + REMAIN_OFF]
+    jbe .segment_ready
+    mov rdx, [rsp + REMAIN_OFF]
+.segment_ready:
     mov rcx, rdx
+    lea rdi, [rsp + STAGE_OFF]
+    add rdi, [rsp + COPIED_OFF]
     rep movsb
-    ; The remainder begins at V byte zero.
-    mov rax, [rsp + LENGTH_OFF]
-    sub rax, [rsp + K_COPY_OFF]
-    mov rcx, rax
-    mov rsi, r14
-    rep movsb
-    jmp .gathered
-.copy_k_all:
-    mov rsi, r13
-    add rsi, rax
-    rep movsb
-    jmp .gathered
+    add [rsp + LOGICAL_OFF], rdx
+    jc .overflow
+    sub [rsp + REMAIN_OFF], rdx
+    add [rsp + COPIED_OFF], rdx
+    jc .overflow
+    jmp .gather_loop
 
-.from_v:
-    sub rax, r15
-    mov rsi, r14
-    add rsi, rax
-    mov rcx, [rsp + LENGTH_OFF]
-    rep movsb
-
-.gathered:
-    mov rdi, r12
+.gather_done:
+    mov rdi, r15
     lea rsi, [rsp + STAGE_OFF]
     mov rdx, [rsp + LENGTH_OFF]
     lea rcx, [rsp + META_OFF]
