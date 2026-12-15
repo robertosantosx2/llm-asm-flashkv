@@ -151,13 +151,57 @@ _start:
 
     xor edi, edi
     jmp .exit
-%assign __n 1
-%rep 17
-.fail%+__n:
-    mov edi, __n
+.fail1:
+    mov edi, 1
     jmp .exit
-%assign __n __n+1
-%endrep
+.fail2:
+    mov edi, 2
+    jmp .exit
+.fail3:
+    mov edi, 3
+    jmp .exit
+.fail4:
+    mov edi, 4
+    jmp .exit
+.fail5:
+    mov edi, 5
+    jmp .exit
+.fail6:
+    mov edi, 6
+    jmp .exit
+.fail7:
+    mov edi, 7
+    jmp .exit
+.fail8:
+    mov edi, 8
+    jmp .exit
+.fail9:
+    mov edi, 9
+    jmp .exit
+.fail10:
+    mov edi, 10
+    jmp .exit
+.fail11:
+    mov edi, 11
+    jmp .exit
+.fail12:
+    mov edi, 12
+    jmp .exit
+.fail13:
+    mov edi, 13
+    jmp .exit
+.fail14:
+    mov edi, 14
+    jmp .exit
+.fail15:
+    mov edi, 15
+    jmp .exit
+.fail16:
+    mov edi, 16
+    jmp .exit
+.fail17:
+    mov edi, 17
+    jmp .exit
 .exit:
     mov eax, 60
     syscall
