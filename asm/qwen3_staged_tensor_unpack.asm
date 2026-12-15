@@ -100,8 +100,9 @@ flashkv_qwen3_restore_unpack_tensors:
     mov rbp, rax                 ; one canonical tensor byte length
 
     ; Full physical tensor extent includes max_seq positions.
-    mov eax, [r14 + 172]
-    mul qword [r14 + 160]        ; max_seq * layers
+    mov eax, [r14 + 172]         ; max_seq
+    mov ecx, [r14 + 160]         ; layers (32-bit field; do not read kv_heads)
+    mul rcx
     test rdx, rdx
     jnz .overflow
     mov ecx, [r14 + 164]
@@ -162,6 +163,30 @@ flashkv_qwen3_restore_unpack_tensors:
     jae .all_disjoint
     jmp .invalid_stack
 .all_disjoint:
+
+    ; The decoded metadata envelope is immutable input too; it must not alias
+    ; the stream or either destination that is zeroed before unpack begins.
+    mov r9, r14
+    add r9, 224
+    jc .overflow
+    cmp r15, r9
+    jae .metadata_k_disjoint
+    cmp r14, rcx
+    jae .metadata_k_disjoint
+    jmp .invalid_stack
+.metadata_k_disjoint:
+    cmp rbx, r9
+    jae .metadata_v_disjoint
+    cmp r14, r8
+    jae .metadata_v_disjoint
+    jmp .invalid_stack
+.metadata_v_disjoint:
+    cmp r13, r9
+    jae .metadata_stream_disjoint
+    cmp r14, rax
+    jae .metadata_stream_disjoint
+    jmp .invalid_stack
+.metadata_stream_disjoint:
 
     ; Zero the complete physical staging extents; unpack writes valid prefixes.
     mov rdi, r15
