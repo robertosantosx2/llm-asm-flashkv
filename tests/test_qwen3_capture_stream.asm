@@ -53,8 +53,10 @@ _start:
 .pack_expected_k:
     mov rax, r12
     imul rax, PHYSICAL_HEAD_BYTES
-    lea rsi, [rel k_phys + rax]
-    lea rdi, [rel expected_stream + r13]
+    lea rsi, [rel k_phys]
+    add rsi, rax
+    lea rdi, [rel expected_stream]
+    add rdi, r13
     mov ecx, VALID_HEAD_BYTES
     cld
     rep movsb
@@ -68,7 +70,8 @@ _start:
 .pack_expected_v:
     mov rax, r12
     imul rax, PHYSICAL_HEAD_BYTES
-    lea rsi, [rel v_phys + rax]
+    lea rsi, [rel v_phys]
+    add rsi, rax
     ; r13 is already the K tensor byte count; append each valid V head.
     lea rdi, [rel expected_stream + r13]
     mov ecx, VALID_HEAD_BYTES
@@ -143,7 +146,8 @@ _start:
     ; Compare exactly this record's valid payload against the canonical stream.
     mov rax, rbx
     imul rax, 3968
-    lea rsi, [rel expected_stream + rax]
+    lea rsi, [rel expected_stream]
+    add rsi, rax
     lea rdi, [rel record_buffer + 128]
     mov ecx, [rel record_buffer + 80]
     cld
