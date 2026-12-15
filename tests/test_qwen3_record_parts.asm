@@ -149,6 +149,57 @@ _start:
     cmp rax, -75
     jne .fail17
 
+    ; Pointer-end wraparound is rejected before dereferencing any fake range.
+    lea rdi, [rel record2]
+    mov rsi, -8
+    lea rdx, [rel v_data]
+    mov ecx, TENSOR_BYTES
+    xor r8d, r8d
+    lea r9, [rel metadata]
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -75
+    jne .fail18
+
+    lea rdi, [rel record2]
+    lea rsi, [rel k_data]
+    mov rdx, -8
+    mov ecx, TENSOR_BYTES
+    xor r8d, r8d
+    lea r9, [rel metadata]
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -75
+    jne .fail19
+
+    mov rdi, -2048
+    lea rsi, [rel k_data]
+    lea rdx, [rel v_data]
+    mov ecx, TENSOR_BYTES
+    xor r8d, r8d
+    lea r9, [rel metadata]
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -75
+    jne .fail20
+
+    lea rdi, [rel record2]
+    lea rsi, [rel k_data]
+    lea rdx, [rel v_data]
+    mov ecx, TENSOR_BYTES
+    xor r8d, r8d
+    mov r9, -32
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -75
+    jne .fail21
+
+    lea rdi, [rel record2]
+    lea rsi, [rel k_data]
+    lea rdx, [rel v_data]
+    mov ecx, TENSOR_BYTES
+    mov r8, 0x8000000000000000
+    lea r9, [rel metadata]
+    call flashkv_qwen3_stream_build_record_parts
+    cmp rax, -75
+    jne .fail22
+
     xor edi, edi
     jmp .exit
 .fail1:
@@ -201,6 +252,21 @@ _start:
     jmp .exit
 .fail17:
     mov edi, 17
+    jmp .exit
+.fail18:
+    mov edi, 18
+    jmp .exit
+.fail19:
+    mov edi, 19
+    jmp .exit
+.fail20:
+    mov edi, 20
+    jmp .exit
+.fail21:
+    mov edi, 21
+    jmp .exit
+.fail22:
+    mov edi, 22
     jmp .exit
 .exit:
     mov eax, 60
