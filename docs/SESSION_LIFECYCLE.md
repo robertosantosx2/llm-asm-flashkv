@@ -1,6 +1,6 @@
 # Session parking and restoration contract
 
-Status: lifecycle design contract. The standalone core implements the canonical session-manifest v1 codec, durable no-replace publisher, and bounded loader (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md)). Directory-wide restart recovery, the session manager, model adapter, and end-to-end park/restore remain unimplemented.
+Status: lifecycle design contract. The standalone core implements the canonical session-manifest v1 codec, durable no-replace publisher, bounded loader, and read-only directory-wide restart enumeration with complete record-set verification (see [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md) and [RESTART_RECOVERY.md](RESTART_RECOVERY.md)). The session manager, model adapter, and end-to-end transactional park/restore remain unimplemented.
 
 ## 1. Purpose and non-goals
 
@@ -83,7 +83,7 @@ The session-level manifest v1 binds the following fields:
 - per-block logical ID, valid length, and physical record slot;
 - integrity checksums over the canonical inventory.
 
-The manifest codec is bounded to 16 MiB and 699,045 entries, checksummed, and rejects malformed or non-canonical inventories. The exact encoding is specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md). The publisher and bounded loader are implemented; enumeration and transaction orchestration are separate gates.
+The manifest codec is bounded to 16 MiB and 699,045 entries, checksummed, and rejects malformed or non-canonical inventories. The exact encoding is specified in [SESSION_MANIFEST_FORMAT.md](SESSION_MANIFEST_FORMAT.md). The publisher, bounded loader, read-only directory scanner, and referenced-record verification are implemented and validated in GitHub CI and on the MSI. Session transaction orchestration, restore staging, and model-adapter coverage remain separate gates.
 
 ## 7. Dense-attention correctness
 

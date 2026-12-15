@@ -4,7 +4,7 @@
 
 **PASS — standalone NASM build, deterministic correctness suite, and static ELF inspection.**
 
-Three local validations have now passed on the MSI. The latest run validates the session-manifest codec, durable publisher and bounded loader in addition to the prior storage primitives, request lifecycle and fault-injection tests. This report does not qualify end-to-end KV-cache integration or storage performance.
+Four local validations have now passed on the MSI. The latest run validates the bounded restart scanner and its record-set verification/fault-injection suite in addition to the prior storage primitives, request lifecycle and session-manifest tests. This report does not qualify end-to-end KV-cache integration or storage performance.
 
 ## Latest MSI run: eleven-test suite
 
@@ -23,6 +23,23 @@ Results: clean build of eleven statically linked NASM executables; all eleven co
 
 Runner result: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
 
+## Latest MSI run: restart recovery (12-suite validation)
+
+| Field | Value |
+|---|---|
+| Repository | `robertosantosx2/llm-asm-flashkv` |
+| Validated commit | `2a66f383f43be3e2ba6e125d00265f847cd8d87c` |
+| Validation time (UTC) | `2026-12-11 18:36:41` |
+| OS kernel | `Linux 7.0.0-44-generic` |
+| Architecture | `x86_64` |
+| Assembler | `NASM 3.01` |
+| Linker | `GNU ld 2.46` |
+| Local log | `~/logs/flashkv-msi/20261211T183641Z/validation.log` |
+
+Results: clean build of twelve statically linked NASM executables; all twelve correctness suites passed, including the complete bounded restart-recovery scanner; all twelve ELF executables have no dynamic section. Recovery coverage includes canonical filename/manifest identity, bounded directory enumeration, record-set verification, numeric multi-generation sorting, capacity exhaustion, symlink/non-regular rejection, empty directories, post-scan integrity checks, and injected getdents/openat/fstat/manifest-read/record-read failures. Runner output: `ALL VALIDATION STEPS PASSED`, `RESULT: PASS`.
+
+GitHub Actions [run #432](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48410035504) also passed build, all 12 executable test suites, and static ELF verification at this exact commit.
+
 ## Previous MSI runs
 
 | Commit | UTC | Tests | Result | Log |
@@ -40,7 +57,6 @@ It does **not** yet establish:
 
 - filesystem/SSD throughput, latency, endurance, or behavior under storage pressure;
 - asynchronous kernel I/O or overlap between inference compute and storage I/O;
-- directory-wide restart enumeration/recovery;
 - model-specific KV packing/unpacking or safe eviction/residency policy;
 - session parking/restoration with exact KV preservation;
 - exact greedy-token parity against ordinary in-memory KV;
@@ -50,9 +66,9 @@ No raw NVMe device, controller unbind, mount manipulation, swap manipulation, CU
 
 ## Next qualification gates
 
-1. Implement directory-wide generation-manifest enumeration and restart recovery, including malformed names, duplicate/conflicting generations, orphan temp files, invalid manifests, and crash-state handling.
-2. Validate each manifest inventory against actual block records: unique and in-range physical slots, complete logical-block coverage, exact byte totals, matching session/model/generation identity.
-3. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
-4. Validate the managed regular-file backend only inside a dedicated temporary directory on the normal mounted filesystem.
+1. Specify and test session identity, generation, and exact-byte park/restore semantics before connecting a model adapter.
+2. Prove complete tensor-range coverage, no gaps/overlaps, and exact model/KV-layout compatibility before restore allocation.
+3. Define transactional publication, staged restore, source-KV retention on indeterminate durability, and crash recovery for the full session lifecycle.
+4. Validate the managed regular-file backend and filesystem/SSD behavior with reproducible measurements on the normal mounted filesystem.
 5. Implement a minimal, default-off llm.asm adapter only after the KV layout and residency contract is explicit.
 6. Measure memory reduction, restore latency, and exact token parity before making any performance claim.

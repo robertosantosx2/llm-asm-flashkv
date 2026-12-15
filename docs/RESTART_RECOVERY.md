@@ -1,6 +1,6 @@
 # Restart enumeration and recovery design
 
-Status: design contract for the next implementation milestone. The manifest codec, durable no-replace publisher, and bounded single-file loader exist; this document specifies the missing directory-wide discovery and record-set verification layer. No session is considered recoverable merely because a filename or manifest header exists.
+Status: **implemented and validated as a standalone, read-only restart-candidate scanner**. The manifest codec, durable no-replace publisher, bounded loader, canonical filename decoder, strict `linux_dirent64` parser, EINTR-safe `getdents64` wrapper, safe candidate loader, complete record-set verifier, bounded directory scanner, and deterministic candidate sorter are implemented. The scanner returns only candidates whose manifests and every referenced record pass validation; capacity exhaustion and malformed or inaccessible state fail closed. Candidate ordering is session-ID lexicographic and unsigned generation descending; duplicate session/generation identities are rejected. GitHub Actions run [#432](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48410035504) and the real-MSI validation at commit `2a66f383f43be3e2ba6e125d00265f847cd8d87c` both pass. This does **not** implement session activation or transactional park/restore.
 
 ## Goals and non-goals
 
@@ -24,7 +24,7 @@ The publisher API continues to accept basenames from its caller. The session man
 
 ## Enumeration contract
 
-The implementation should expose a bounded NASM API over an already-open directory descriptor. It must:
+The implementation uses bounded NASM APIs over an already-open directory descriptor. `asm/restart_recovery.asm` exposes `flashkv_recovery_getdents`, `flashkv_recovery_next_dirent`, `flashkv_recovery_parse_name`, `flashkv_recovery_classify_name`, `flashkv_recovery_load_candidate`, `flashkv_manifest_verify_records`, `flashkv_recovery_scan`, and `flashkv_recovery_sort_candidates`. The candidate loader composes canonical name decoding with `flashkv_manifest_load_at` and rejects a filename/header session or generation mismatch. The verifier checks the manifest inventory against fixed 4 KiB records, including physical-slot bounds and uniqueness. The scanner `flashkv_recovery_scan` drives the `getdents64`/dirent loop and invokes these candidate and record checks for each canonical entry. It must:
 
 1. Enumerate entries with Linux `getdents64` using a caller-owned bounded buffer.
 2. Validate every directory record before advancing: minimum record size, record length within returned bytes, NUL-terminated name within the record, and no arithmetic overflow.
@@ -34,7 +34,38 @@ The implementation should expose a bounded NASM API over an already-open directo
 6. Return candidates incrementally or into an explicitly bounded caller buffer. Never allocate based on untrusted directory contents and never silently truncate results.
 7. Treat read/permission/I/O errors as recovery errors, not as evidence that a session is absent.
 
-The scanner must not trust `d_type`; symlinks, directories, devices and other non-regular objects must be rejected by the safe open/fstat path if they occupy a canonical manifest name.
+The scanner does not trust `d_type`; symlinks, directories, devices and other non-regular objects must be rejected by the safe open/fstat path if they occupy a canonical manifest name.
+
+## Scanner API and caller workspace
+
+The complete scanner entry point is:
+
+`flashkv_recovery_scan(rdi=trusted_dirfd, rsi=workspace_config)`
+
+The caller allocates the workspace as fourteen 64-bit words (112 bytes):
+
+| Offset | Field | Meaning |
+|---:|---|---|
+| 0 | `data_fd` | Open descriptor for the managed block-record file |
+| 8 | `slot_count` | Number of configured 4 KiB record slots |
+| 16 | `file_limit` | Maximum permitted data-file extent in bytes |
+| 24 | `dir_buffer` | Caller-owned `getdents64` buffer |
+| 32 | `dir_buffer_capacity` | Buffer capacity in bytes |
+| 40 | `manifest_buffer` | Reusable caller-owned manifest buffer |
+| 48 | `manifest_capacity` | Manifest buffer capacity |
+| 56 | `identity_scratch` | At least 24 bytes for parsed filename identity |
+| 64 | `record_scratch` | At least 4096 bytes for one record |
+| 72 | `slot_bitmap` | Caller-owned physical-slot uniqueness bitmap |
+| 80 | `slot_bitmap_bytes` | Available bitmap bytes |
+| 88 | `candidate_array` | Caller-owned output array |
+| 96 | `candidate_capacity` | Number of 96-byte descriptors available |
+| 104 | `candidate_count_out` | Pointer to a 64-bit count, reset to zero on any error |
+
+A successful scan returns the number of fully verified candidates and writes the same value to `candidate_count_out`. Any malformed reserved name, I/O error, invalid manifest, failed record check, or capacity exhaustion returns a negative errno and resets the published count to zero. The output array may contain stale partial bytes after failure; callers must ignore it unless the function returns a non-negative count.
+
+Each 96-byte candidate descriptor contains the canonical NUL-terminated basename in bytes 0–57, the unsigned generation at offset 64, the 16-byte session ID at offset 72, and the exact manifest length at offset 88. The scanner preserves filesystem enumeration order and does not infer recency from it.
+
+Call `flashkv_recovery_sort_candidates(rdi=array, rsi=count, rdx=capacity)` when deterministic ordering is required. It sorts session IDs lexicographically ascending and generations by unsigned numeric value descending within each session. Duplicate session/generation pairs return `-EEXIST`; generation values are never compared as filename strings.
 
 ## Candidate ordering and conflicts
 
@@ -79,4 +110,4 @@ Slot uniqueness, slot bounds, and record-set checks belong to the recovery/sessi
 9. Injected `getdents64`, open, fstat, read, and record-read errors remain visible as errors.
 10. Enumeration and verification never mutate files or publish a session as ACTIVE.
 
-The implementation is complete only when these tests pass in GitHub CI and on the MSI. Until then, restart recovery and park/restore remain unavailable.
+Validation checkpoint: GitHub Actions [run #432](https://github.com/robertosantosx2/llm-asm-flashkv/actions/runs/48410035504) passed the build, all 12 executable correctness suites, and static ELF checks at PR head `2a66f383f43be3e2ba6e125d00265f847cd8d87c`. The real MSI run on the same commit passed all 12 correctness suites and static ELF inspection using Linux `7.0.0-44-generic`, x86_64, NASM 3.01 and GNU ld 2.46; its runner reported `ALL VALIDATION STEPS PASSED` and `RESULT: PASS` (2026-12-11 18:36:41 UTC). The local log is `~/logs/flashkv-msi/20261211T183641Z/validation.log`. Coverage includes complete directory scanning, two-generation ordering, bounded-capacity failure, symlink/non-regular rejection, empty-directory behavior, post-scan integrity, and injected getdents/open/stat/manifest-read/record-read failures. The scanner and its tests are complete for this standalone phase. This still does not activate a session, restore KV tensors, prove model-adapter tensor coverage, or implement transactional park/restore; those remain future work.
