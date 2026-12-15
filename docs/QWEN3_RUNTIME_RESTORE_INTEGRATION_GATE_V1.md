@@ -4,7 +4,7 @@ Status: source-audited integration contract only. No `llm.asm` files are modifie
 
 ## Pinned runtime source
 
-Audit target: `robertosantosx2/llm.asm` commit `677cd6c893ae884842c21d3776f44d4b0663148d`.
+Audit target: `robertosantosx2/llm.asm` commit `231ab4d0375d6f27683a4d9aaf66a192f0f70406`.
 
 Relevant source files:
 - `01-qwen3-inference/main.asm`
@@ -23,10 +23,12 @@ The pinned runtime exposes the following context fields in `g_ctx`:
 - `CTX_BUF_V_CACHE`: offset 336.
 - `CTX_ARENA_BASE`: offset 16.
 - `CTX_ARENA_SIZE`: offset 24.
+- `CTX_KV_MAPPING_BASE/SIZE`: offsets 384/392.
+- `CTX_KV_RETIRED_BASE/SIZE`: offsets 512/520; retains one superseded mapping when post-publication `munmap` fails.
 
 The K and V caches are separate FP32 arrays. Under `FAST_Q8=1`, `transformer_forward` stores them in head-major order `[layer][kv_head][position][head_dim]`, with `max_seq * head_dim * 4` bytes between adjacent KV heads. This matches the narrow FlashKV Qwen3 adapter contract.
 
-`model_init` builds one anonymous arena containing scratch buffers and both KV caches, records its base/size in `CTX_ARENA_BASE/SIZE`, and relocates twenty `CTX_BUF_*` offsets to absolute pointers. `model_free` unmaps that arena and the model-file mapping. Replacing only the K/V pointers with separately mapped staging buffers would therefore require explicit new ownership fields and cleanup; simply overwriting the two pointers would leak memory and make ownership ambiguous.
+`model_init` builds one anonymous arena containing scratch buffers and both KV caches, records its base/size in `CTX_ARENA_BASE/SIZE`, and relocates twenty `CTX_BUF_*` offsets to absolute pointers. `model_free` releases the active KV mapping, any retained superseded KV mapping, the scratch arena, and the model-file mapping. It clears an owner only after `munmap` succeeds and returns nonzero if any mapping remains owned, allowing a later cleanup retry. Replacing only the K/V pointers without the associated owner fields would leak memory and make ownership ambiguous.
 
 ### Safe turn boundary
 
@@ -65,7 +67,7 @@ For the Linux restore-capable path, split the KV cache into one dedicated anonym
 
 A restore candidate can then be unpacked directly into a newly allocated private contiguous KV mapping (K at base, V at base + tensor_bytes). The prepare phase owns this mapping but does not touch live context fields. At the turn boundary, publication installs both KV pointers and the mapping base/length together with session globals; only after publication succeeds is the old KV mapping unmapped. A failed prepare discards only the candidate mapping and leaves the active mapping and every live global untouched.
 
-This split-mapping strategy avoids copying the restored K/V arrays a second time, avoids retaining one leaked mapping per restore, keeps scratch buffers stable, and gives repeated park/restore a simple single-owner lifecycle. It is a proposed runtime change, not an implemented capability in the current FlashKV PR stack.
+This split-mapping strategy avoids copying the restored K/V arrays a second time and keeps scratch buffers stable. A single retired-owner slot records the previous mapping if its post-publication `munmap` fails. Further restores first retry that cleanup and return `-EBUSY` without publishing if the retired mapping still cannot be released. `model_free` also retries the retired owner. This bounds retained ownership to one mapping rather than leaking one mapping per restore. It is a proposed runtime change, not an implemented capability in the current FlashKV PR stack.
 
 ### Additional ownership acceptance tests
 
@@ -73,7 +75,8 @@ This split-mapping strategy avoids copying the restored K/V arrays a second time
 - Allocation failure at every mapping step: all earlier mappings are released once and no partially initialized ownership fields escape.
 - Restore prepare failure (metadata, stream read, unpack, geometry, capacity): active K/V pointers, mapping owner, chat position, options and PRNG remain byte-for-byte unchanged.
 - Successful publish: new K/V pointers and owner fields agree; old KV mapping is unmapped exactly once after publication.
-- Repeated restore and `model_free`: every superseded/current KV mapping and the scratch/model mappings are unmapped exactly once.
+- Post-publish `munmap` failure: old owner is retained, a subsequent restore retries it, and persistent failure returns `-EBUSY` without changing the live session.
+- Repeated restore and `model_free`: every superseded/current/retired KV mapping and the scratch/model mappings are unmapped exactly once, or ownership remains recorded for retry.
 - BARE_METAL build retains its existing allocation path and does not accidentally unmap an arena subrange as an independent mapping.
 
 ## Runtime model and tokenizer identity gate
@@ -113,11 +116,12 @@ The current runtime-side publication adapter is defined as `qwen3_publish_restor
 | 48 | metadata length (must be 224) |
 | 56 | reserved zero |
 
-The caller must supply a candidate mapping already populated by staged restore/unpack and a metadata envelope already accepted by the FlashKV decoder/CRC and recovery gates. The publisher independently checks metadata identity, layout fingerprint, geometry, chat position, sampling/PRNG fields, K/V extents, pointer relationships, alignment, and non-overlap with all live mappings.
+The caller must supply a candidate mapping already populated by staged restore/unpack and a metadata envelope already accepted by the FlashKV decoder/CRC and recovery gates. The publisher independently checks metadata identity, layout fingerprint, geometry, chat position, sampling/PRNG fields, K/V extents, pointer relationships, alignment, and non-overlap with all live mappings, including the retired-owner range.
 
 Return semantics:
 - `0`: publication completed and the previous KV mapping was unmapped.
-- `1`: publication completed, but unmapping the previous mapping failed; the new mapping is live and ownership has transferred.
+- `1`: publication completed, but unmapping the previous mapping failed; the new mapping is live and the old owner is retained in `CTX_KV_RETIRED_BASE/SIZE` for retry.
+- `-EBUSY`: a previously retired mapping still cannot be unmapped; publication is refused and the current live session is unchanged.
 - Negative: validation/prepare failure; live KV pointers and session globals remain unchanged, and the caller retains ownership of the candidate mapping.
 
 This is a synchronous logical transition, not a lock-free atomic pointer swap. It may only be called by the sole session-manager thread between completed `run_tokens` calls, after worker dispatches have returned. It does not perform storage I/O, invoke the FlashKV manager, capture a live session, or prove resumed inference parity. The code remains in an unmerged draft PR and is not wired to a user-facing restore command.
