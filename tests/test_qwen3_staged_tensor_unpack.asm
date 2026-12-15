@@ -116,7 +116,6 @@ _start:
     mov byte [rel metadata+223], 0x5a
     lea rax, [rel metadata]
     mov [rel cfg+24], rax
-    mov byte [rel fail_code], 12
     lea rdi, [rel cfg]
     call flashkv_qwen3_restore_unpack_tensors
     cmp rax, -22
