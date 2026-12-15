@@ -162,13 +162,19 @@ flashkv_qwen3_capture_build_record:
     ; Validate K/V physical ranges and the record destination before copying.
     mov     r8, r13
     add     r8, RECORD_BYTES
-    jc      .overflow                   ; record_end
+    jc      .overflow
+    test    r8, r8
+    js      .overflow                   ; record_end must remain in user address space
     mov     r9, r14
     add     r9, [rsp + 4112]
-    jc      .overflow                   ; K_end
+    jc      .overflow
+    test    r9, r9
+    js      .overflow                   ; K_end
     mov     r10, r15
     add     r10, [rsp + 4112]
-    jc      .overflow                   ; V_end
+    jc      .overflow
+    test    r10, r10
+    js      .overflow                   ; V_end
 
     cmp     r14, r10
     jae     .kv_ranges_disjoint
@@ -193,6 +199,8 @@ flashkv_qwen3_capture_build_record:
     mov     rax, rbx
     add     rax, META_BYTES
     jc      .overflow
+    test    rax, rax
+    js      .overflow
 
     ; block_offset = block_index * 3968; reject blocks beyond the canonical stream.
     mov     rax, [r12 + 64]
