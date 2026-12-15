@@ -4,7 +4,7 @@ Status: source-audited integration contract only. No `llm.asm` files are modifie
 
 ## Pinned runtime source
 
-Audit target: `robertosantosx2/llm.asm` commit `563389e5eba835d697db4e55dc4794bb5e30e6ea`.
+Audit target: `robertosantosx2/llm.asm` commit `4fec518a2a6f6fb8f7eae85fbf79625251ba4dba`.
 
 Relevant source files:
 - `01-qwen3-inference/main.asm`
@@ -28,7 +28,7 @@ The pinned runtime exposes the following context fields in `g_ctx`:
 
 The K and V caches are separate FP32 arrays. Under `FAST_Q8=1`, `transformer_forward` stores them in head-major order `[layer][kv_head][position][head_dim]`, with `max_seq * head_dim * 4` bytes between adjacent KV heads. This matches the narrow FlashKV Qwen3 adapter contract.
 
-On Linux, `model_init` allocates the scratch arena for the other 18 buffers and a separate contiguous K+V mapping. The two K/V pointers and mapping owner are tracked independently from `CTX_ARENA_BASE/SIZE`; the Linux relocation loop skips the K/V pointer slots. The BARE_METAL build retains the original arena-backed allocation. `model_free` releases the active KV mapping, any retained superseded KV mapping, the scratch arena, and the model-file mapping. It clears an owner only after `munmap` succeeds and returns nonzero if any mapping remains owned, allowing a later cleanup retry. Replacing only the K/V pointers without the associated owner fields would leak memory and make ownership ambiguous.
+On Linux, `model_init` allocates the scratch arena for the other 18 buffers and a separate contiguous K+V mapping. The two K/V pointers and mapping owner are tracked independently from `CTX_ARENA_BASE/SIZE`; the Linux relocation loop skips the K/V pointer slots. The BARE_METAL build retains the original arena-backed allocation. `model_free` releases the active KV mapping, any retained superseded KV mapping, the scratch arena, and the model-file mapping. It clears an owner only after `munmap` succeeds and returns nonzero if any mapping remains owned, allowing a later cleanup retry. `model_init` refuses to overwrite any active, retired, scratch, or model mapping owner that remains recorded; allocation-failure paths also preserve owners when cleanup fails. Replacing only the K/V pointers without the associated owner fields would leak memory and make ownership ambiguous.
 
 ### Safe turn boundary
 
