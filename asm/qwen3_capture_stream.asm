@@ -122,7 +122,8 @@ flashkv_qwen3_capture_build_record:
     mul     qword [rsp + 4056]
     test    rdx, rdx
     jnz     .overflow
-    cmp     rax, MAX_BYTES_BEFORE_SHIFT
+    mov     rdx, MAX_BYTES_BEFORE_SHIFT
+    cmp     rax, rdx
     ja      .overflow
     shl     rax, 2
     mov     [rsp + 4080], rax           ; valid_head_bytes
@@ -132,7 +133,8 @@ flashkv_qwen3_capture_build_record:
     mul     qword [rsp + 4056]
     test    rdx, rdx
     jnz     .overflow
-    cmp     rax, MAX_BYTES_BEFORE_SHIFT
+    mov     rdx, MAX_BYTES_BEFORE_SHIFT
+    cmp     rax, rdx
     ja      .overflow
     shl     rax, 2
     mov     [rsp + 4088], rax           ; physical_head_stride
