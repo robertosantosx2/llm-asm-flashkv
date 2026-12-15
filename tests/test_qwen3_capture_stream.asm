@@ -305,11 +305,11 @@ SECTION .data
 align 16
 cfg: times 10 dq 0
 metadata: times 8 dq 0
-SECTION .bss align=4096
-align 8
+SECTION .bss.k nobits align=4096
 k_phys: resb PHYSICAL_BYTES
-alignb 4096
+SECTION .bss.v nobits align=4096
 v_phys: resb PHYSICAL_BYTES
-alignb 4096
+SECTION .bss.record nobits align=4096
 record_buffer: resb 4096
+SECTION .bss.expected nobits align=16
 expected_stream: resb TOTAL_BYTES
