@@ -109,7 +109,8 @@ flashkv_qwen3_stream_build_record_parts:
 
     ; Exact canonical tensor bytes and full physical tensor extent.
     mov eax, [r12 + 24]
-    mul qword [r12 + 28]
+    mov ecx, [r12 + 28]
+    mul rcx
     test rdx, rdx
     jnz .overflow
     mul qword [rsp + VECTOR_OFF]
@@ -122,7 +123,8 @@ flashkv_qwen3_stream_build_record_parts:
     mov [rsp + TOTAL_OFF], rax
 
     mov eax, [r12 + 24]
-    mul qword [r12 + 28]
+    mov ecx, [r12 + 28]
+    mul rcx
     test rdx, rdx
     jnz .overflow
     mul qword [rsp + STRIDE_OFF]
