@@ -197,12 +197,29 @@ flashkv_qwen3_capture_build_record:
     jmp     .invalid_stack
 .record_v_disjoint:
 
-    ; The metadata pointer range must not wrap; its bytes were copied above.
-    mov     rax, rbx
-    add     rax, META_BYTES
+    ; The metadata and config input ranges must not wrap or alias the output.
+    mov     r11, rbx
+    add     r11, META_BYTES
     jc      .overflow
-    test    rax, rax
+    test    r11, r11
     js      .overflow
+    cmp     r13, r11
+    jae     .record_metadata_disjoint
+    cmp     rbx, r8
+    jae     .record_metadata_disjoint
+    jmp     .invalid_stack
+.record_metadata_disjoint:
+    mov     r11, r12
+    add     r11, 80
+    jc      .overflow
+    test    r11, r11
+    js      .overflow
+    cmp     r13, r11
+    jae     .record_config_disjoint
+    cmp     r12, r8
+    jae     .record_config_disjoint
+    jmp     .invalid_stack
+.record_config_disjoint:
 
     ; block_offset = block_index * 3968; reject blocks beyond the canonical stream.
     mov     rax, [r12 + 64]
