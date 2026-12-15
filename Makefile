@@ -324,7 +324,7 @@ check: all
 	@echo "PASS: Qwen3 FAST_Q8 canonical KV tensor pack/unpack and bounds"
 	@if $(QWEN_STREAM_BIN); then :; else echo "FAIL: Qwen3 record framing test"; exit 1; fi
 	@echo "PASS: Qwen3 canonical stream framing into FlashKV v1 records"
-	@$(QWEN_PARTS_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 split-span record framing exit=$rc"; exit $rc; fi
+	@$(QWEN_PARTS_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 split-span record framing exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 split K/V span framing, including cross-boundary records"
 	@if $(QWEN_ROUNDTRIP_BIN); then :; else echo "FAIL: Qwen3 file-backed stream roundtrip test"; exit 1; fi
 	@echo "PASS: Qwen3 file-backed record commit/readback, byte-exact reconstruction, and manifest publication"
