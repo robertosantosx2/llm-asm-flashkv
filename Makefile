@@ -278,7 +278,7 @@ check: all
 	@echo "PASS: Qwen3 metadata sidecar atomic publish, exact reload, corruption and no-replace"
 	@$(QWEN_SESSION_COMMIT_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 session commit ordering exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 metadata identity cross-binding and manifest-last commit ordering"
-	@$(QWEN_RECOVERY_META_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$rc"; exit $rc; fi
+	@$(QWEN_RECOVERY_META_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 recovery metadata identity gate exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 recovery sidecar identity gate rejects stale session, generation and fingerprint"
 
 inspect: all
