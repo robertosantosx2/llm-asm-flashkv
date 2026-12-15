@@ -69,7 +69,6 @@ _start:
     mov rax, r12
     imul rax, PHYSICAL_HEAD_BYTES
     lea rsi, [rel v_phys + rax]
-    lea rdi, [rel expected_stream + TENSOR_BYTES + r12*0]
     ; r13 is already the K tensor byte count; append each valid V head.
     lea rdi, [rel expected_stream + r13]
     mov ecx, VALID_HEAD_BYTES
@@ -200,7 +199,6 @@ _start:
     call flashkv_qwen3_capture_build_record
     cmp rax, -22
     jne .fail14
-    mov byte [rel k_phys], 7
     cmp byte [rel k_phys], 7
     jne .fail15
     lea rax, [rel record_buffer]
