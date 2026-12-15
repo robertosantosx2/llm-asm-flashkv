@@ -342,9 +342,9 @@ check: all
 	@echo "PASS: Qwen3 geometry-derived byte count, contiguous logical IDs, and exact chunk/tail coverage"
 	@$(QWEN_STAGED_RESTORE_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 staged restore test exit=$$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 private staging reconstruction, record identity, and failure-safe publication count"
-	@$(QWEN_TENSOR_UNPACK_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 staged tensor unpack test exit=$rc"; exit $rc; fi
+	@$(QWEN_TENSOR_UNPACK_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 staged tensor unpack test exit=$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 private K/V tensor unpack, geometry bounds, and zeroed unused context tails"
-	@$(QWEN_CAPTURE_BIN); rc=$?; if test $rc -ne 0; then echo "FAIL: Qwen3 bounded live-KV capture test exit=$rc"; exit $rc; fi
+	@$(QWEN_CAPTURE_BIN); rc=$$?; if test $$rc -ne 0; then echo "FAIL: Qwen3 bounded live-KV capture test exit=$rc"; exit $$rc; fi
 	@echo "PASS: Qwen3 direct physical-K/V to bounded FlashKV record capture"
 
 inspect: all
