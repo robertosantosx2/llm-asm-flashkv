@@ -1,6 +1,6 @@
 # Qwen3 session metadata envelope v1 — design contract
 
-Status: design-only contract, stacked after the file-backed KV roundtrip. No runtime capture, persistence code, restore code, or llm.asm changes are included here. The format is deliberately fail-closed: a KV snapshot without this metadata is not a resumable chat session.
+Status: format contract. The pure NASM codec, sidecar I/O, manifest-last commit gate, recovery gates, private staging restore, and bounded physical-K/V record builder now exist in the draft PR stack. A durable live-capture coordinator and llm.asm turn-boundary integration are still missing. The format is deliberately fail-closed: a KV snapshot without this metadata is not a resumable chat session.
 
 ## 1. Purpose and transaction boundary
 
@@ -47,7 +47,7 @@ All integer fields are little-endian. Floating-point values are preserved as raw
 
 ## 3. Audited PRNG ABI
 
-The exact audited runtime source is robertosantosx2/llm.asm commit 677cd6c893ae884842c21d3776f44d4b0663148d:
+The exact audited runtime source is robertosantosx2/llm.asm commit 4fec518a2a6f6fb8f7eae85fbf79625251ba4dba:
 
 - 01-qwen3-inference/main.asm stores opt_rng as one 64-bit state word. The --seed parser maps a zero seed to 1.
 - pick_next_token passes the address of opt_rng to sample_top_p only when opt_temp > 0.0f. Greedy argmax does not advance the PRNG.
@@ -147,4 +147,4 @@ The existing synthetic KV roundtrip remains useful but does not satisfy these se
 
 This contract does not implement runtime probing, metadata capture, PRNG serialization, sidecar I/O, session management, worker quiescence, live pointer publication, or inference parity. It does not modify llm.asm, FAST_Q8, AVX2, AVX-VNNI, or batched prefill.
 
-The next implementation step is to implement the pure NASM envelope codec and its golden/corruption tests against this pinned state ABI. File-backed sidecar I/O and separate-arena restore follow only after that codec passes review.
+The next implementation step is a durable capture coordinator: reserve generation and append-only slots under the writer lock; stream bounded records from the quiescent runtime K/V arrays; persist payloads before committed headers; read back and validate every record; build the manifest inventory; publish the metadata sidecar; and publish the KV manifest last. It must retain the live source K/V until the final manifest commit is unambiguous. Only after that storage path is tested should llm.asm add the turn-boundary hook that supplies the session ID, exact metadata envelope, and live tensor pointers.
