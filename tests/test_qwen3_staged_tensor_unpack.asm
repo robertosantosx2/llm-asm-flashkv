@@ -123,6 +123,7 @@ _start:
     jne .fail12
     cmp byte [rel metadata+223], 0x5a
     jne .fail12
+    mov byte [rel metadata+223], 0
     lea rax, [rel k_staging]
     mov [rel cfg+24], rax
 
